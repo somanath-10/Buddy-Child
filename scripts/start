@@ -1,0 +1,8 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h:h}"
+if [[ ! -d client/dist ]]; then
+  print 'Build the client first: ./scripts/setup'
+  exit 1
+fi
+exec uv run --project server local-coder-server

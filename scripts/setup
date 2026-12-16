@@ -1,0 +1,9 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h:h}"
+uv sync --project server --extra dev --locked
+npm ci --prefix client
+uv run --project server python scripts/export_openapi.py
+npm run api:generate --prefix client
+npm run build --prefix client
+print '\nSetup complete. Run ./scripts/start to open the local server.'

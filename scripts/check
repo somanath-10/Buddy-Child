@@ -1,0 +1,10 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h:h}"
+uv run --project server ruff check server/src server/tests scripts/export_openapi.py
+uv run --project server ruff format --check server/src server/tests scripts/export_openapi.py
+uv run --project server pytest server/tests -q
+uv run --project server python scripts/export_openapi.py
+npm run api:generate --prefix client
+npm run format:check --prefix client
+npm run build --prefix client
