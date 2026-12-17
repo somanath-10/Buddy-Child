@@ -1,0 +1,100 @@
+{
+  "repository": "https://github.com/somanath-10/Buddy-Child",
+  "previous_main_sha": "a9c0517b3be07ed0f133ce6666412e58eb924865",
+  "implementation_sha": "1e4036896638570d4a7f957b73c9965b1498a5d5",
+  "removed_legacy_paths": 56,
+  "checkout": {
+    "command": "git clone --branch main --single-branch https://github.com/somanath-10/Buddy-Child.git <empty-checkout>",
+    "exit": 0,
+    "branch": "main",
+    "head_sha": "1e4036896638570d4a7f957b73c9965b1498a5d5",
+    "clean_before_and_after": true,
+    "ci_command": "make ci",
+    "ci_exit": 0,
+    "timestamp_utc": "2026-12-17T07:10:34.677936+00:00",
+    "platform": "Darwin arm64",
+    "python": "3.12.13",
+    "tests_passed": 20,
+    "test_seconds": 15.12,
+    "checkpoint_results": {
+      "P00-T01": "PASS",
+      "P00-T02": "PASS",
+      "P00-T03": "PASS",
+      "P00-T04": "PASS",
+      "P00-T05": "PASS",
+      "P00-T06": "PASS",
+      "P00-T07": "PASS",
+      "P00-T08": "PASS",
+      "P00-T09": "PASS"
+    },
+    "smoke_observations": {
+      "live_status": 200,
+      "ready_status": 200,
+      "migration": "0001_foundation",
+      "database_published_ports": 0
+    }
+  },
+  "hosted_actions": {
+    "head_sha": "1e4036896638570d4a7f957b73c9965b1498a5d5",
+    "run_id": 49998205698,
+    "run_url": "https://github.com/somanath-10/Buddy-Child/actions/runs/49998205698",
+    "conclusion": "success",
+    "workflow": "P00 foundation",
+    "event": "push",
+    "branch": "main",
+    "job_id": 154117870907,
+    "job_url": "https://github.com/somanath-10/Buddy-Child/actions/runs/49998205698/job/154117870907",
+    "completed_at_utc": "2026-12-17T07:11:07Z",
+    "steps": [
+      {
+        "name": "Set up job",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78",
+        "conclusion": "success"
+      },
+      {
+        "name": "Install pinned quality tools",
+        "conclusion": "success"
+      },
+      {
+        "name": "Check Actions workflow",
+        "conclusion": "success"
+      },
+      {
+        "name": "Run pinned application gates",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78",
+        "conclusion": "success"
+      },
+      {
+        "name": "Post Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+        "conclusion": "success"
+      },
+      {
+        "name": "Complete job",
+        "conclusion": "success"
+      }
+    ],
+    "tests_passed": 20,
+    "test_seconds": 31.79,
+    "checkpoints": {
+      "P00-T01": 1,
+      "P00-T02": 1,
+      "P00-T03": 10,
+      "P00-T04": 1,
+      "P00-T05": 1,
+      "P00-T06": 1,
+      "P00-T07": 2,
+      "P00-T08": 2,
+      "P00-T09": 1
+    }
+  }
+}
