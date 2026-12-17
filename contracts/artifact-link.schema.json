@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "artifact-link contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "artifact_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "link_type": {
+      "type": "string",
+      "enum": [
+        "goal",
+        "task",
+        "attempt",
+        "action",
+        "outcome"
+      ]
+    },
+    "subject_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "input",
+        "diff",
+        "evidence",
+        "receipt"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "artifact_id",
+    "project_id",
+    "sha256",
+    "link_type",
+    "subject_id",
+    "role"
+  ],
+  "additionalProperties": false
+}

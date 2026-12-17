@@ -1,4 +1,0 @@
-FROM huihui_ai/qwen3.5-abliterated:9b
-PARAMETER num_ctx 16384
-PARAMETER num_predict 4096
-PARAMETER temperature 0.2

@@ -1,0 +1,47 @@
+{
+  "runner": "phase",
+  "selection": "P00",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T07:00:25.375672+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P00-T01",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R7_4.01"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/test_foundation.py::test_p00_t01_clean_compose",
+      "values": {
+        "live_status": 200,
+        "ready_status": 200,
+        "migration": "0001_foundation",
+        "database_published_ports": 0
+      }
+    }
+  ]
+}

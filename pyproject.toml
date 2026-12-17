@@ -1,0 +1,60 @@
+[project]
+name = "buddy-foundation"
+version = "0.1.0"
+requires-python = ">=3.12.13,<3.13"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.168.1",
+    "psycopg[binary]==3.3.10",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy[asyncio]==2.0.48",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2==2.18.1",
+    "jsonschema==4.26.0",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+    "types-jsonschema==4.26.0.20261006",
+]
+
+[build-system]
+requires = ["uv_build==0.11.3"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["buddy", "common"]
+
+[tool.uv]
+required-version = "==0.11.3"
+exclude-newer = "2026-12-17T00:00:00Z"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "migrations/buddy", "scripts/run_gates.py", "scripts/local_env.py"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers"
+testpaths = ["tests"]
+markers = [
+    "unit: isolated runtime logic",
+    "integration: real infrastructure",
+    "contract: API, ports and schemas",
+    "e2e: process and deployment walkthrough",
+    "security: negative authority and disclosure checks",
+    "chaos: controlled dependency interruption",
+    "load: reproducible capacity checks",
+    "gate(id): exact traceability checkpoint ID",
+]

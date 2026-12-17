@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "verified-outcome contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "outcome_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "goal_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "task_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "logical_work_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "selection_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "final_attempt_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "verification_rule_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 100,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+      },
+      "maxItems": 30,
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reused_artifact": {
+      "type": "boolean"
+    },
+    "learning_eligible": {
+      "type": "boolean"
+    },
+    "label": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failure",
+        "unknown",
+        "denied",
+        "cancelled",
+        "excluded"
+      ]
+    },
+    "test_passed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "criteria_passed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "security_passed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "exclusion_reason": {
+      "enum": [
+        "none",
+        "not_executed",
+        "reused_artifact",
+        "ineligible_provenance",
+        "unsupported_context"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "outcome_id",
+    "project_id",
+    "goal_id",
+    "task_id",
+    "logical_work_id",
+    "selection_id",
+    "final_attempt_id",
+    "verification_rule_version",
+    "evidence_refs",
+    "verified_at",
+    "reused_artifact",
+    "learning_eligible",
+    "label",
+    "test_passed",
+    "criteria_passed",
+    "security_passed",
+    "exclusion_reason"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "label": {
+            "const": "success"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "then": {
+        "properties": {
+          "test_passed": {
+            "const": true
+          },
+          "criteria_passed": {
+            "const": true
+          },
+          "security_passed": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "label": {
+            "const": "failure"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "test_passed": {
+                "const": false
+              }
+            },
+            "required": [
+              "test_passed"
+            ]
+          },
+          {
+            "properties": {
+              "criteria_passed": {
+                "const": false
+              }
+            },
+            "required": [
+              "criteria_passed"
+            ]
+          },
+          {
+            "properties": {
+              "security_passed": {
+                "const": false
+              }
+            },
+            "required": [
+              "security_passed"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reused_artifact": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "learning_eligible": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "learning_eligible": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exclusion_reason": {
+            "const": "none"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "exclusion_reason": {
+            "not": {
+              "const": "none"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

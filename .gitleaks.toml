@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated local environments, dependency caches and raw evidence"
+paths = [
+    '''(^|/)(\.venv|\.git|__pycache__|\.mypy_cache|\.pytest_cache|\.ruff_cache)(/|$)''',
+    '''(^|/)evidence/(raw|\.run)(/|$)'''
+]

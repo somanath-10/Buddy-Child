@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "goal_id": "goal_demo",
+  "task_id": "inspect",
+  "observed_version": 3,
+  "occurred_at": "2026-01-01T12:00:00Z",
+  "durability": "volatile"
+}

@@ -1,0 +1,532 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "feed-page contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "stream_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "after_seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "event": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "const": 2
+                  },
+                  "event_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "stream_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "outcome_opaque_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "event_type": {
+                    "const": "verified_outcome"
+                  },
+                  "task_type": {
+                    "type": "string",
+                    "enum": [
+                      "repository_review",
+                      "backend_optimization",
+                      "regression_test",
+                      "patch_preparation"
+                    ]
+                  },
+                  "strategy_id": {
+                    "type": "string",
+                    "enum": [
+                      "inspect_first",
+                      "test_first",
+                      "baseline_first"
+                    ]
+                  },
+                  "strategy_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "agent_major_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "selector_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "verification_rule_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "complexity": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "synthetic",
+                      "authorized_pilot"
+                    ]
+                  },
+                  "duration_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 86400000
+                  },
+                  "label": {
+                    "type": "string",
+                    "enum": [
+                      "success",
+                      "failure",
+                      "unknown",
+                      "denied",
+                      "cancelled",
+                      "excluded"
+                    ]
+                  },
+                  "test_passed": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "criteria_passed": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "security_passed": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "event_id",
+                  "stream_id",
+                  "seq",
+                  "occurred_at",
+                  "outcome_opaque_id",
+                  "event_type",
+                  "task_type",
+                  "strategy_id",
+                  "strategy_version",
+                  "agent_major_version",
+                  "selector_version",
+                  "verification_rule_version",
+                  "complexity",
+                  "environment",
+                  "duration_ms",
+                  "label",
+                  "test_passed",
+                  "criteria_passed",
+                  "security_passed"
+                ],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "const": "success"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "test_passed": {
+                          "const": true
+                        },
+                        "criteria_passed": {
+                          "const": true
+                        },
+                        "security_passed": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "const": "failure"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "test_passed": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "test_passed"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "criteria_passed": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "criteria_passed"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "security_passed": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "security_passed"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "const": 2
+                  },
+                  "event_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "stream_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "outcome_opaque_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "event_type": {
+                    "const": "correction"
+                  },
+                  "original_event_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "correction_revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "verified_regression",
+                      "owner_feedback",
+                      "label_error"
+                    ]
+                  },
+                  "verification_rule_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "label": {
+                    "type": "string",
+                    "enum": [
+                      "success",
+                      "failure",
+                      "unknown",
+                      "denied",
+                      "cancelled",
+                      "excluded"
+                    ]
+                  },
+                  "test_passed": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "criteria_passed": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "security_passed": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "event_id",
+                  "stream_id",
+                  "seq",
+                  "occurred_at",
+                  "outcome_opaque_id",
+                  "event_type",
+                  "original_event_id",
+                  "correction_revision",
+                  "reason",
+                  "verification_rule_version",
+                  "label",
+                  "test_passed",
+                  "criteria_passed",
+                  "security_passed"
+                ],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "const": "success"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "test_passed": {
+                          "const": true
+                        },
+                        "criteria_passed": {
+                          "const": true
+                        },
+                        "security_passed": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "const": "failure"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "test_passed": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "test_passed"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "criteria_passed": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "criteria_passed"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "security_passed": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "security_passed"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "const": 2
+                  },
+                  "event_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "stream_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "outcome_opaque_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "event_type": {
+                    "const": "tombstone"
+                  },
+                  "original_event_id": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                  },
+                  "correction_revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "retention",
+                      "authorized_deletion"
+                    ]
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "event_id",
+                  "stream_id",
+                  "seq",
+                  "occurred_at",
+                  "outcome_opaque_id",
+                  "event_type",
+                  "original_event_id",
+                  "correction_revision",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "seq",
+          "event",
+          "digest"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 100,
+      "minItems": 0
+    },
+    "high_watermark": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "next_after_seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "has_more": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "stream_id",
+    "after_seq",
+    "events",
+    "high_watermark",
+    "next_after_seq",
+    "has_more"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "task_id": "inspect",
+  "logical_work_id": "work_1",
+  "selection_id": "selection_1",
+  "attempt_id": "attempt_1",
+  "fence": 1,
+  "status": "finished",
+  "exit_code": 0,
+  "artifact_ids": [
+    "artifact_01"
+  ],
+  "evidence_refs": [
+    "manifest_ref"
+  ],
+  "proposed_action_refs": []
+}

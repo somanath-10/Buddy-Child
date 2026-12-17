@@ -1,0 +1,66 @@
+name: buddy-p00
+
+services:
+  db:
+    image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    environment:
+      POSTGRES_USER: buddy_bootstrap
+      POSTGRES_DB: buddy_dev
+      POSTGRES_PASSWORD: ${BUDDY_LOCAL_POSTGRES_PASSWORD:?generate the local environment first}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, buddy_bootstrap, -d, buddy_dev]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    build:
+      context: ../..
+      dockerfile: infrastructure/compose/Dockerfile
+    command: [python, -m, buddy.local_migrate]
+    environment:
+      BUDDY_ENV: dev
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_bootstrap
+      BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_POSTGRES_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_GATEWAY_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [database]
+
+  api:
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    build:
+      context: ../..
+      dockerfile: infrastructure/compose/Dockerfile
+    environment:
+      BUDDY_ENV: dev
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_gateway
+      BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [ingress, database]
+    ports:
+      - "127.0.0.1:${BUDDY_API_PORT:-8000}:8000"
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  postgres:
+
+networks:
+  ingress:
+  database:
+    internal: true

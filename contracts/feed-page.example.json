@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "stream_id": "stream_fixture",
+  "after_seq": 0,
+  "events": [
+    {
+      "seq": 1,
+      "event": {
+        "schema_version": 2,
+        "event_id": "event_demo_001",
+        "stream_id": "stream_fixture",
+        "seq": 1,
+        "occurred_at": "2026-01-01T12:00:00Z",
+        "outcome_opaque_id": "outcome_opaque_01",
+        "event_type": "verified_outcome",
+        "task_type": "backend_optimization",
+        "strategy_id": "inspect_first",
+        "strategy_version": 1,
+        "agent_major_version": 1,
+        "selector_version": 1,
+        "verification_rule_version": 1,
+        "complexity": "medium",
+        "environment": "synthetic",
+        "duration_ms": 42000,
+        "label": "success",
+        "test_passed": true,
+        "criteria_passed": true,
+        "security_passed": true
+      },
+      "digest": "f013c91515ffd9b91d836ffa97225b7722a8627770aaf0e19b6aa1c2bf58141b"
+    }
+  ],
+  "high_watermark": 1,
+  "next_after_seq": 1,
+  "has_more": false
+}

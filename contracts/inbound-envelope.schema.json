@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbound-envelope contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "provider_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "webhook",
+        "email",
+        "messaging",
+        "issue"
+      ]
+    },
+    "source_account_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "external_event_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "body_ref": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "body_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "attachment_metadata_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 100,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+      },
+      "maxItems": 10,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "trust": {
+      "const": "untrusted_data"
+    }
+  },
+  "required": [
+    "schema_version",
+    "provider_id",
+    "channel",
+    "source_account_id",
+    "external_event_id",
+    "project_id",
+    "received_at",
+    "body_ref",
+    "body_digest",
+    "attachment_metadata_refs",
+    "trust"
+  ],
+  "additionalProperties": false
+}

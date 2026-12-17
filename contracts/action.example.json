@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "action_id": "action_demo_01",
+  "goal_id": "goal_demo",
+  "task_id": "publish",
+  "project_id": "project_fixture",
+  "payload": {
+    "operation": "fake_publish",
+    "target_id": "fixture_target",
+    "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "plan_revision": 1,
+  "actor_scope_id": "scope_fixture"
+}

@@ -1,0 +1,1868 @@
+{
+  "version": 2,
+  "source": "reference/supplied-architecture.webp",
+  "coverage_meaning": "specification-level requirements; all runtime gates pending",
+  "components": [
+    {
+      "component_id": "1.1",
+      "name": "Phone App",
+      "status": "specified",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "requirements": [
+        {
+          "id": "R1_1.01",
+          "statement": "Voice input, transcript, read-back and confirmation",
+          "gates": [
+            "P12-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_1.02",
+          "statement": "Commands and scoped goal tracking",
+          "gates": [
+            "P12-T01",
+            "P12-T03",
+            "P12-T07"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_1.03",
+          "statement": "Exact authenticated approvals distinct from voice/questions",
+          "gates": [
+            "P12-T04",
+            "P12-T09"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "1.2",
+      "name": "Web Console",
+      "status": "specified",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "requirements": [
+        {
+          "id": "R1_2.01",
+          "statement": "View goal/task/inbox/artifacts/learning status",
+          "gates": [
+            "P12-T01",
+            "P12-T02"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_2.02",
+          "statement": "Control commit, approve, decline, cancel and reconnect with truthful state",
+          "gates": [
+            "P12-T04",
+            "P12-T05",
+            "P12-T08",
+            "P12-T09",
+            "P12-T12"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "1.3",
+      "name": "Edge Proxy",
+      "status": "specified",
+      "architecture_document": "docs/architecture/04-Security-Threat-Model.md",
+      "requirements": [
+        {
+          "id": "R1_3.01",
+          "statement": "Secure gateway, TLS/routing/private backend",
+          "gates": [
+            "P01-T04",
+            "P13-T01"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_3.02",
+          "statement": "Rate limits and trust forwarded headers only",
+          "gates": [
+            "P01-T04",
+            "P13-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "1.4",
+      "name": "Gateway",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R1_4.01",
+          "statement": "Verify caller identity, verified provider signatures",
+          "gates": [
+            "P01-T01",
+            "P01-T03",
+            "P01-T08",
+            "P01-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_4.02",
+          "statement": "Validate requests and resolve project ownership",
+          "gates": [
+            "P01-T02",
+            "P01-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_4.03",
+          "statement": "Apply rate/body size limits and fail closed",
+          "gates": [
+            "P01-T04",
+            "P13-T01"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "1.5",
+      "name": "Untrusted Senders",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R1_5.01",
+          "statement": "Email source envelope and dedup, sender data not authority",
+          "gates": [
+            "P01-T08",
+            "P01-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_5.02",
+          "statement": "Messaging source envelope and configured channel scope",
+          "gates": [
+            "P01-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_5.03",
+          "statement": "Webhook signature/replay",
+          "gates": [
+            "P01-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R1_5.04",
+          "statement": "Data-only summary; never tools or actions",
+          "gates": [
+            "P01-T05",
+            "P02-T03",
+            "P02-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.1",
+      "name": "Conversation & Voice",
+      "status": "specified",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "requirements": [
+        {
+          "id": "R2_1.01",
+          "statement": "Voice and dialogue",
+          "gates": [
+            "P02-T01",
+            "P12-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_1.02",
+          "statement": "Routing and read-back",
+          "gates": [
+            "P02-T08",
+            "P12-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_1.03",
+          "statement": "Confidence and context, clarification for ambiguity",
+          "gates": [
+            "P02-T02",
+            "P02-T07",
+            "P04-T07"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.2",
+      "name": "Goals & Tasks",
+      "status": "specified",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "requirements": [
+        {
+          "id": "R2_2.01",
+          "statement": "Decide and explicitly commit once",
+          "gates": [
+            "P03-T03",
+            "P03-T07"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_2.02",
+          "statement": "Classify intent into typed draft/goal",
+          "gates": [
+            "P02-T01",
+            "P02-T02",
+            "P03-T01"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_2.03",
+          "statement": "Keep original owner words, source provenance and version",
+          "gates": [
+            "P02-T10",
+            "P02-T11",
+            "P03-T07"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_2.04",
+          "statement": "Task status owner, transitions, verification",
+          "gates": [
+            "P03-T04",
+            "P04-T05",
+            "P08-T09"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.3",
+      "name": "Context & Memory",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R2_3.01",
+          "statement": "Instructions by scope and explicit precedence, conflicts clarify",
+          "gates": [
+            "P07-T01",
+            "P07-T02",
+            "P07-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_3.02",
+          "statement": "Project facts, provenance, freshness",
+          "gates": [
+            "P07-T01",
+            "P07-T02",
+            "P07-T06"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_3.03",
+          "statement": "Conversation context and authorization before retrieval",
+          "gates": [
+            "P02-T07",
+            "P07-T01"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_3.04",
+          "statement": "No secrets in memory, model data or logs",
+          "gates": [
+            "P07-T03",
+            "P13-T02"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.4",
+      "name": "Inbox (Untrusted Data)",
+      "status": "specified",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "requirements": [
+        {
+          "id": "R2_4.01",
+          "statement": "Summaries and suggested tasks, data-only",
+          "gates": [
+            "P01-T05",
+            "P02-T03",
+            "P02-T11"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_4.02",
+          "statement": "Owner review, accept -> draft -> explicit commit -> task",
+          "gates": [
+            "P01-T06",
+            "P01-T11",
+            "P02-T10",
+            "P03-T07",
+            "P12-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_4.03",
+          "statement": "Never call tools/actions from ingress",
+          "gates": [
+            "P01-T05",
+            "P01-T08",
+            "P01-T09",
+            "P07-T07"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.5",
+      "name": "Notifier",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R2_5.01",
+          "statement": "Owner questions/approval priority, durable separate answer",
+          "gates": [
+            "P04-T07",
+            "P12-T09",
+            "P12-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_5.02",
+          "statement": "Phone push and messaging fixed owner channels",
+          "gates": [
+            "P12-T06",
+            "P12-T11"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_5.03",
+          "statement": "Task and goal updates, delivery/read/retry and reconnect",
+          "gates": [
+            "P12-T06",
+            "P12-T12",
+            "P13-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.6",
+      "name": "GoalWorkflow (Supervisor)",
+      "status": "specified",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "requirements": [
+        {
+          "id": "R2_6.01",
+          "statement": "1 Plan goals with committed constraints",
+          "gates": [
+            "P03-T01",
+            "P04-T01"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.02",
+          "statement": "2 Decompose into typed tasks and strategy proposals",
+          "gates": [
+            "P03-T01",
+            "P03-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.03",
+          "statement": "3 Validate plan scope, criteria, DAG, budgets, versions",
+          "gates": [
+            "P03-T02",
+            "P03-T06",
+            "P03-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.04",
+          "statement": "4 Select capability and agent with pinned registry",
+          "gates": [
+            "P03-T05",
+            "P06-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.05",
+          "statement": "5 Arrange dependencies with verified ready-set",
+          "gates": [
+            "P03-T01",
+            "P03-T09",
+            "P04-T01"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.06",
+          "statement": "6 Coordinate execution, concurrent slots and replan",
+          "gates": [
+            "P04-T09",
+            "P04-T11",
+            "P06-T01",
+            "P08-T02"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.07",
+          "statement": "7 Retry bounded same logical action, classify unknown",
+          "gates": [
+            "P04-T03",
+            "P05-T05",
+            "P05-T06",
+            "P05-T11"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.08",
+          "statement": "8 Human decision when needed, separate question vs approval",
+          "gates": [
+            "P04-T04",
+            "P04-T07",
+            "P04-T08",
+            "P05-T02",
+            "P05-T12"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_6.09",
+          "statement": "9 Verify completion using actual evidence, partial/unknown explicit",
+          "gates": [
+            "P04-T05",
+            "P04-T12",
+            "P08-T05",
+            "P08-T09",
+            "P08-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.7",
+      "name": "Capability Registry",
+      "status": "specified",
+      "architecture_document": "docs/architecture/02-LLD.md",
+      "requirements": [
+        {
+          "id": "R2_7.01",
+          "statement": "Agent profiles/versions pinned",
+          "gates": [
+            "P03-T05",
+            "P03-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_7.02",
+          "statement": "Capabilities and approved tools",
+          "gates": [
+            "P03-T06",
+            "P06-T02",
+            "P06-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_7.03",
+          "statement": "Input/output contracts",
+          "gates": [
+            "P03-T02",
+            "P06-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_7.04",
+          "statement": "Risk class and resource limits",
+          "gates": [
+            "P03-T06",
+            "P06-T05"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_7.05",
+          "statement": "Feature flags/status, Builder active, Reviewer read-only",
+          "gates": [
+            "P03-T05",
+            "P06-T01",
+            "P06-T02"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_7.06",
+          "statement": "Researcher and Comms off (explicit source restriction)",
+          "gates": [
+            "P00-T03",
+            "P03-T05",
+            "P13-T12"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.8",
+      "name": "Durable Workflow",
+      "status": "specified",
+      "architecture_document": "docs/architecture/02-LLD.md",
+      "requirements": [
+        {
+          "id": "R2_8.01",
+          "statement": "Workflow run and step records, one scheduling history",
+          "gates": [
+            "P04-T01",
+            "P04-T06"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_8.02",
+          "statement": "Task leases/reference and heartbeats, stale fence",
+          "gates": [
+            "P04-T02",
+            "P04-T05",
+            "P06-T05",
+            "P06-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_8.03",
+          "statement": "Timers and signals, early/duplicate/replay",
+          "gates": [
+            "P04-T04",
+            "P04-T07",
+            "P04-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_8.04",
+          "statement": "Retry and expiry handling",
+          "gates": [
+            "P04-T03",
+            "P04-T08",
+            "P05-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_8.05",
+          "statement": "Restart/recovery",
+          "gates": [
+            "P04-T02",
+            "P04-T06",
+            "P13-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_8.06",
+          "statement": "Single source of workflow state, domain read projection",
+          "gates": [
+            "P00-T07",
+            "P04-T10",
+            "P04-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.9",
+      "name": "Module Interaction",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R2_9.01",
+          "statement": "Direct synchronous typed calls, ownership",
+          "gates": [
+            "P00-T07",
+            "P00-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_9.02",
+          "statement": "Async nondurable module events, safe drop/reorder",
+          "gates": [
+            "P00-T08",
+            "P04-T10",
+            "P12-T12"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_9.03",
+          "statement": "Persistent data via DB, critical commands survive result/retry/restart",
+          "gates": [
+            "P04-T06",
+            "P04-T10",
+            "P09-T01"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.10",
+      "name": "Model Gateway",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R2_10.01",
+          "statement": "Route by purpose AND agent/version/data policy",
+          "gates": [
+            "P02-T08",
+            "P02-T09",
+            "P06-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_10.02",
+          "statement": "Limits and budgets atomic",
+          "gates": [
+            "P02-T04",
+            "P02-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_10.03",
+          "statement": "Fallbacks and timeouts bounded and scoped",
+          "gates": [
+            "P02-T05",
+            "P02-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_10.04",
+          "statement": "Record usage/cost profile and currency",
+          "gates": [
+            "P02-T06",
+            "P02-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.11",
+      "name": "Policy",
+      "status": "specified",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "requirements": [
+        {
+          "id": "R2_11.01",
+          "statement": "Normalize/hash exact typed action",
+          "gates": [
+            "P05-T02",
+            "P05-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_11.02",
+          "statement": "Evaluate allow/deny/needs approval",
+          "gates": [
+            "P05-T01",
+            "P05-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_11.03",
+          "statement": "Bind/revalidate approval to exact immutable action",
+          "gates": [
+            "P05-T02",
+            "P05-T03",
+            "P05-T12"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.12",
+      "name": "Executor",
+      "status": "specified",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "requirements": [
+        {
+          "id": "R2_12.01",
+          "statement": "Revalidate decision/current approval and kill switch",
+          "gates": [
+            "P05-T02",
+            "P05-T03",
+            "P05-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_12.02",
+          "statement": "Action ledger ID/hash/status/receipt",
+          "gates": [
+            "P05-T04",
+            "P05-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_12.03",
+          "statement": "Reconcile unknown outcome before any retry",
+          "gates": [
+            "P05-T05",
+            "P05-T06",
+            "P05-T10",
+            "P08-T03",
+            "P08-T11"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_12.04",
+          "statement": "Only protected external writes through Executor",
+          "gates": [
+            "P05-T07",
+            "P05-T12",
+            "P08-T01",
+            "P13-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "2.13",
+      "name": "Learning Boundary",
+      "status": "specified",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "requirements": [
+        {
+          "id": "R2_13.01",
+          "statement": "Scrub/filter authoritative outcomes, no raw data/secrets",
+          "gates": [
+            "P09-T04",
+            "P09-T10",
+            "P09-T13"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_13.02",
+          "statement": "Durable outbox and corrections",
+          "gates": [
+            "P09-T01",
+            "P09-T05",
+            "P09-T11"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R2_13.03",
+          "statement": "Asynchronous delivery by learner pull, independent availability",
+          "gates": [
+            "P09-T06",
+            "P09-T08",
+            "P09-T09"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "3.1",
+      "name": "Agent Runner",
+      "status": "specified",
+      "architecture_document": "docs/architecture/02-LLD.md",
+      "requirements": [
+        {
+          "id": "R3_1.01",
+          "statement": "Lease and heartbeat via owner port/fence",
+          "gates": [
+            "P04-T05",
+            "P06-T05",
+            "P06-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R3_1.02",
+          "statement": "Cancellation/limits",
+          "gates": [
+            "P06-T05"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R3_1.03",
+          "statement": "Sandbox lifecycle/reaper",
+          "gates": [
+            "P06-T01",
+            "P06-T03",
+            "P06-T05"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "3.2",
+      "name": "Execution Sandbox",
+      "status": "specified",
+      "architecture_document": "docs/architecture/02-LLD.md",
+      "requirements": [
+        {
+          "id": "R3_2.01",
+          "statement": "Per-task isolated restricted workspace",
+          "gates": [
+            "P06-T01",
+            "P06-T02",
+            "P06-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R3_2.02",
+          "statement": "Allowlisted controlled network, default deny",
+          "gates": [
+            "P06-T04"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R3_2.03",
+          "statement": "Resource limits",
+          "gates": [
+            "P06-T05"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R3_2.04",
+          "statement": "Timeout/cleanup and stale result rejection",
+          "gates": [
+            "P06-T05",
+            "P06-T09"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "3.3",
+      "name": "Egress Proxy",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R3_3.01",
+          "statement": "Controlled outbound access through typed broker",
+          "gates": [
+            "P06-T04",
+            "P06-T07",
+            "P07-T04"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R3_3.02",
+          "statement": "Allowlist destination and operation, no uploads/registry activation",
+          "gates": [
+            "P06-T08",
+            "P07-T04",
+            "P08-T01"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "4.1",
+      "name": "Model Providers",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R4_1.01",
+          "statement": "Multiple profiles for different purposes; two distinct fake adapters, optional real opt-in",
+          "gates": [
+            "P02-T05",
+            "P02-T08",
+            "P02-T09"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "4.2",
+      "name": "Speech & Push Services",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R4_2.01",
+          "statement": "Voice transcription and consent/read-back",
+          "gates": [
+            "P12-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R4_2.02",
+          "statement": "Fixed owner push and notifications",
+          "gates": [
+            "P12-T06",
+            "P12-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "4.3",
+      "name": "Code Hosting",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R4_3.01",
+          "statement": "Scoped immutable source read",
+          "gates": [
+            "P07-T04"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R4_3.02",
+          "statement": "Scoped issue reads, issue-to-inbox and no unapproved mutation",
+          "gates": [
+            "P07-T07",
+            "P08-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R4_3.03",
+          "statement": "Separate protected branch and PR creation, exact verify/read",
+          "gates": [
+            "P08-T02",
+            "P08-T03",
+            "P08-T04",
+            "P08-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "4.4",
+      "name": "Package & Tool Registries",
+      "status": "specified",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R4_4.01",
+          "statement": "Approved metadata/version/digest read-only contract; positive artifact fixture",
+          "gates": [
+            "P06-T07",
+            "P07-T11"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R4_4.02",
+          "statement": "Controlled read broker rejects unknown/tampered/write/install/activation",
+          "gates": [
+            "P06-T04",
+            "P06-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "4.5",
+      "name": "Optional Tool Integrations",
+      "status": "deferred",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "requirements": [
+        {
+          "id": "R4_5.01",
+          "statement": "Standard protocol adapters explicitly deferred, no automatic discovery/tool authority",
+          "gates": [
+            "P00-T03",
+            "P13-T12",
+            "P14-T05",
+            "P14-T06"
+          ],
+          "status": "deferred"
+        }
+      ]
+    },
+    {
+      "component_id": "5.1",
+      "name": "Data Ownership & Operational Truth",
+      "status": "specified",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "requirements": [
+        {
+          "id": "R5_1.01",
+          "statement": "One authoritative owner per record and least privilege",
+          "gates": [
+            "P00-T07",
+            "P06-T09",
+            "P09-T07",
+            "P13-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.02",
+          "statement": "Goals own goal status and meaning",
+          "gates": [
+            "P03-T03",
+            "P03-T04"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.03",
+          "statement": "Tasks own identity/status/attempts",
+          "gates": [
+            "P03-T04",
+            "P04-T05",
+            "P06-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.04",
+          "statement": "Workflow owns steps/leases/history (refs not raw content)",
+          "gates": [
+            "P04-T02",
+            "P04-T06",
+            "P07-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.05",
+          "statement": "Policy owns proposals/decisions/approvals",
+          "gates": [
+            "P05-T01",
+            "P05-T02",
+            "P05-T12"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.06",
+          "statement": "Executor owns ledger and receipts",
+          "gates": [
+            "P05-T04",
+            "P05-T09",
+            "P08-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.07",
+          "statement": "Learning Boundary owns outbox/delivery offsets; learner owns cursor",
+          "gates": [
+            "P09-T01",
+            "P09-T08",
+            "P09-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.08",
+          "statement": "Model Gateway owns requests/usage/cost records",
+          "gates": [
+            "P02-T04",
+            "P02-T06",
+            "P02-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_1.09",
+          "statement": "Verification owns immutable outcomes/provenance",
+          "gates": [
+            "P08-T09",
+            "P09-T10"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "5.2",
+      "name": "Secrets",
+      "status": "specified",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "requirements": [
+        {
+          "id": "R5_2.01",
+          "statement": "Secure credential store, narrow identities and no model/runtime access",
+          "gates": [
+            "P05-T07",
+            "P07-T03",
+            "P13-T01"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "5.3",
+      "name": "Artifact Storage",
+      "status": "specified",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "requirements": [
+        {
+          "id": "R5_3.01",
+          "statement": "Encrypted and scoped storage with integrity/actual key attestation",
+          "gates": [
+            "P07-T05",
+            "P07-T09",
+            "P13-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_3.02",
+          "statement": "Generated bundles and artifacts linked to tasks and actions",
+          "gates": [
+            "P06-T01",
+            "P07-T08",
+            "P08-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R5_3.03",
+          "statement": "Cleanup and retention, protect evidence/hold",
+          "gates": [
+            "P07-T06",
+            "P07-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "6.1",
+      "name": "Ingestion",
+      "status": "specified",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "requirements": [
+        {
+          "id": "R6_1.01",
+          "statement": "Pull events at least once by durable cursor (no push)",
+          "gates": [
+            "P09-T06",
+            "P09-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_1.02",
+          "statement": "Unique event ID and offset; narrow ACK",
+          "gates": [
+            "P09-T02",
+            "P09-T03",
+            "P09-T09"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_1.03",
+          "statement": "Deduplicate and safe replay/checkpoint",
+          "gates": [
+            "P09-T05",
+            "P09-T06",
+            "P09-T11",
+            "P09-T12"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "6.2",
+      "name": "Learning Engine",
+      "status": "specified",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "requirements": [
+        {
+          "id": "R6_2.01",
+          "statement": "Learn from scrubbed verified experiences, no fabricated labels",
+          "gates": [
+            "P09-T10",
+            "P10-T01",
+            "P10-T02"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_2.02",
+          "statement": "Predictions and scores with uncertainty/abstain",
+          "gates": [
+            "P10-T01",
+            "P10-T04",
+            "P10-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_2.03",
+          "statement": "Replay and snapshot/recovery",
+          "gates": [
+            "P10-T03",
+            "P10-T11",
+            "P11-T04"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "6.3",
+      "name": "Learner Store",
+      "status": "specified",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "requirements": [
+        {
+          "id": "R6_3.01",
+          "statement": "Transactional state and cursor",
+          "gates": [
+            "P09-T02",
+            "P09-T03"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_3.02",
+          "statement": "Safe replay/repeats and consistent corrections",
+          "gates": [
+            "P09-T05",
+            "P09-T11",
+            "P09-T12",
+            "P10-T02",
+            "P10-T03"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "6.4",
+      "name": "Read-only Advice API",
+      "status": "specified",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "requirements": [
+        {
+          "id": "R6_4.01",
+          "statement": "Ranked suggestions by allowed IDs or abstain",
+          "gates": [
+            "P10-T04",
+            "P10-T07",
+            "P10-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_4.02",
+          "statement": "Fast timeout/circuit breaker; separate async observer",
+          "gates": [
+            "P10-T05",
+            "P10-T09",
+            "P11-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "6.5",
+      "name": "Trust Ladder (Advisory)",
+      "status": "specified",
+      "architecture_document": "docs/architecture/06-Learning-Design.md",
+      "requirements": [
+        {
+          "id": "R6_5.01",
+          "statement": "L0 shadow log only, never changes plan or budget",
+          "gates": [
+            "P10-T06",
+            "P10-T09",
+            "P10-T10",
+            "P11-T01",
+            "P11-T08"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_5.02",
+          "statement": "L1\u2013L3 owner-controlled deferred; promotion denied in V2",
+          "gates": [
+            "P11-T05",
+            "P13-T12",
+            "P14-T05",
+            "P14-T06"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R6_5.03",
+          "statement": "Never grants execution authority",
+          "gates": [
+            "P09-T07",
+            "P10-T07",
+            "P11-T05",
+            "P13-T08"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "6.6",
+      "name": "Developmental Blueprint",
+      "status": "deferred",
+      "architecture_document": "docs/architecture/06-Learning-Design.md",
+      "requirements": [
+        {
+          "id": "R6_6.01",
+          "statement": "Long-term grounding, memory/structure mapping research outside Buddy; offline optional only",
+          "gates": [
+            "P00-T03",
+            "P13-T12",
+            "P14-T01",
+            "P14-T02",
+            "P14-T03",
+            "P14-T04",
+            "P14-T06"
+          ],
+          "status": "deferred"
+        }
+      ]
+    },
+    {
+      "component_id": "7.1",
+      "name": "Observability",
+      "status": "specified",
+      "architecture_document": "docs/operations/Runbook.md",
+      "requirements": [
+        {
+          "id": "R7_1.01",
+          "statement": "Traces/metrics/logs/alerts including feed lag and UNKNOWN",
+          "gates": [
+            "P13-T02",
+            "P13-T04",
+            "P13-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "7.2",
+      "name": "Audit & Safety",
+      "status": "specified",
+      "architecture_document": "docs/architecture/04-Security-Threat-Model.md",
+      "requirements": [
+        {
+          "id": "R7_2.01",
+          "statement": "Audit log, redaction and integrity",
+          "gates": [
+            "P01-T07",
+            "P02-T06",
+            "P13-T01",
+            "P13-T02"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R7_2.02",
+          "statement": "Feature flags/kill switch, no new dispatch while uncertain",
+          "gates": [
+            "P03-T05",
+            "P05-T01",
+            "P05-T10",
+            "P13-T03"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "7.3",
+      "name": "Delivery Pipeline",
+      "status": "specified",
+      "architecture_document": "docs/operations/Test-Strategy.md",
+      "requirements": [
+        {
+          "id": "R7_3.01",
+          "statement": "Tests, scenarios, all prior regressions and release gates",
+          "gates": [
+            "P00-T02",
+            "P00-T09",
+            "P13-T06",
+            "P13-T07",
+            "P13-T12"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "7.4",
+      "name": "Deployment",
+      "status": "specified",
+      "architecture_document": "docs/operations/Scaling-Deployment.md",
+      "requirements": [
+        {
+          "id": "R7_4.01",
+          "statement": "Single server as needed, reproducible lock/images, bounded measured scaling",
+          "gates": [
+            "P00-T01",
+            "P13-T04",
+            "P13-T06",
+            "P13-T11"
+          ],
+          "status": "specified"
+        }
+      ]
+    },
+    {
+      "component_id": "7.5",
+      "name": "Backup & Recovery",
+      "status": "specified",
+      "architecture_document": "docs/operations/Runbook.md",
+      "requirements": [
+        {
+          "id": "R7_5.01",
+          "statement": "Database, Temporal, learner, artifacts, keys and restore",
+          "gates": [
+            "P13-T05",
+            "P13-T09",
+            "P13-T10"
+          ],
+          "status": "specified"
+        },
+        {
+          "id": "R7_5.02",
+          "statement": "Defined measured RPO/RTO before enabling writes",
+          "gates": [
+            "P13-T05",
+            "P13-T10"
+          ],
+          "status": "specified"
+        }
+      ]
+    }
+  ],
+  "principles_and_audit_and_extensions": [
+    {
+      "id": "K01",
+      "statement": "Single entry point (one front door)",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P01-T01",
+        "P01-T04",
+        "P13-T08"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "K02",
+      "statement": "Single orchestration flow (GoalWorkflow)",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "gates": [
+        "P04-T01",
+        "P04-T06",
+        "P04-T11"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "K03",
+      "statement": "Clear authority boundary (policy + executor)",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "gates": [
+        "P05-T07",
+        "P05-T08",
+        "P05-T12"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "K04",
+      "statement": "Isolated learning, advisory only",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "gates": [
+        "P09-T07",
+        "P10-T09",
+        "P11-T08"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "K05",
+      "statement": "Durable and recoverable, idempotent/reconciled",
+      "architecture_document": "docs/architecture/02-LLD.md",
+      "gates": [
+        "P04-T02",
+        "P05-T05",
+        "P09-T02",
+        "P13-T10"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "K06",
+      "statement": "Modular and incremental, extend instead of replace",
+      "architecture_document": "docs/architecture/03-Repository-Structure.md",
+      "gates": [
+        "P00-T03",
+        "P00-T09",
+        "P13-T12"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "F01",
+      "statement": "Inbox accept -> authenticated editable draft -> explicit commit; source lineage",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "gates": [
+        "P01-T11",
+        "P02-T10",
+        "P03-T07",
+        "P12-T08"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F02",
+      "statement": "Durable owner questions separate from approvals",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "gates": [
+        "P04-T07",
+        "P04-T08",
+        "P04-T12",
+        "P05-T12",
+        "P12-T09"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F03",
+      "statement": "Canonical learner-initiated pull feed and narrow ACK",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "gates": [
+        "P09-T08",
+        "P09-T09",
+        "P09-T12",
+        "P13-T10"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F04",
+      "statement": "One owner per record / narrow ports / immutable outcome",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "gates": [
+        "P00-T07",
+        "P06-T09",
+        "P07-T08",
+        "P08-T09",
+        "P09-T07",
+        "P13-T08"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F05",
+      "statement": "Trusted strategy selection & authoritative outcome lineage",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "gates": [
+        "P03-T08",
+        "P06-T09",
+        "P08-T09",
+        "P09-T10",
+        "P10-T11"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F06",
+      "statement": "Mandatory nonblocking L0 observer; predecision watermark",
+      "architecture_document": "docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md",
+      "gates": [
+        "P10-T06",
+        "P10-T09",
+        "P10-T10",
+        "P11-T07",
+        "P11-T08"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F07",
+      "statement": "Explicit action/goal state machine, deny/expiry/unknown/cancel",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "gates": [
+        "P04-T12",
+        "P05-T08",
+        "P05-T09",
+        "P05-T10",
+        "P08-T11"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F08",
+      "statement": "Distinct webhook/email/messaging ingress ports data-only",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P01-T03",
+        "P01-T08",
+        "P01-T09",
+        "P01-T10",
+        "P02-T11"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F09",
+      "statement": "Priority fixed-owner notifier, messaging and question UI",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P04-T07",
+        "P12-T09",
+        "P12-T10",
+        "P12-T11",
+        "P12-T12"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F10",
+      "statement": "Direct + volatile + durable module classes",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P00-T08",
+        "P04-T10",
+        "P12-T12"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F11",
+      "statement": "Purpose+agent/version/data policy routing and two fake profiles",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P02-T04",
+        "P02-T08",
+        "P02-T09",
+        "P06-T10"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F12",
+      "statement": "Code hosting issue read/list and untrusted suggestion; issue writes explicitly off",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P07-T07",
+        "P08-T10"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F13",
+      "statement": "Read-only package/tool catalog, pinned digest/positive and denial tests",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P06-T07",
+        "P06-T08",
+        "P07-T11"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "F14",
+      "statement": "Encrypted action-linked artifacts, ledger hash and cost currency",
+      "architecture_document": "docs/architecture/11-Authority-Data-and-Action-Contracts.md",
+      "gates": [
+        "P02-T08",
+        "P05-T09",
+        "P07-T08",
+        "P07-T09",
+        "P07-T11",
+        "P13-T09"
+      ],
+      "status": "addressed_in_spec"
+    },
+    {
+      "id": "X01",
+      "statement": "Concurrent goals same target claim/fence/reconcile",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "gates": [
+        "P04-T11",
+        "P05-T11",
+        "P08-T07",
+        "P08-T08",
+        "P13-T11"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "X02",
+      "statement": "Immutable bounded replanning/compatible artifact reuse",
+      "architecture_document": "docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md",
+      "gates": [
+        "P03-T09",
+        "P04-T09",
+        "P08-T09"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "X03",
+      "statement": "Memory precedence and trusted instructions",
+      "architecture_document": "docs/architecture/12-Integration-and-Communication-Contracts.md",
+      "gates": [
+        "P07-T10",
+        "P02-T11"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "X04",
+      "statement": "Calibration/baseline/held-out learning evidence and candidate rollback",
+      "architecture_document": "docs/architecture/06-Learning-Design.md",
+      "gates": [
+        "P11-T01",
+        "P11-T02",
+        "P11-T03",
+        "P11-T04",
+        "P11-T06",
+        "P11-T07",
+        "P11-T09"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "X05",
+      "statement": "Schema/semantic mutation reference fixtures and gate reporting",
+      "architecture_document": "contracts/README.md",
+      "gates": [
+        "P00-T09",
+        "P03-T08",
+        "P09-T10",
+        "P10-T08",
+        "P13-T12"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "ENG-P00-T04",
+      "statement": "Supplementary engineering checkpoint: DB stopped",
+      "architecture_document": "docs/phases/P00-Foundation.md",
+      "gates": [
+        "P00-T04"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "ENG-P00-T05",
+      "statement": "Supplementary engineering checkpoint: Migration from empty DB and rerun",
+      "architecture_document": "docs/phases/P00-Foundation.md",
+      "gates": [
+        "P00-T05"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "ENG-P00-T06",
+      "statement": "Supplementary engineering checkpoint: Scan repo, logs and CI config",
+      "architecture_document": "docs/phases/P00-Foundation.md",
+      "gates": [
+        "P00-T06"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "ENG-P06-T06",
+      "statement": "Supplementary engineering checkpoint: invalid test result/test failure and malicious repo text",
+      "architecture_document": "docs/phases/P06-Isolated-Agents.md",
+      "gates": [
+        "P06-T06"
+      ],
+      "status": "specified"
+    },
+    {
+      "id": "ENG-P08-T06",
+      "statement": "Supplementary engineering checkpoint: optional permitted live disposable repo smoke",
+      "architecture_document": "docs/phases/P08-Protected-Integrations.md",
+      "gates": [
+        "P08-T06"
+      ],
+      "status": "specified"
+    }
+  ]
+}

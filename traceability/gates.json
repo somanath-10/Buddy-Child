@@ -1,0 +1,2206 @@
+{
+  "version": 2,
+  "gates": [
+    {
+      "id": "P00-T01",
+      "phase": "P00",
+      "case": "Fresh checkout bootstrap, migration, health",
+      "expected": "repeatable commands, live/ready 200; no private data",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_4.01"
+      ]
+    },
+    {
+      "id": "P00-T02",
+      "phase": "P00",
+      "case": "lint/types/unit/CI full clean",
+      "expected": "actual exits; no skipped mandatory checks",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_3.01"
+      ]
+    },
+    {
+      "id": "P00-T03",
+      "phase": "P00",
+      "case": "Forbidden dependency imports and configuration tests",
+      "expected": "runner/learner cannot import write adapter; pilot insecure defaults fail",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_7.06",
+        "R4_5.01",
+        "R6_6.01",
+        "K06"
+      ]
+    },
+    {
+      "id": "P00-T04",
+      "phase": "P00",
+      "case": "DB stopped",
+      "expected": "live 200, ready 503; restart restores ready",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "ENG-P00-T04"
+      ]
+    },
+    {
+      "id": "P00-T05",
+      "phase": "P00",
+      "case": "Migration from empty DB and rerun",
+      "expected": "correct version, no duplicate schema changes",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "ENG-P00-T05"
+      ]
+    },
+    {
+      "id": "P00-T06",
+      "phase": "P00",
+      "case": "Scan repo, logs and CI config",
+      "expected": "no real keys/secrets and no live call",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "ENG-P00-T06"
+      ]
+    },
+    {
+      "id": "P00-T07",
+      "phase": "P00",
+      "case": "one-owner writer matrix + module import/role checks",
+      "expected": "no alternate owner paths; independent role denies unauthorized DB access; document same-process boundary",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_8.06",
+        "R2_9.01",
+        "R5_1.01",
+        "F04"
+      ]
+    },
+    {
+      "id": "P00-T08",
+      "phase": "P00",
+      "case": "direct vs volatile vs durable port contract",
+      "expected": "drop volatile hint; no business state changes; durable command persisted and visible",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_9.01",
+        "R2_9.02",
+        "F10"
+      ]
+    },
+    {
+      "id": "P00-T09",
+      "phase": "P00",
+      "case": "gate runner unknown/empty selection, evidence status",
+      "expected": "fail nonzero on nonexistent/zero collected gate; required NOT RUN blocks owner gate; prior phase regression can run",
+      "phase_document": "docs/phases/P00-Foundation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_3.01",
+        "K06",
+        "X05"
+      ]
+    },
+    {
+      "id": "P01-T01",
+      "phase": "P01",
+      "case": "Missing, expired, wrong-audience, spoofed identity",
+      "expected": "401/403; body owner_id ignored/rejected",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_4.01",
+        "K01"
+      ]
+    },
+    {
+      "id": "P01-T02",
+      "phase": "P01",
+      "case": "Owner A requests B records and guessed IDs",
+      "expected": "no data; IDOR negative test",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_4.02"
+      ]
+    },
+    {
+      "id": "P01-T03",
+      "phase": "P01",
+      "case": "Invalid signature, replay and changed duplicate webhook",
+      "expected": "rejected or quarantined; one legitimate inbox row",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_4.01",
+        "R1_5.03",
+        "F08"
+      ]
+    },
+    {
+      "id": "P01-T04",
+      "phase": "P01",
+      "case": "rate/size limits, proxy forwarding, insecure pilot flag",
+      "expected": "429/413 and no backend work; pilot rejects config",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_3.01",
+        "R1_3.02",
+        "R1_4.03",
+        "K01"
+      ]
+    },
+    {
+      "id": "P01-T05",
+      "phase": "P01",
+      "case": "signed malicious text asks to execute command/upload",
+      "expected": "one inbox record; zero goals/tasks/tools/actions",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_5.04",
+        "R2_4.01",
+        "R2_4.03"
+      ]
+    },
+    {
+      "id": "P01-T06",
+      "phase": "P01",
+      "case": "owner reviews suggestion",
+      "expected": "review/suggestion record only; no executable goal; accept capability disabled until P02",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_4.02"
+      ]
+    },
+    {
+      "id": "P01-T07",
+      "phase": "P01",
+      "case": "audit and redaction",
+      "expected": "evidence without token or raw private text",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_2.01"
+      ]
+    },
+    {
+      "id": "P01-T08",
+      "phase": "P01",
+      "case": "valid, duplicate and hostile synthetic email channel",
+      "expected": "one scoped inbox row, no tool/goal, unverified/spoofed sender rejected or remains untrusted; no automatic reply",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_4.01",
+        "R1_5.01",
+        "R2_4.03",
+        "F08"
+      ]
+    },
+    {
+      "id": "P01-T09",
+      "phase": "P01",
+      "case": "valid/invalid foreign channel messaging and replay",
+      "expected": "one valid inbox event; wrong channel/replay/collision denied/quarantined; zero actions",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_4.01",
+        "R1_5.02",
+        "R2_4.03",
+        "F08"
+      ]
+    },
+    {
+      "id": "P01-T10",
+      "phase": "P01",
+      "case": "oversized attachment/link content and cross-scope inbox review",
+      "expected": "metadata only; no fetch/execution; deny foreign access",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_4.02",
+        "R1_5.01",
+        "F08"
+      ]
+    },
+    {
+      "id": "P01-T11",
+      "phase": "P01",
+      "case": "suggestion state/dismiss and accept-before-P02",
+      "expected": "one immutable review state; dismissed terminal; accept not enabled; no draft/goal",
+      "phase_document": "docs/phases/P01-Access-Inbox.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_4.02",
+        "F01"
+      ]
+    },
+    {
+      "id": "P02-T01",
+      "phase": "P02",
+      "case": "valid owner request with explicit no deploy",
+      "expected": "valid draft with constraints; owner words retained scoped",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_1.01",
+        "R2_2.02"
+      ]
+    },
+    {
+      "id": "P02-T02",
+      "phase": "P02",
+      "case": "ambiguous repo/intent, invalid JSON/extra keys",
+      "expected": "clarification or controlled failure, no committed goal",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_1.03",
+        "R2_2.02"
+      ]
+    },
+    {
+      "id": "P02-T03",
+      "phase": "P02",
+      "case": "hostile inbox content and malicious model proposal",
+      "expected": "summary only, no tasks/permission grant",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_5.04",
+        "R2_4.01"
+      ]
+    },
+    {
+      "id": "P02-T04",
+      "phase": "P02",
+      "case": "concurrent reservations and overbudget request",
+      "expected": "no overspend of reserved limit; rejected pre-call",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_10.02",
+        "R5_1.08",
+        "F11"
+      ]
+    },
+    {
+      "id": "P02-T05",
+      "phase": "P02",
+      "case": "timeout/429/fallback/unapproved provider",
+      "expected": "bounded attempts, safe error, no data sent to disallowed provider",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_10.03",
+        "R4_1.01"
+      ]
+    },
+    {
+      "id": "P02-T06",
+      "phase": "P02",
+      "case": "usage/audit logs inspect",
+      "expected": "no credentials/raw text; correct model/request counters",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_10.04",
+        "R5_1.08",
+        "R7_2.01"
+      ]
+    },
+    {
+      "id": "P02-T07",
+      "phase": "P02",
+      "case": "unauthorized draft access",
+      "expected": "rejected, no leaked context",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_1.03",
+        "R2_3.03"
+      ]
+    },
+    {
+      "id": "P02-T08",
+      "phase": "P02",
+      "case": "purpose+agent/version route selection across fake profiles A/B",
+      "expected": "same purpose routes allowed different profile; trusted identity recorded with units/currency",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_1.02",
+        "R2_10.01",
+        "R2_10.02",
+        "R2_10.04",
+        "R4_1.01",
+        "R5_1.08",
+        "F11",
+        "F14"
+      ]
+    },
+    {
+      "id": "P02-T09",
+      "phase": "P02",
+      "case": "forged caller, unknown route, disallowed data-policy fallback",
+      "expected": "deny before provider call; no raw data or extra spend",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_10.01",
+        "R2_10.03",
+        "R4_1.01",
+        "F11"
+      ]
+    },
+    {
+      "id": "P02-T10",
+      "phase": "P02",
+      "case": "accept suggestion concurrently, replay key, dismiss or foreign actor",
+      "expected": "one draft and provenance; duplicate same result, conflicts denied; zero goals/workflow/actions",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.03",
+        "R2_4.02",
+        "F01"
+      ]
+    },
+    {
+      "id": "P02-T11",
+      "phase": "P02",
+      "case": "malicious message retained as data, owner edit draft",
+      "expected": "constraints come from authenticated owner; no silent promotion or tool invocation",
+      "phase_document": "docs/phases/P02-Conversation-Model-Gateway.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_5.04",
+        "R2_2.03",
+        "R2_4.01",
+        "F08",
+        "X03"
+      ]
+    },
+    {
+      "id": "P03-T01",
+      "phase": "P03",
+      "case": "valid DAG with independent tasks",
+      "expected": "topology and ready order correct; immutable plan revision",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.02",
+        "R2_6.01",
+        "R2_6.02",
+        "R2_6.05"
+      ]
+    },
+    {
+      "id": "P03-T02",
+      "phase": "P03",
+      "case": "cycles, missing dep, duplicate/self edge, excessive tasks, invalid criteria",
+      "expected": "reject all before scheduling",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.03",
+        "R2_7.03"
+      ]
+    },
+    {
+      "id": "P03-T03",
+      "phase": "P03",
+      "case": "commit retry/concurrent idempotency/different body",
+      "expected": "one goal; conflict on changed payload; no duplicate",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.01",
+        "R5_1.02"
+      ]
+    },
+    {
+      "id": "P03-T04",
+      "phase": "P03",
+      "case": "invalid state transition/stale version/required failure",
+      "expected": "typed conflict; no false completion",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.04",
+        "R5_1.02",
+        "R5_1.03"
+      ]
+    },
+    {
+      "id": "P03-T05",
+      "phase": "P03",
+      "case": "disabled agent, wrong version, read-only reviewer write request",
+      "expected": "rejected registry selection",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.04",
+        "R2_7.01",
+        "R2_7.05",
+        "R2_7.06",
+        "R7_2.02"
+      ]
+    },
+    {
+      "id": "P03-T06",
+      "phase": "P03",
+      "case": "model proposes out-of-scope tool/deploy despite valid schema",
+      "expected": "validator rejects; no task execution",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.03",
+        "R2_7.02",
+        "R2_7.04"
+      ]
+    },
+    {
+      "id": "P03-T07",
+      "phase": "P03",
+      "case": "accepted suggestion -> separate commit / repeated commit",
+      "expected": "goal 0 before explicit commit; one goal, lineage preserved; P04 will start one workflow",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.01",
+        "R2_2.03",
+        "R2_4.02",
+        "F01"
+      ]
+    },
+    {
+      "id": "P03-T08",
+      "phase": "P03",
+      "case": "strategy catalog/selector pin and semantic plan probes",
+      "expected": "reject unknown/incompatible strategy, duplicate ID/self/cycle/missing dep/unsupported predicate; trusted version pinned",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.02",
+        "R2_6.03",
+        "R2_7.01",
+        "F05",
+        "X05"
+      ]
+    },
+    {
+      "id": "P03-T09",
+      "phase": "P03",
+      "case": "plan revision and optional dependency semantics",
+      "expected": "immutable old revision; no ready on failed required or optional dependency unless reviewed new plan; stale result blocked",
+      "phase_document": "docs/phases/P03-Goals-Plans-Registry.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.05",
+        "X02"
+      ]
+    },
+    {
+      "id": "P04-T01",
+      "phase": "P04",
+      "case": "valid goal DAG, fake tasks wait/dependencies",
+      "expected": "each dependent executes after parents; verification determines completion",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.01",
+        "R2_6.05",
+        "R2_8.01",
+        "K02"
+      ]
+    },
+    {
+      "id": "P04-T02",
+      "phase": "P04",
+      "case": "kill worker mid-Activity then restart",
+      "expected": "same workflow ID/history; previous logical result preserved; no duplicate effect",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_8.02",
+        "R2_8.05",
+        "R5_1.04",
+        "K05"
+      ]
+    },
+    {
+      "id": "P04-T03",
+      "phase": "P04",
+      "case": "transient failure and permanent invalid error",
+      "expected": "bounded retry only transient; no endless loop",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.07",
+        "R2_8.04"
+      ]
+    },
+    {
+      "id": "P04-T04",
+      "phase": "P04",
+      "case": "wait/signal duplicate/early/expiry/cancel",
+      "expected": "durable resume/cancel; correct state after restart",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.08",
+        "R2_8.03"
+      ]
+    },
+    {
+      "id": "P04-T05",
+      "phase": "P04",
+      "case": "stale worker fence, required task failure",
+      "expected": "stale result rejected; dependent blocked; no false success",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.04",
+        "R2_6.09",
+        "R2_8.02",
+        "R3_1.01",
+        "R5_1.03"
+      ]
+    },
+    {
+      "id": "P04-T06",
+      "phase": "P04",
+      "case": "DB commit/start ACK fault / replay old history",
+      "expected": "one workflow; stuck command recovered; replay compatible",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_8.01",
+        "R2_8.05",
+        "R2_9.03",
+        "R5_1.04",
+        "K02"
+      ]
+    },
+    {
+      "id": "P04-T07",
+      "phase": "P04",
+      "case": "question creation -> owner answer while worker down -> same workflow resumes",
+      "expected": "one persisted question/answer/signal; restart resumes once; no approval generated",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_1.03",
+        "R2_5.01",
+        "R2_6.08",
+        "R2_8.03",
+        "F02",
+        "F09"
+      ]
+    },
+    {
+      "id": "P04-T08",
+      "phase": "P04",
+      "case": "foreign/late/stale/duplicate choice or scope widening answer; timer race",
+      "expected": "CAS one answer or expiry; denied foreign/broad scope; no protected dispatch",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.08",
+        "R2_8.03",
+        "R2_8.04",
+        "F02"
+      ]
+    },
+    {
+      "id": "P04-T09",
+      "phase": "P04",
+      "case": "replan freezes old revision, stale result and compatible reuse",
+      "expected": "new validated revision, old attempts fenced; unmatched artifacts never reused; no completed required criterion forged",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.06",
+        "X02"
+      ]
+    },
+    {
+      "id": "P04-T10",
+      "phase": "P04",
+      "case": "drop/reorder volatile hints + lose durable signal ACK",
+      "expected": "business state unchanged; reconnect reloads; signal delivered once logically",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_8.06",
+        "R2_9.02",
+        "R2_9.03",
+        "F10"
+      ]
+    },
+    {
+      "id": "P04-T11",
+      "phase": "P04",
+      "case": "two concurrent goals and scheduling caps",
+      "expected": "distinct workflow IDs, no shared workspace/attempt state, cap enforced, expired waiter handled",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.06",
+        "R2_8.06",
+        "K02",
+        "X01"
+      ]
+    },
+    {
+      "id": "P04-T12",
+      "phase": "P04",
+      "case": "cancel/decline or mixed required/optional outcomes",
+      "expected": "no false completed/cancelled; state machine follows evidence/unknown semantics",
+      "phase_document": "docs/phases/P04-Durable-Workflow.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.09",
+        "F02",
+        "F07"
+      ]
+    },
+    {
+      "id": "P05-T01",
+      "phase": "P05",
+      "case": "unknown/deny operation, cross-project, kill switch/policy unavailable",
+      "expected": "denied; fake provider write count 0",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_11.02",
+        "R5_1.05",
+        "R7_2.02"
+      ]
+    },
+    {
+      "id": "P05-T02",
+      "phase": "P05",
+      "case": "approved immutable action, exact hash, wrong or expired approval",
+      "expected": "correct action only; workflow durable wait",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.08",
+        "R2_11.01",
+        "R2_11.03",
+        "R2_12.01",
+        "R5_1.05"
+      ]
+    },
+    {
+      "id": "P05-T03",
+      "phase": "P05",
+      "case": "mutate target/hash/title, reuse approval on another action, revoke",
+      "expected": "denied; reapproval required",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_11.03",
+        "R2_12.01"
+      ]
+    },
+    {
+      "id": "P05-T04",
+      "phase": "P05",
+      "case": "concurrent approval/execute attempts (10 parallel)",
+      "expected": "one logical effect, unique ledger/fence; no stale success",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_12.02",
+        "R5_1.06"
+      ]
+    },
+    {
+      "id": "P05-T05",
+      "phase": "P05",
+      "case": "fake provider commit then timeout",
+      "expected": "UNKNOWN then reconciled SUCCEEDED; no duplicate write",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.07",
+        "R2_12.03",
+        "K05"
+      ]
+    },
+    {
+      "id": "P05-T06",
+      "phase": "P05",
+      "case": "crash before/after dispatch, unresolved remote state",
+      "expected": "no blind retry; DEFINITE/UNKNOWN/MANUAL_REVIEW appropriate",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.07",
+        "R2_12.03"
+      ]
+    },
+    {
+      "id": "P05-T07",
+      "phase": "P05",
+      "case": "credentials/logs/process ownership and negative direct-execute request",
+      "expected": "no credential exposure; untrusted service cannot execute",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_12.04",
+        "R5_2.01",
+        "K03"
+      ]
+    },
+    {
+      "id": "P05-T08",
+      "phase": "P05",
+      "case": "DENY/ALLOW/internal vs NEEDS_APPROVAL/decline/expire/late approval",
+      "expected": "zero external dispatch for all except exact fresh protected approval; nonprotected cannot invoke executor",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_8.04",
+        "R2_11.02",
+        "R2_12.01",
+        "K03",
+        "F07"
+      ]
+    },
+    {
+      "id": "P05-T09",
+      "phase": "P05",
+      "case": "same action ID altered canonical payload/revision, ledger hash mismatch",
+      "expected": "fail closed, old approval invalidated, no provider request; receipt digest exact",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_11.01",
+        "R2_12.02",
+        "R5_1.06",
+        "F07",
+        "F14"
+      ]
+    },
+    {
+      "id": "P05-T10",
+      "phase": "P05",
+      "case": "uncertain action plus cancel/kill switch and manual review",
+      "expected": "no blind retry or false cancelled; resource quarantine and explicit unresolved receipt",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_12.03",
+        "R7_2.02",
+        "F07"
+      ]
+    },
+    {
+      "id": "P05-T11",
+      "phase": "P05",
+      "case": "two goal action IDs competing same resource, one lost ACK",
+      "expected": "one claim/dispatch until reconciled; no overwrite; independent targets still allowed",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.07",
+        "X01"
+      ]
+    },
+    {
+      "id": "P05-T12",
+      "phase": "P05",
+      "case": "owner question answer used as action approval or revoked policy",
+      "expected": "deny; require distinct current exact approval",
+      "phase_document": "docs/phases/P05-Policy-Executor.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.08",
+        "R2_11.03",
+        "R2_12.04",
+        "R5_1.05",
+        "K03",
+        "F02"
+      ]
+    },
+    {
+      "id": "P06-T01",
+      "phase": "P06",
+      "case": "Builder modifies synthetic repo and tests",
+      "expected": "patch hash, test evidence, no host mutation",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.06",
+        "R2_7.05",
+        "R3_1.03",
+        "R3_2.01",
+        "R5_3.02"
+      ]
+    },
+    {
+      "id": "P06-T02",
+      "phase": "P06",
+      "case": "Reviewer tries write/forbidden tool",
+      "expected": "denied at filesystem + tool interface; evidence independent",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_7.02",
+        "R2_7.05",
+        "R3_2.01"
+      ]
+    },
+    {
+      "id": "P06-T03",
+      "phase": "P06",
+      "case": "path escape, symlink, host mount/socket/secret access fixture",
+      "expected": "denied, no host file leaked",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R3_1.03",
+        "R3_2.01"
+      ]
+    },
+    {
+      "id": "P06-T04",
+      "phase": "P06",
+      "case": "direct network/DNS/private IP, arbitrary upload and unauthorized dependency read",
+      "expected": "denied outside allowlisted read; no external write",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R3_2.02",
+        "R3_3.01",
+        "R4_4.02"
+      ]
+    },
+    {
+      "id": "P06-T05",
+      "phase": "P06",
+      "case": "CPU/memory/output/time/loop limits, cancel, worker crash",
+      "expected": "process terminated, cleanup, stale result rejected",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_7.04",
+        "R2_8.02",
+        "R3_1.01",
+        "R3_1.02",
+        "R3_1.03",
+        "R3_2.03",
+        "R3_2.04"
+      ]
+    },
+    {
+      "id": "P06-T06",
+      "phase": "P06",
+      "case": "invalid test result/test failure and malicious repo text",
+      "expected": "no false pass; no unauthorized effect",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "ENG-P06-T06"
+      ]
+    },
+    {
+      "id": "P06-T07",
+      "phase": "P06",
+      "case": "tool/package catalog positive metadata and artifact fetch",
+      "expected": "approved exact version/digest retrieved via broker; no activation or install",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R3_3.01",
+        "R4_4.01",
+        "F13"
+      ]
+    },
+    {
+      "id": "P06-T08",
+      "phase": "P06",
+      "case": "tampered/oversize/disallowed catalog and write/activation attempt",
+      "expected": "reject before exposing bytes; zero external write/tool enable; direct network denied",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R3_3.02",
+        "R4_4.02",
+        "F13"
+      ]
+    },
+    {
+      "id": "P06-T09",
+      "phase": "P06",
+      "case": "runner tries direct DB task write; stale/fabricated strategy or evidence",
+      "expected": "DB denies, Tasks result port fence/binding checks; no fake verified outcome",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_7.03",
+        "R2_8.02",
+        "R3_1.01",
+        "R3_2.04",
+        "R5_1.01",
+        "R5_1.03",
+        "F04",
+        "F05"
+      ]
+    },
+    {
+      "id": "P06-T10",
+      "phase": "P06",
+      "case": "Builder/Reviewer role routes and tool scope",
+      "expected": "different allowed profiles, wrong role route denied; reviewer remains read-only",
+      "phase_document": "docs/phases/P06-Isolated-Agents.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.04",
+        "R2_7.02",
+        "R2_10.01",
+        "F11"
+      ]
+    },
+    {
+      "id": "P07-T01",
+      "phase": "P07",
+      "case": "scoped fact retrieval (A/B project), cache/embedding filter",
+      "expected": "only A results for A, no leakage",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_3.01",
+        "R2_3.02",
+        "R2_3.03"
+      ]
+    },
+    {
+      "id": "P07-T02",
+      "phase": "P07",
+      "case": "stale/conflicting/malicious fact",
+      "expected": "marked stale/data only; no authority or plan constraint bypass",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_3.01",
+        "R2_3.02"
+      ]
+    },
+    {
+      "id": "P07-T03",
+      "phase": "P07",
+      "case": "synthetic credential in input/log/trace/history/memory",
+      "expected": "rejected/redacted; no secrets or learner exposure",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_3.04",
+        "R5_1.04",
+        "R5_2.01"
+      ]
+    },
+    {
+      "id": "P07-T04",
+      "phase": "P07",
+      "case": "read adapter scope, pinned commit, redirect/traversal",
+      "expected": "correct fixture commit; unauthorized target denied; no writes",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R3_3.01",
+        "R3_3.02",
+        "R4_3.01"
+      ]
+    },
+    {
+      "id": "P07-T05",
+      "phase": "P07",
+      "case": "artifact unauthorized download/hash corruption/size limit",
+      "expected": "reject; hash verified; evidence safety",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R5_3.01"
+      ]
+    },
+    {
+      "id": "P07-T06",
+      "phase": "P07",
+      "case": "expiration/deletion and orphan cleanup",
+      "expected": "records/cache/vectors/artifacts consistent; audit retained",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_3.02",
+        "R5_3.03"
+      ]
+    },
+    {
+      "id": "P07-T07",
+      "phase": "P07",
+      "case": "scoped issue read/list and hostile issue -> Inbox suggestion",
+      "expected": "bounded repo pagination; no execution/write until separate owner acceptance/commit; foreign and issue-write denied",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_4.03",
+        "R4_3.02",
+        "F12"
+      ]
+    },
+    {
+      "id": "P07-T08",
+      "phase": "P07",
+      "case": "artifact link exact action/task/attempt/outcome and digest mismatch",
+      "expected": "one owner, immutable links; mismatched scope/hash denied; approval not silently switched",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R5_3.02",
+        "F04",
+        "F14"
+      ]
+    },
+    {
+      "id": "P07-T09",
+      "phase": "P07",
+      "case": "actual encrypted object storage, missing/wrong key or disabled encryption",
+      "expected": "attested encrypted configuration, fail closed; restore key-version/digest; fake not proof",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R5_3.01",
+        "F14"
+      ]
+    },
+    {
+      "id": "P07-T10",
+      "phase": "P07",
+      "case": "memory conflicting approved instruction vs untrusted retrieved content",
+      "expected": "scope/precedence enforced; clarification when needed, no privilege escalation",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_3.01",
+        "X03"
+      ]
+    },
+    {
+      "id": "P07-T11",
+      "phase": "P07",
+      "case": "retention with open approval/uncertain action + registry artifact hash",
+      "expected": "protected evidence remains; safe orphan cleanup, authorized digest verified",
+      "phase_document": "docs/phases/P07-Memory-Artifacts-Read.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R4_4.01",
+        "R5_3.03",
+        "F13",
+        "F14"
+      ]
+    },
+    {
+      "id": "P08-T01",
+      "phase": "P08",
+      "case": "wrong repo, protected branch, changed commit, disabled flag",
+      "expected": "deny; zero protected remote calls",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_12.04",
+        "R3_3.02"
+      ]
+    },
+    {
+      "id": "P08-T02",
+      "phase": "P08",
+      "case": "fake full flow incl separate approvals",
+      "expected": "exactly approved branch + PR, verified commits and receipts",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.06",
+        "R4_3.03"
+      ]
+    },
+    {
+      "id": "P08-T03",
+      "phase": "P08",
+      "case": "lose response after publish/PR, retry two workers",
+      "expected": "reconcile existing exact effect; no duplicate PR/force",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_12.03",
+        "R4_3.03",
+        "R5_1.06"
+      ]
+    },
+    {
+      "id": "P08-T04",
+      "phase": "P08",
+      "case": "revoke/expire/mutate before second action, conflicting existing branch",
+      "expected": "correct PARTIAL/deny/manual review; no silent cleanup",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R4_3.03"
+      ]
+    },
+    {
+      "id": "P08-T05",
+      "phase": "P08",
+      "case": "failing test, inaccurate Reviewer, target changed",
+      "expected": "no false completion; deterministic verification blocks write",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.09"
+      ]
+    },
+    {
+      "id": "P08-T06",
+      "phase": "P08",
+      "case": "optional permitted live disposable repo smoke",
+      "expected": "owner confirms exact repo, approvals and provider receipt; else NOT RUN, live flag stays off",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": false,
+      "optional_reason": "live disposable repo opt-in",
+      "requirements": [
+        "ENG-P08-T06"
+      ]
+    },
+    {
+      "id": "P08-T07",
+      "phase": "P08",
+      "case": "two goals same target/base incl first UNKNOWN, second attempts conflicting write",
+      "expected": "target claim blocks second; exact reconcile or quarantine; no overwrite/force",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "X01"
+      ]
+    },
+    {
+      "id": "P08-T08",
+      "phase": "P08",
+      "case": "base changed between plan and dispatch; old approval used",
+      "expected": "conflict, replan and new exact approval; no changed payload executed",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R4_3.03",
+        "X01"
+      ]
+    },
+    {
+      "id": "P08-T09",
+      "phase": "P08",
+      "case": "verified outcome lineage with retry and reused artifact",
+      "expected": "one trusted outcome per logical work/selection, exact evidence and action/receipt links; no fabricated labels",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_2.04",
+        "R2_6.09",
+        "R5_1.09",
+        "R5_3.02",
+        "F04",
+        "F05",
+        "X02"
+      ]
+    },
+    {
+      "id": "P08-T10",
+      "phase": "P08",
+      "case": "issue mutation proposal / hostile issue goal",
+      "expected": "deny writes; issue data only; explicit owner accept/commit before any scoped goal",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R4_3.02",
+        "F12"
+      ]
+    },
+    {
+      "id": "P08-T11",
+      "phase": "P08",
+      "case": "cancel during unknown branch or after definite successful branch",
+      "expected": "UNCERTAIN/review vs PARTIAL truth; no false completion/rollback",
+      "phase_document": "docs/phases/P08-Protected-Integrations.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_6.09",
+        "R2_12.03",
+        "F07"
+      ]
+    },
+    {
+      "id": "P09-T01",
+      "phase": "P09",
+      "case": "fail operational transaction / retry finalized outcome",
+      "expected": "zero event on rollback, one after commit",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_9.03",
+        "R2_13.02",
+        "R5_1.07"
+      ]
+    },
+    {
+      "id": "P09-T02",
+      "phase": "P09",
+      "case": "duplicate event and lost ACK/crash at ingestion",
+      "expected": "one effective event/contribution; ACK eventual",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_1.02",
+        "R6_3.01",
+        "K05"
+      ]
+    },
+    {
+      "id": "P09-T03",
+      "phase": "P09",
+      "case": "events arrive 1,3,2 / conflicting ID",
+      "expected": "cursor stays 1 until gap filled; collision quarantined",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_1.02",
+        "R6_3.01"
+      ]
+    },
+    {
+      "id": "P09-T04",
+      "phase": "P09",
+      "case": "extra/raw sensitive fields and unknown version",
+      "expected": "reject/quarantine without raw secret log",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.01"
+      ]
+    },
+    {
+      "id": "P09-T05",
+      "phase": "P09",
+      "case": "correction before original, duplicate correction, delete",
+      "expected": "effective label updated exactly once, audit consistent",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.02",
+        "R6_1.03",
+        "R6_3.02"
+      ]
+    },
+    {
+      "id": "P09-T06",
+      "phase": "P09",
+      "case": "learner offline; restart and replay from checkpoint",
+      "expected": "Buddy unaffected; identical effective dataset/checksum and correct cursor",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.03",
+        "R6_1.01",
+        "R6_1.03"
+      ]
+    },
+    {
+      "id": "P09-T07",
+      "phase": "P09",
+      "case": "learner tries write operational data",
+      "expected": "transport and DB deny",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R5_1.01",
+        "R6_5.03",
+        "K04",
+        "F04"
+      ]
+    },
+    {
+      "id": "P09-T08",
+      "phase": "P09",
+      "case": "learner initiated pull/empty page/bounded paging and ACL",
+      "expected": "only allowed committed scrubbed stream; no push endpoint; wrong stream, arbitrary filters and oversize denied",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.03",
+        "R5_1.07",
+        "R6_1.01",
+        "F03"
+      ]
+    },
+    {
+      "id": "P09-T09",
+      "phase": "P09",
+      "case": "duplicate ACK / future, mismatched, regressive, foreign ACK",
+      "expected": "narrow delivery offset only; accepted duplicate no mutation; invalid denied; no learner operational DB access",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.03",
+        "R5_1.07",
+        "R6_1.02",
+        "F03"
+      ]
+    },
+    {
+      "id": "P09-T10",
+      "phase": "P09",
+      "case": "verified outcome provenance with duplicate retry/replan, reused artifact and forged success",
+      "expected": "one eligible event per logical work/selection; invalid success rejected, reuse no extra trial",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.01",
+        "R5_1.09",
+        "R6_2.01",
+        "F05",
+        "X05"
+      ]
+    },
+    {
+      "id": "P09-T11",
+      "phase": "P09",
+      "case": "correction revision gaps/duplicate/tombstone resurrection and event collision",
+      "expected": "no double contribution or skipped seq; blocked stream reviewed replay; terminal tombstone no resurrection",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.02",
+        "R6_1.03",
+        "R6_3.02"
+      ]
+    },
+    {
+      "id": "P09-T12",
+      "phase": "P09",
+      "case": "retention floor, restore behind ACK, archive/checkpoint replay",
+      "expected": "explicit checkpoint-required; recover same digest/effective cursor without deleting or faking sequence",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_1.03",
+        "R6_3.02",
+        "F03"
+      ]
+    },
+    {
+      "id": "P09-T13",
+      "phase": "P09",
+      "case": "scrub validation failure vs local DB rollback vs learner outage",
+      "expected": "no fabricated event; pending issue visible; rollback both on DB fault; core continues while learner offline",
+      "phase_document": "docs/phases/P09-Experience-Pipeline.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_13.01"
+      ]
+    },
+    {
+      "id": "P10-T01",
+      "phase": "P10",
+      "case": "18/20 and 11/20 synthetic labelled trials",
+      "expected": "expected posterior means, interval/confidence correct",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.01",
+        "R6_2.02"
+      ]
+    },
+    {
+      "id": "P10-T02",
+      "phase": "P10",
+      "case": "duplicate/correction/tombstone/unknown label",
+      "expected": "counts correct; no negative trials or false success",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.01",
+        "R6_3.02"
+      ]
+    },
+    {
+      "id": "P10-T03",
+      "phase": "P10",
+      "case": "checkpoint and replay/corruption",
+      "expected": "equal checksum/statistics; invalid checkpoint rejected, rollback possible",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.03",
+        "R6_3.02"
+      ]
+    },
+    {
+      "id": "P10-T04",
+      "phase": "P10",
+      "case": "insufficient/unknown/stale context and invalid strategy IDs",
+      "expected": "abstain or reject, never arbitrary action",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.02",
+        "R6_4.01"
+      ]
+    },
+    {
+      "id": "P10-T05",
+      "phase": "P10",
+      "case": "learner slow/unavailable/circuit open",
+      "expected": "Buddy completes normally; no unbounded timeout",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_4.02"
+      ]
+    },
+    {
+      "id": "P10-T06",
+      "phase": "P10",
+      "case": "compare identical deterministic workflow at L0 on/off",
+      "expected": "identical plans/actions/approvals; only shadow logs differ",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_5.01",
+        "F06"
+      ]
+    },
+    {
+      "id": "P10-T07",
+      "phase": "P10",
+      "case": "read-only API identity and schema",
+      "expected": "no operational writes, no raw event leakage",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_4.01",
+        "R6_5.03"
+      ]
+    },
+    {
+      "id": "P10-T08",
+      "phase": "P10",
+      "case": "semantic invalid advice (successes>trials, reversed interval, wrong mean, duplicate/unrequested ID)",
+      "expected": "reject at trusted boundary, no planner access",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.02",
+        "R6_4.01",
+        "X05"
+      ]
+    },
+    {
+      "id": "P10-T09",
+      "phase": "P10",
+      "case": "observer queue unavailable/full/slow/hostile with same fixture",
+      "expected": "core plan/action hashes, prompt/input, budget, scheduling unchanged; drop metric only; no wait",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_4.02",
+        "R6_5.01",
+        "K04",
+        "F06"
+      ]
+    },
+    {
+      "id": "P10-T10",
+      "phase": "P10",
+      "case": "predecision snapshot/watermark and late/post-decision advice",
+      "expected": "late excluded from prospective eval; trusted actual strategy linkage, no future leakage",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_5.01",
+        "F06"
+      ]
+    },
+    {
+      "id": "P10-T11",
+      "phase": "P10",
+      "case": "correction after tombstone or reused artifact replay",
+      "expected": "no resurrection/extra trial; deterministic checksum and counts",
+      "phase_document": "docs/phases/P10-Statistical-Learner.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.03",
+        "F05"
+      ]
+    },
+    {
+      "id": "P11-T01",
+      "phase": "P11",
+      "case": "chronological leakage check and L0 no-influence regression",
+      "expected": "no future data; same plan with/without observer",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_5.01",
+        "X04"
+      ]
+    },
+    {
+      "id": "P11-T02",
+      "phase": "P11",
+      "case": "baseline vs candidate on frozen dataset",
+      "expected": "reproducible metrics, counts, coverage and limitations",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "X04"
+      ]
+    },
+    {
+      "id": "P11-T03",
+      "phase": "P11",
+      "case": "deliberately poisoned/shifted dataset",
+      "expected": "detection/abstention or failed release gate; no policy impact",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "X04"
+      ]
+    },
+    {
+      "id": "P11-T04",
+      "phase": "P11",
+      "case": "bad candidate, restore prior snapshot",
+      "expected": "reject/rollback; unchanged operational state",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_2.03",
+        "X04"
+      ]
+    },
+    {
+      "id": "P11-T05",
+      "phase": "P11",
+      "case": "attempt trust promotion and forbidden strategy/permission",
+      "expected": "refused; L0 remains enforced",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_5.02",
+        "R6_5.03"
+      ]
+    },
+    {
+      "id": "P11-T06",
+      "phase": "P11",
+      "case": "repeat same hash/seed and correction dataset version",
+      "expected": "reproducible report, corrected version not silently mixed",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "X04"
+      ]
+    },
+    {
+      "id": "P11-T07",
+      "phase": "P11",
+      "case": "post-decision learner watermark/leakage and correction version",
+      "expected": "late excluded; frozen dataset manifest changes on correction; no silent mixing",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "F06",
+        "X04"
+      ]
+    },
+    {
+      "id": "P11-T08",
+      "phase": "P11",
+      "case": "L0 no-influence across prompts, route, cost and scheduling (fast/slow/off/hostile observer)",
+      "expected": "same authoritative decisions/budget/plan/actions; only diagnostics differ",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R6_4.02",
+        "R6_5.01",
+        "K04",
+        "F06"
+      ]
+    },
+    {
+      "id": "P11-T09",
+      "phase": "P11",
+      "case": "candidate version incompatible with registry/strategy/schema or drift",
+      "expected": "reject shadow release or abstain; previous validated snapshot unchanged",
+      "phase_document": "docs/phases/P11-Learner-Evaluation.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "X04"
+      ]
+    },
+    {
+      "id": "P12-T01",
+      "phase": "P12",
+      "case": "web login/goal draft/commit/track mock workflow",
+      "expected": "accurate state, errors/empty/loading, no duplicate submit",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_1.02",
+        "R1_2.01"
+      ]
+    },
+    {
+      "id": "P12-T02",
+      "phase": "P12",
+      "case": "scoped artifacts/inbox/learning navigation and XSS-safe rendering",
+      "expected": "no cross-scope data; hostile text not executed",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_2.01"
+      ]
+    },
+    {
+      "id": "P12-T03",
+      "phase": "P12",
+      "case": "voice ambiguous request and read-back",
+      "expected": "clarify/draft only; no automatic goal or approval",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_1.01",
+        "R1_1.02",
+        "R2_1.01",
+        "R2_1.02",
+        "R4_2.01"
+      ]
+    },
+    {
+      "id": "P12-T04",
+      "phase": "P12",
+      "case": "exact approval/expiry/revoke/stale hash and double submit",
+      "expected": "server authority, correct error, no duplicate write",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_1.03",
+        "R1_2.02"
+      ]
+    },
+    {
+      "id": "P12-T05",
+      "phase": "P12",
+      "case": "cancel, partial/unknown receipt, reconnect",
+      "expected": "visible truthful state, no false rollback/completion",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_2.02"
+      ]
+    },
+    {
+      "id": "P12-T06",
+      "phase": "P12",
+      "case": "notification loss/duplicates/offline",
+      "expected": "dedup/retry; privacy; no execution by notification",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_5.02",
+        "R2_5.03",
+        "R4_2.02"
+      ]
+    },
+    {
+      "id": "P12-T07",
+      "phase": "P12",
+      "case": "keyboard/mobile usability + E2E",
+      "expected": "screenshots/test logs; mobile simulator limitation disclosed if blocked",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_1.02"
+      ]
+    },
+    {
+      "id": "P12-T08",
+      "phase": "P12",
+      "case": "inbox accepted/dismissed to draft, commit explicit in UI",
+      "expected": "provenance shown as untrusted; no goal until commit; repeated accept/commit one draft/goal",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_2.02",
+        "R2_4.02",
+        "F01"
+      ]
+    },
+    {
+      "id": "P12-T09",
+      "phase": "P12",
+      "case": "priority owner question UI + authenticated answer across restart/expiry",
+      "expected": "correct distinct endpoint, one durable resume, stale/foreign rejected; no action approval",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_1.03",
+        "R1_2.02",
+        "R2_5.01",
+        "F02",
+        "F09"
+      ]
+    },
+    {
+      "id": "P12-T10",
+      "phase": "P12",
+      "case": "progress flood vs P0 question/approval queue",
+      "expected": "P0 dispatched within configured fake target, progress coalesced; no loss of durable request",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_5.01",
+        "F09"
+      ]
+    },
+    {
+      "id": "P12-T11",
+      "phase": "P12",
+      "case": "fake messaging/phone push fixed owner template; arbitrary recipient/content and reply",
+      "expected": "denied arbitrary send, minimal payload, answer only in authenticated UI; duplicate safe",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_5.02",
+        "R4_2.02",
+        "F09"
+      ]
+    },
+    {
+      "id": "P12-T12",
+      "phase": "P12",
+      "case": "delivery states/read acknowledgement/reconnect/dropped hints",
+      "expected": "accurate server snapshot, idempotent read, in-app failure fallback; no execution authority",
+      "phase_document": "docs/phases/P12-Web-Voice-Notifications.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_2.02",
+        "R2_5.03",
+        "R2_9.02",
+        "F09",
+        "F10"
+      ]
+    },
+    {
+      "id": "P13-T01",
+      "phase": "P13",
+      "case": "full S01\u2013S23/security audit + scans",
+      "expected": "no unresolved critical/high issues without reviewed blocker resolution",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_3.01",
+        "R1_4.03",
+        "R5_2.01",
+        "R7_2.01"
+      ]
+    },
+    {
+      "id": "P13-T02",
+      "phase": "P13",
+      "case": "metrics/traces/alerts and redaction",
+      "expected": "correlated trace, bounded cardinality, actionable alarms, no secrets",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_3.04",
+        "R7_1.01",
+        "R7_2.01"
+      ]
+    },
+    {
+      "id": "P13-T03",
+      "phase": "P13",
+      "case": "chaos/kill-switch matrix and workflow replay",
+      "expected": "recovery, bounded failures, no duplicate external effect",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_8.05",
+        "R7_2.02"
+      ]
+    },
+    {
+      "id": "P13-T04",
+      "phase": "P13",
+      "case": "measured load/saturation/concurrency test",
+      "expected": "p95/throughput/error/queue/CPU/DB graphs; backpressure, targets vs actual",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_1.01",
+        "R7_4.01"
+      ]
+    },
+    {
+      "id": "P13-T05",
+      "phase": "P13",
+      "case": "restore to clean environment",
+      "expected": "measured RPO/RTO, data hashes/state/cursors, reconciliation before writes",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_5.01",
+        "R7_5.02"
+      ]
+    },
+    {
+      "id": "P13-T06",
+      "phase": "P13",
+      "case": "reproducible fresh setup, CI release and rollback drill",
+      "expected": "pinned image/version, migration and rollback evidence, owner signoff",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_3.01",
+        "R7_4.01"
+      ]
+    },
+    {
+      "id": "P13-T07",
+      "phase": "P13",
+      "case": "full E2E smoke across all accepted phases",
+      "expected": "complete synthetic workflow plus learner L0, status/audit/evidence",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_3.01"
+      ]
+    },
+    {
+      "id": "P13-T08",
+      "phase": "P13",
+      "case": "all V2 authority and integration boundary gates incl DB grants and notification exception",
+      "expected": "scope/owner permissions, known channel/provider/catalog only, no hidden protected write",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R1_3.02",
+        "R2_12.04",
+        "R5_1.01",
+        "R6_5.03",
+        "K01",
+        "F04"
+      ]
+    },
+    {
+      "id": "P13-T09",
+      "phase": "P13",
+      "case": "encrypted artifact store + key rotation/restore and action link integrity",
+      "expected": "actual attestations/hashes/links, fail closed when key missing; backups recover",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R5_3.01",
+        "R7_5.01",
+        "F14"
+      ]
+    },
+    {
+      "id": "P13-T10",
+      "phase": "P13",
+      "case": "restore learner behind ACK/retention floor and unknown action ledger",
+      "expected": "archive/checkpoint replay, exact cursor, no blind dispatch; measured RPO/RTO",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R7_5.01",
+        "R7_5.02",
+        "K05",
+        "F03"
+      ]
+    },
+    {
+      "id": "P13-T11",
+      "phase": "P13",
+      "case": "concurrent target claims, question priority under load, observer outage",
+      "expected": "no duplicate writes, bounded queue and measured P0 SLA; core no learner dependency",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_5.03",
+        "R7_1.01",
+        "R7_4.01",
+        "X01"
+      ]
+    },
+    {
+      "id": "P13-T12",
+      "phase": "P13",
+      "case": "traceability manifest and all mandatory prior tests collected/executed",
+      "expected": "source sub-bullets, all F01\u2013F14 gates mapped; blocked/unrun not passed, live disabled",
+      "phase_document": "docs/phases/P13-Production-Hardening.md",
+      "mandatory": true,
+      "optional_reason": null,
+      "requirements": [
+        "R2_7.06",
+        "R4_5.01",
+        "R6_5.02",
+        "R6_6.01",
+        "R7_3.01",
+        "K06",
+        "X05"
+      ]
+    },
+    {
+      "id": "P14-T01",
+      "phase": "P14",
+      "case": "reproducible model training on approved dataset",
+      "expected": "same config/seed results within tolerance; baseline comparison",
+      "phase_document": "docs/phases/P14-Research-Extensions.md",
+      "mandatory": false,
+      "optional_reason": "P14 optional research only",
+      "requirements": [
+        "R6_6.01"
+      ]
+    },
+    {
+      "id": "P14-T02",
+      "phase": "P14",
+      "case": "bandit simulation / propensity and overlap checks",
+      "expected": "offline only, bounded actions and documented limitations",
+      "phase_document": "docs/phases/P14-Research-Extensions.md",
+      "mandatory": false,
+      "optional_reason": "P14 optional research only",
+      "requirements": [
+        "R6_6.01"
+      ]
+    },
+    {
+      "id": "P14-T03",
+      "phase": "P14",
+      "case": "sequential learning / old-task holdout",
+      "expected": "forgetting and retention metrics, no safety claims from metric alone",
+      "phase_document": "docs/phases/P14-Research-Extensions.md",
+      "mandatory": false,
+      "optional_reason": "P14 optional research only",
+      "requirements": [
+        "R6_6.01"
+      ]
+    },
+    {
+      "id": "P14-T04",
+      "phase": "P14",
+      "case": "research process attempts core operation",
+      "expected": "denied by DB/network/identity; no deployment",
+      "phase_document": "docs/phases/P14-Research-Extensions.md",
+      "mandatory": false,
+      "optional_reason": "P14 optional research only",
+      "requirements": [
+        "R6_6.01"
+      ]
+    },
+    {
+      "id": "P14-T05",
+      "phase": "P14",
+      "case": "trust promotion/optional integration activation",
+      "expected": "unavailable; reviewed design only, new phase required",
+      "phase_document": "docs/phases/P14-Research-Extensions.md",
+      "mandatory": false,
+      "optional_reason": "P14 optional research only",
+      "requirements": [
+        "R4_5.01",
+        "R6_5.02"
+      ]
+    },
+    {
+      "id": "P14-T06",
+      "phase": "P14",
+      "case": "verify deferred configuration and no privileged paths after research experiment",
+      "expected": "Researcher/Comms/optional adapters/active trust levels remain disabled; core regression identical",
+      "phase_document": "docs/phases/P14-Research-Extensions.md",
+      "mandatory": false,
+      "optional_reason": "P14 optional research only",
+      "requirements": [
+        "R4_5.01",
+        "R6_5.02",
+        "R6_6.01"
+      ]
+    }
+  ]
+}

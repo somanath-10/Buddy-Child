@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "outcome_id": "outcome_01",
+  "project_id": "project_fixture",
+  "goal_id": "goal_demo",
+  "task_id": "inspect",
+  "logical_work_id": "work_1",
+  "selection_id": "selection_1",
+  "final_attempt_id": "attempt_1",
+  "verification_rule_version": 1,
+  "evidence_refs": [
+    "manifest_ref"
+  ],
+  "verified_at": "2026-01-01T12:00:00Z",
+  "reused_artifact": false,
+  "learning_eligible": true,
+  "label": "success",
+  "test_passed": true,
+  "criteria_passed": true,
+  "security_passed": true,
+  "exclusion_reason": "none"
+}

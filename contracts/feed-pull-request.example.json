@@ -1,0 +1,6 @@
+{
+  "schema_version": 2,
+  "stream_id": "stream_fixture",
+  "after_seq": 0,
+  "limit": 50
+}

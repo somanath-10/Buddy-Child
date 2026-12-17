@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "model-request contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "request_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "goal_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draft_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "task_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "intent",
+        "planning",
+        "builder",
+        "reviewer",
+        "summarize",
+        "embeddings"
+      ]
+    },
+    "caller_role": {
+      "type": "string",
+      "enum": [
+        "conversation",
+        "supervisor",
+        "builder",
+        "reviewer",
+        "memory",
+        "inbox"
+      ]
+    },
+    "agent_version": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "prompt_template_version": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "data_policy_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "policy_class": {
+      "type": "string",
+      "enum": [
+        "synthetic",
+        "scoped_private"
+      ]
+    },
+    "input_ref": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "max_input_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "max_output_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "timeout_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300000
+    },
+    "budget_minor_units": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "INR",
+        "USD"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "project_id",
+    "goal_id",
+    "draft_id",
+    "task_id",
+    "purpose",
+    "caller_role",
+    "agent_version",
+    "prompt_template_version",
+    "data_policy_id",
+    "policy_class",
+    "input_ref",
+    "max_input_tokens",
+    "max_output_tokens",
+    "timeout_ms",
+    "budget_minor_units",
+    "currency"
+  ],
+  "additionalProperties": false
+}

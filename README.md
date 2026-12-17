@@ -1,100 +1,82 @@
-# Local Coder Studio
+# Buddy + child-ai — phased engineering handbook
+Version 2.0 | Audited engineering specification with the P00 local foundation
 
-A local coding workbench for the M4 / 16 GB Mac. React renders the workbench, FastAPI owns the control plane, and a separate Python core runs the Ollama tool loop. Every model request and tool action requires a fresh human approval.
+## P00 local quickstart
 
-## Start
-
-Supported platform: **macOS** (shell isolation requires `sandbox-exec`). Install **Node.js 24**, **Python 3.12–3.14**, **uv**, and **Ollama** first. Linux and Windows shell execution is intentionally refused.
-
-After cloning this repository, install the locked dependencies and build the client:
+Use uv 0.11.3, Docker Engine 28 or later with Docker Compose, and curl. uv selects Python 3.12.13 from `.python-version`. For the quality gates, install Gitleaks 8.30.1 and actionlint 1.7.12 on `PATH`. The [phase ledger](PHASE-LEDGER.md) records owner acceptance.
 
 ```sh
-./scripts/setup
+make bootstrap
+make dev-up
+make migrate
+curl -fsS http://127.0.0.1:8000/health/live
+curl -fsS http://127.0.0.1:8000/health/ready
+make check
+make dev-down
 ```
 
-The model weights are not committed to GitHub. With Ollama running, install the model and its configured alias once:
+On hosts with the standalone Compose executable, pass `COMPOSE=docker-compose` to Make. Set `BUDDY_API_PORT` to select another loopback port. `dev-up` starts the database, applies Alembic, and waits for the API. `migrate` can be rerun against the same volume. `dev-down` retains the named volume.
+
+Make generates a mode-0600 local credential file under `~/.local/state/buddy-child-ai/p00/local.env`. Override `LOCAL_ENV` with an absolute path outside the checkout. Compose gives the gateway only its PostgreSQL health-check credential. It binds the API on loopback and keeps PostgreSQL on a private network. PostgreSQL integration tests use separate disposable Docker databases and synthetic records.
 
 ```sh
-ollama pull huihui_ai/qwen3.5-abliterated:9b
-ollama create local-coder -f models/Modelfile
+go install github.com/zricethezav/gitleaks/v8@v8.30.1
+go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+make test-gate GATE=P00-T01
+make test-phase PHASE=P00
+make test-regression THROUGH=P00
 ```
 
-The model download is approximately 6.6 GB. The alias reuses those weight files. On the already configured Mac, these steps are complete. Start Studio from this directory:
+Put the Go binary directory on `PATH` if needed. The [P00 gate report](evidence/P00-GATE.md) contains exact test commands, manual verification, and rollback instructions. [Developer command reference](docs/operations/P00-Local-Foundation.md).
 
-```sh
-./scripts/start
-```
+## Start here
+This package translates the supplied Buddy + child-ai target architecture into an incremental build specification. Use it one phase at a time and preserve the evidence for every gate.
 
-Open **http://127.0.0.1:8787**. Paste the session token printed in the terminal. Enter a project path, a task, and an appropriate verification command. Each proposed action appears in the permission panel. Approve it once, or deny it to stop the run.
+1. Read [AGENTS.md](AGENTS.md), [HLD](docs/architecture/01-HLD.md), [LLD](docs/architecture/02-LLD.md) and [repository structure](docs/architecture/03-Repository-Structure.md).
+2. Read [trust and threat model](docs/architecture/04-Security-Threat-Model.md), [data and contracts](docs/architecture/05-Data-Contracts.md), [learning design](docs/architecture/06-Learning-Design.md), and [architectural decisions](docs/architecture/07-ADR.md), [traceability](docs/architecture/08-Requirements-Traceability.md), and [algorithm/transaction recipes](docs/architecture/09-Algorithm-and-Transaction-Recipes.md).
+3. Copy this package's contents to the planned repository root. Docs and example contracts are implementation inputs; do not treat them as a running backend. Start with a fresh Git repository or inspect existing code before making changes.
+4. Read all V2 normative architecture documents (10–14) and the gate catalog in addition to the original HLD/LLD. Do not implement historical V1 audit text as current instructions. Read [Codex playbook](docs/operations/Codex-Playbook.md). Paste the corresponding phase prompt (inside each phase document) into Codex. Point Codex at the repository, not the ZIP.
+5. Implement only that phase. Run its checks and ALL previous regression tests. Observe the manual scenarios yourself. Review the diff, security implications, and evidence. Record pass/fail in the gate report and phase ledger; commit and tag only after explicit owner acceptance.
+6. Repeat. All integrations begin with deterministic fakes. Never add real secrets to this repository. Never use a production account or repository as a test fixture.
 
-You can also double-click **Start Studio.command**. The terminal CLI remains available:
+## Implementation sequence (strict dependency chain)
+| Phase | Capability delivered | Gate in plain English |
+|---|---|---|
+| [00](docs/phases/P00-Foundation.md) | Repository, reproducible dev tooling, CI | Clean setup runs lint and smoke tests |
+| [01](docs/phases/P01-Access-Inbox.md) | Gateway, owner identity, inbox | External messages cannot create executable work |
+| [02](docs/phases/P02-Conversation-Model-Gateway.md) | Conversation, intent, model facade | Structured drafts, bounded costs, no tools |
+| [03](docs/phases/P03-Goals-Plans-Registry.md) | Goals/tasks, DAG, registry | Invalid plans rejected before scheduling |
+| [04](docs/phases/P04-Durable-Workflow.md) | Temporal supervisor and recovery | Restart after worker kill; no duplicate effect |
+| [05](docs/phases/P05-Policy-Executor.md) | Deny-first policy, approvals, executor | Fake writes require exact approval; reconcile unknown |
+| [06](docs/phases/P06-Isolated-Agents.md) | Agent runner, Builder, Reviewer, sandbox | Malicious fixture cannot escape or write externally |
+| [07](docs/phases/P07-Memory-Artifacts-Read.md) | Scoped context, memory, artifacts, controlled reads | Secrets excluded and scope enforced |
+| [08](docs/phases/P08-Protected-Integrations.md) | GitHub protected writes, verification | Live sandbox repository only with owner opt-in |
+| [09](docs/phases/P09-Experience-Pipeline.md) | Scrubbing, outbox, ingestion, corrections | Duplicate/crash/replay correctness |
+| [10](docs/phases/P10-Statistical-Learner.md) | Advisory learner, snapshots, API | Learns measurable evidence; remains L0 |
+| [11](docs/phases/P11-Learner-Evaluation.md) | Evaluation, shadow trust ladder, rollback | No unapproved influence or unvalidated model release |
+| [12](docs/phases/P12-Web-Voice-Notifications.md) | Web/mobile interfaces, notifications | Owner can review, approve, cancel and inspect |
+| [13](docs/phases/P13-Production-Hardening.md) | Security, load, backup, operational release | Evidence of recoverability and release criteria |
+| [14 optional](docs/phases/P14-Research-Extensions.md) | Offline contextual models / research | Research remains isolated and non-authoritative |
 
-```sh
-./coder ask "Explain optimistic locking"
-./coder run --repo /absolute/path/to/project \
-  --task "Fix the failing tests" --verify "npm test"
-```
+## Source diagram
+The V1 audit is included as historical input [V1-Architecture-Coverage-Audit.md](reference/V1-Architecture-Coverage-Audit.md); its findings are superseded by [V2 closure matrix](docs/architecture/14-V2-Audit-Closure-and-Requirements.md). Read detailed normative V2 specifications [owner workflow](docs/architecture/10-Owner-Interaction-and-Workflow-State-Machines.md), [authority/data/actions](docs/architecture/11-Authority-Data-and-Action-Contracts.md), [integration/communication](docs/architecture/12-Integration-and-Communication-Contracts.md), [learning pull/provenance](docs/architecture/13-Learner-Pull-Provenance-and-Shadow.md), and [test checkpoint catalog](docs/operations/V2-Test-Checkpoint-Catalog.md). Also read [phase API and contract checklist](docs/operations/V2-Phase-API-and-Contract-Checklist.md), and [V2 quick start/checkpoints](START_HERE_V2.md).
 
-The installed model is `local-coder`, an alias for `huihui_ai/qwen3.5-abliterated:9b`. It uses Q4_K_M weights and a 16,384-token context. Keep Ollama running. The model uses native Metal acceleration; it does not run inside Docker.
+The [supplied architecture image](reference/supplied-architecture.webp) is included for reference.
 
-## Project layout
+## Practical milestones
+M1 (00–03): plan only. M2 (04–07): local durable agent, no real third-party writes. M3 (08): first narrow external integration. M4 (09–11): experience-driven shadow advice. M5 (12–13): release candidate. P14 is optional; do not block M5 on advanced learning.
 
-```text
-local-coder-studio/
-├── client/                     React + TypeScript + Vite
-│   ├── src/api/                Typed transport and generated OpenAPI types
-│   ├── src/components/         Permission UI
-│   ├── src/App.tsx             Workbench and run history
-│   └── package-lock.json       Reproducible frontend dependencies
-├── server/
-│   ├── src/local_coder/
-│   │   ├── api/                Versioned routes, auth, request/response schemas
-│   │   ├── services/           Run lifecycle and browser approval coordination
-│   │   ├── repositories/       SQLite persistence
-│   │   ├── core/               Engine, workspace, files, Ollama, approval boundary
-│   │   ├── app.py              Application composition
-│   │   ├── main.py             Loopback server entry point
-│   │   └── cli.py              Terminal client adapter
-│   ├── tests/                  Core, API, persistence and permission tests
-│   └── uv.lock                 Reproducible backend dependencies
-├── openapi/openapi.json        Generated OpenAPI 3.1 contract
-├── docs/                       Architecture, permission model and operations
-├── examples/                   Small intentionally broken coding exercises
-├── scripts/                    Setup, start, contract generation and checks
-└── .runtime/                   Ignored local state, tokens and isolated runs
-```
+## Package map
+- **docs/architecture/**: HLD/LLD, repo target tree, boundaries, data ownership, API, learning/evaluation, ADRs, requirements traceability.
+- **docs/phases/**: independent detailed instructions, step order, acceptance test IDs, human walkthrough, and copy/paste Codex prompt for each phase.
+- **docs/operations/**: test strategy, runbook, deployment/scaling, Codex usage and sources.
+- **contracts/**: 27 versioned machine-readable starter schemas and examples, covering ingress, plan, strategy, questions, action, runtime, artifacts, pull feed, advice, model routing and notifications; pin and extend via reviewed contract tests.
+- **templates/**: phase evidence, decisions, traceability and progress.
+- **scripts/check_package.py**: checks handbook structure, bidirectional source/phase/gate manifest, schema examples, invalid mutations and reference semantic fixtures; it does not execute the future application.
 
-## Development
+## Decisions made for you (review in Phase 00)
+Python/FastAPI + PostgreSQL + Temporal; modular monolith for core; separately isolated worker, executor, sandbox and learner processes; React/TypeScript + Expo; Redis and object storage introduced only when needed. Use one logical supervisor, not one machine; one policy authority, not one privileged model. Initial deployment is single-owner, local-first. No live deployment, repository changes, or production claims have been made by this handbook.
 
-```sh
-./scripts/setup                 # Reproduce dependencies and build the client
-make dev-client                 # Optional Vite development client on port 5173
-make format                     # Format Python and fix supported lint issues
-make check                      # Lint, tests, OpenAPI generation and client build
-```
+Original diagram specifies L0 shadow, L1–L3 deferred. We preserve that. P14 suggests research, not enabling limitless autonomy or production self-modification.
 
-Python dependencies are confined to `server/.venv`; JavaScript dependencies are confined to `client/node_modules`. No global package upgrades are required. `server/uv.lock` and `client/package-lock.json` are checked-in lockfiles. The generated TypeScript API models come from `openapi/openapi.json`.
-
-## Data and permissions
-
-- Original repositories are copied before edits. Changes remain isolated until a verified patch is separately approved for application.
-- Existing dependencies are linked read-only. Secret `.env` files, Git internals, and source symlinks are excluded from the copied project.
-- Denying any action stops the run. Approvals are single-use and never interpreted from model text.
-- The browser needs a local session token. Shell workers cannot read the token/control database or contact the approval API, even when task networking is enabled.
-- SQLite is used for this application's state. Existing MongoDB and Redis containers, credentials, databases, networks, and volumes are not modified.
-- Any earlier standalone harness and its run history remain separate from this repository.
-
-## API and design
-
-- [Architecture](docs/architecture.md)
-- [Permission boundary](docs/permissions.md)
-- [Operations and recovery](docs/operations.md)
-- [API conventions](docs/api.md)
-- [OpenAPI contract](openapi/openapi.json)
-- Interactive API documentation: **http://127.0.0.1:8787/docs**
-
-This is a single-user local application. One worker avoids loading multiple model contexts on a 16 GB machine. A passing verification command is evidence for those checks, not a guarantee of correctness for every possible input.
-
-## GitHub checks
-
-The included macOS GitHub Actions workflow installs locked dependencies and runs `make check` on pushes and pull requests. It uses mocked model responses, so CI does not download model weights or need an Ollama server. Runtime tokens, databases, run transcripts, personal screenshots, dependency directories, and local validation records are ignored by Git. The `examples` folders are intentionally broken agent exercises and are excluded from normal pytest discovery.
+See [sources and assumptions](docs/operations/References.md).

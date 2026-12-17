@@ -1,0 +1,14 @@
+**
+!pyproject.toml
+!uv.lock
+!.python-version
+!src/
+!src/**
+!alembic.ini
+!migrations/
+!migrations/buddy/
+!migrations/buddy/**
+**/__pycache__
+!infrastructure/
+!infrastructure/compose/
+!infrastructure/compose/uv-requirements.txt

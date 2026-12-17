@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "notification_id": "notification_1",
+  "project_id": "project_fixture",
+  "owner_recipient_ref": "owner_channel_1",
+  "subject_kind": "owner_question",
+  "subject_ref": "question_01",
+  "subject_version": 1,
+  "template_id": "owner_question",
+  "priority": "P0",
+  "channels": [
+    "in_app",
+    "phone_push",
+    "messaging"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "artifact_id": "artifact_01",
+  "project_id": "project_fixture",
+  "task_id": "inspect",
+  "attempt_id": "attempt_1",
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "storage_key": "blob_01",
+  "content_type": "text/plain",
+  "size_bytes": 20,
+  "encryption_mode": "fixture_simulated",
+  "key_ref": "fixture_key_ref",
+  "retained_until": "2026-02-01T12:00:00Z"
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "project_id": "project_fixture",
+  "kind": "package",
+  "catalog_id": "fixture_packages",
+  "namespace": "fixture",
+  "name": "demo_dep",
+  "version": "1.0.0",
+  "operation": "get_artifact",
+  "expected_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "max_bytes": 100000
+}

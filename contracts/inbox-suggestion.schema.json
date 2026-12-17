@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbox-suggestion contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "suggestion_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "inbox_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "source_summary_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "review_repository",
+        "explain",
+        "clarify"
+      ]
+    },
+    "source_ref": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "SUGGESTED",
+        "ACCEPTED",
+        "DISMISSED"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "accepted_draft_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "suggestion_id",
+    "inbox_id",
+    "project_id",
+    "source_summary_version",
+    "intent",
+    "source_ref",
+    "status",
+    "version",
+    "accepted_draft_id"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ACCEPTED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "accepted_draft_id": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "accepted_draft_id": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

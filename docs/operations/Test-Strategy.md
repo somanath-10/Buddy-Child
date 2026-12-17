@@ -1,0 +1,43 @@
+# Test and quality strategy
+## Layers
+| Type | Approach |
+|---|---|
+| Unit | Pure DAG, states, canonicalization, policy, math, scrubber, idempotent rules |
+| Contract | Validate JSON example, reject extra fields/unknown version, OpenAPI compatibility, provider fixture responses |
+| Integration | Real PostgreSQL migrations/transactions/concurrent claims; real Temporal service/replay; actual object store ACL and sandbox controls where introduced |
+| E2E | Synthetic owner commands to verified task/approved fake action/receipt/experience/advice; web/mobile flows |
+| Security | Negative authorization, isolation, secret leakage, replay, network tests, hostile untrusted text fixture; controlled test host only |
+| Chaos | Deterministically inject crashes and timeouts at before/after transaction, start, dispatch, ACK, cursor, approval; verify state and effects |
+| Evaluation | Frozen test cases for structured output, plan validity, decision quality, regression tests; offline learner metrics |
+| Load | Reproducible fixture model, queue latency, throughput, saturation, backpressure; record hardware |
+## Standard commands (to be implemented P00, expanded by phase)
+```bash
+make bootstrap
+make dev-up
+make migrate
+make lint
+make typecheck
+make test-unit
+make test-integration
+make test-contract
+make test-regression
+make check
+# Implement test-phase to select gate tests via registered test IDs.
+make test-phase PHASE=P00
+# Later targets: make test-security, test-chaos, test-e2e, test-load,
+# learner-eval, workflow-replay, backup-test (document exact invocation).
+```
+Commands are a contract for Codex to implement; not runnable from the documentation ZIP. Use named test markers and IDs so phase selection can be explicit; all prior tests are regression suite. Avoid tests dependent on wall-clock sleep; use fake clocks/time-skipping timers where valid.
+## V2 required checkpoint catalog
+Read V2-Test-Checkpoint-Catalog.md: 159 test IDs, preconditions, E01–E12 end-to-end walkthroughs and gate command contract. Use traceability/gates.json for exact gate selection; test-gate must fail on missing/zero tests. Source requirements and audit fixes linked in traceability/requirements.json. Do not confuse reference semantic fixtures with application tests.
+## Universal gate
+- All mandatory acceptance tests actually run and pass. Optional live tests clearly marked NOT RUN; capability stays disabled.
+- Lint, type checks, unit/integration/contract tests, migration fresh + prior baseline upgrade, security negative tests and all previous phase tests pass.
+- No actual production effects, hidden disabling, fake success, test skips masquerading as pass, or secrets in evidence.
+- Tests assert observable effects (DB row, fake provider counter, hash, state, network denial) not only status code. Keep raw logs outside repo or redact.
+- For concurrency use synchronized barriers and repeated runs; assert uniqueness and stale fences, not timing luck. For crash tests kill actual worker/DB service in disposable environment at deterministic hooks, not just raise mocked exception.
+- For LLM eval use deterministic fixtures in CI and optional explicitly authorized non-sensitive live benchmark. Report variance and model version. Model output validation and security via trusted code.
+## Golden synthetic demo
+Fixture repo: small API/query mock and a known slow path; baseline tests and stable benchmark; safe patch fixture. Goal wants measurable improvement, no deploy. Builder -> Reviewer -> verified patch -> optional fake branch and PR approvals -> receipts -> eligible experience -> shadow advice. Include failing tests, wrong target, unauthorized sender, expired approval, duplicate effect, learner unavailable, cancellation after first effect. This serves as regression across phases.
+## Suggested coverage
+Use coverage to identify missing critical branches, not as guarantee; initial target >=80% domain branch coverage and 100% explicit critical decision paths exercised, measured once code exists. No skipped mandatory gate. Security and state correctness outrank aggregate percentage.

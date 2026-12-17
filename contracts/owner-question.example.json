@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "question_id": "question_01",
+  "goal_id": "goal_demo",
+  "task_id": "inspect",
+  "project_id": "project_fixture",
+  "plan_revision": 1,
+  "kind": "choice",
+  "question_text_ref": "question_text_01",
+  "choice_ids": [
+    "strategy_a",
+    "strategy_b"
+  ],
+  "expires_at": "2026-01-02T12:00:00Z",
+  "state": "OPEN",
+  "version": 1,
+  "decision_digest": "aa17da108e52b606fe004f3ad29b1b72ec8caebf577a52d6d8e84eb425affcba"
+}

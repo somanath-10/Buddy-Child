@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "suggestion-decision contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "suggestion_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "dismiss"
+      ]
+    },
+    "expected_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "idempotency_key": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "suggestion_id",
+    "decision",
+    "expected_version",
+    "idempotency_key"
+  ],
+  "additionalProperties": false
+}

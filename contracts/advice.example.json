@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "context_id": "context_01",
+  "advice_id": "advice_demo_001",
+  "learner_version": "beta_v1",
+  "data_as_of": "2026-01-01T11:00:00Z",
+  "watermarks": [
+    {
+      "stream_id": "stream_fixture",
+      "seq": 0
+    }
+  ],
+  "mode": "L0",
+  "abstain": true,
+  "reason": "insufficient_data",
+  "ranked": []
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "goal_id": "goal_demo",
+  "revision": 1,
+  "scope_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "registry_manifest_id": "registry_v1",
+  "strategy_catalog_version": 1,
+  "criteria_version": 1,
+  "tasks": [
+    {
+      "task_id": "inspect",
+      "capability_id": "builder.inspect",
+      "task_type": "repository_review",
+      "strategy_proposal": "inspect_first",
+      "depends_on": [],
+      "required": true,
+      "timeout_seconds": 60,
+      "input_refs": [
+        "fixture_repo"
+      ],
+      "success_criteria": [
+        {
+          "predicate_id": "manifest_present",
+          "evidence_ref": "manifest_ref",
+          "comparison": "exists",
+          "expected": true,
+          "unit": "boolean"
+        }
+      ]
+    },
+    {
+      "task_id": "verify",
+      "capability_id": "reviewer.verify",
+      "task_type": "regression_test",
+      "strategy_proposal": "test_first",
+      "depends_on": [
+        "inspect"
+      ],
+      "required": true,
+      "timeout_seconds": 90,
+      "input_refs": [
+        "manifest_ref"
+      ],
+      "success_criteria": [
+        {
+          "predicate_id": "artifact_hash_verified",
+          "evidence_ref": "manifest_ref",
+          "comparison": "equals",
+          "expected": true,
+          "unit": "boolean"
+        }
+      ]
+    }
+  ]
+}

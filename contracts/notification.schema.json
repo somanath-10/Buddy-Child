@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "notification contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "notification_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "owner_recipient_ref": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "subject_kind": {
+      "type": "string",
+      "enum": [
+        "owner_question",
+        "action_approval",
+        "completion",
+        "failure",
+        "progress"
+      ]
+    },
+    "subject_ref": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "subject_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "template_id": {
+      "type": "string",
+      "enum": [
+        "owner_question",
+        "action_approval",
+        "goal_completed",
+        "goal_failed",
+        "goal_progress"
+      ]
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "P0",
+        "P1",
+        "P2"
+      ]
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "in_app",
+          "phone_push",
+          "messaging"
+        ]
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schema_version",
+    "notification_id",
+    "project_id",
+    "owner_recipient_ref",
+    "subject_kind",
+    "subject_ref",
+    "subject_version",
+    "template_id",
+    "priority",
+    "channels"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "subject_kind": {
+            "enum": [
+              "owner_question",
+              "action_approval"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "priority": {
+            "const": "P0"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject_kind": {
+            "enum": [
+              "completion",
+              "failure"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "priority": {
+            "const": "P1"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "subject_kind": {
+            "const": "progress"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "priority": {
+            "const": "P2"
+          }
+        }
+      }
+    }
+  ]
+}

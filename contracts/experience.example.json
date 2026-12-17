@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "event_id": "event_demo_001",
+  "stream_id": "stream_fixture",
+  "seq": 1,
+  "occurred_at": "2026-01-01T12:00:00Z",
+  "outcome_opaque_id": "outcome_opaque_01",
+  "event_type": "verified_outcome",
+  "task_type": "backend_optimization",
+  "strategy_id": "inspect_first",
+  "strategy_version": 1,
+  "agent_major_version": 1,
+  "selector_version": 1,
+  "verification_rule_version": 1,
+  "complexity": "medium",
+  "environment": "synthetic",
+  "duration_ms": 42000,
+  "label": "success",
+  "test_passed": true,
+  "criteria_passed": true,
+  "security_passed": true
+}

@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "consumer_id": "learner_fixture",
+  "stream_id": "stream_fixture",
+  "through_seq": 1,
+  "last_event_id": "event_demo_001",
+  "last_event_digest": "f013c91515ffd9b91d836ffa97225b7722a8627770aaf0e19b6aa1c2bf58141b"
+}

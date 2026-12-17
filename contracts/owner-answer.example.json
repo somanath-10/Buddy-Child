@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "question_id": "question_01",
+  "decision_digest": "aa17da108e52b606fe004f3ad29b1b72ec8caebf577a52d6d8e84eb425affcba",
+  "expected_version": 1,
+  "response_kind": "choice",
+  "choice_id": "strategy_a",
+  "answer_ref": null,
+  "idempotency_key": "answer_key_1"
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "manifest_id": "registry_v1",
+  "agent_id": "builder",
+  "agent_version": "builder_v1",
+  "enabled": true,
+  "read_only": false,
+  "capabilities": [
+    "builder.inspect",
+    "builder.patch",
+    "builder.test"
+  ],
+  "allowed_tool_ids": [
+    "read_file",
+    "apply_patch",
+    "run_fixture_tests"
+  ],
+  "input_contract_id": "run_spec_v2",
+  "output_contract_id": "run_result_v2",
+  "risk_class": "medium",
+  "cpu_millis": 1000,
+  "memory_mib": 512,
+  "max_turns": 10,
+  "timeout_seconds": 300,
+  "image_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

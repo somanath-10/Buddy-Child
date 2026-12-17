@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "advice contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "context_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "advice_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "learner_version": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "data_as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "watermarks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stream_id": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "stream_id",
+          "seq"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 100,
+      "minItems": 0
+    },
+    "mode": {
+      "const": "L0"
+    },
+    "abstain": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "none",
+        "insufficient_data",
+        "unknown_context",
+        "uncertain",
+        "stale",
+        "incompatible_version",
+        "unavailable"
+      ]
+    },
+    "ranked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "strategy_id": {
+            "type": "string",
+            "enum": [
+              "inspect_first",
+              "test_first",
+              "baseline_first"
+            ]
+          },
+          "trials": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "successes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "posterior_mean": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "interval_95_low": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "interval_95_high": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "strategy_id",
+          "trials",
+          "successes",
+          "posterior_mean",
+          "interval_95_low",
+          "interval_95_high"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 3,
+      "minItems": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "context_id",
+    "advice_id",
+    "learner_version",
+    "data_as_of",
+    "watermarks",
+    "mode",
+    "abstain",
+    "reason",
+    "ranked"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "abstain": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ranked": {
+            "maxItems": 0
+          },
+          "reason": {
+            "not": {
+              "const": "none"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "ranked": {
+            "minItems": 1
+          },
+          "reason": {
+            "const": "none"
+          }
+        }
+      }
+    }
+  ]
+}

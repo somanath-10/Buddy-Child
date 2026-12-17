@@ -1,0 +1,7 @@
+{
+  "schema_version": 2,
+  "suggestion_id": "suggestion_1",
+  "decision": "accept",
+  "expected_version": 1,
+  "idempotency_key": "accept_01"
+}

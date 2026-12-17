@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "strategy-selection contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "selection_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "goal_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "task_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "logical_work_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "project_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "plan_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "strategy_id": {
+      "type": "string",
+      "enum": [
+        "inspect_first",
+        "test_first",
+        "baseline_first"
+      ]
+    },
+    "strategy_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "selector_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "strategy_catalog_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "registry_manifest_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "agent_version": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "agent_major_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "task_type": {
+      "type": "string",
+      "enum": [
+        "repository_review",
+        "backend_optimization",
+        "regression_test",
+        "patch_preparation"
+      ]
+    },
+    "complexity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "environment": {
+      "type": "string",
+      "enum": [
+        "synthetic",
+        "authorized_pilot"
+      ]
+    },
+    "scope_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "criteria_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "selected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verification_rule_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    }
+  },
+  "required": [
+    "schema_version",
+    "selection_id",
+    "goal_id",
+    "task_id",
+    "logical_work_id",
+    "project_id",
+    "plan_revision",
+    "strategy_id",
+    "strategy_version",
+    "selector_version",
+    "strategy_catalog_version",
+    "registry_manifest_id",
+    "agent_version",
+    "agent_major_version",
+    "task_type",
+    "complexity",
+    "environment",
+    "scope_digest",
+    "criteria_version",
+    "selected_at",
+    "verification_rule_version"
+  ],
+  "additionalProperties": false
+}

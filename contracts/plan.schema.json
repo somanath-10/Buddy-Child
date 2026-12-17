@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "plan contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "goal_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "scope_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "registry_manifest_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "strategy_catalog_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "criteria_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+          },
+          "capability_id": {
+            "type": "string",
+            "enum": [
+              "builder.inspect",
+              "builder.patch",
+              "builder.test",
+              "reviewer.verify"
+            ]
+          },
+          "task_type": {
+            "type": "string",
+            "enum": [
+              "repository_review",
+              "backend_optimization",
+              "regression_test",
+              "patch_preparation"
+            ]
+          },
+          "strategy_proposal": {
+            "type": "string",
+            "enum": [
+              "inspect_first",
+              "test_first",
+              "baseline_first"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+            },
+            "maxItems": 30,
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "input_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "success_criteria": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "predicate_id": {
+                  "type": "string",
+                  "enum": [
+                    "manifest_present",
+                    "artifact_hash_verified",
+                    "tests_pass",
+                    "benchmark_improved",
+                    "protected_receipt_verified"
+                  ]
+                },
+                "evidence_ref": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+                },
+                "comparison": {
+                  "type": "string",
+                  "enum": [
+                    "exists",
+                    "equals",
+                    "gte"
+                  ]
+                },
+                "expected": {
+                  "oneOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "boolean",
+                    "sha256",
+                    "percentage_points",
+                    "milliseconds"
+                  ]
+                }
+              },
+              "required": [
+                "predicate_id",
+                "evidence_ref",
+                "comparison",
+                "expected",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "task_id",
+          "capability_id",
+          "task_type",
+          "strategy_proposal",
+          "depends_on",
+          "required",
+          "timeout_seconds",
+          "input_refs",
+          "success_criteria"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 30,
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "goal_id",
+    "revision",
+    "scope_digest",
+    "registry_manifest_id",
+    "strategy_catalog_version",
+    "criteria_version",
+    "tasks"
+  ],
+  "additionalProperties": false
+}

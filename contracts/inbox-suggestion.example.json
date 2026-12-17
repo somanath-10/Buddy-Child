@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "suggestion_id": "suggestion_1",
+  "inbox_id": "inbox_1",
+  "project_id": "project_fixture",
+  "source_summary_version": 1,
+  "intent": "review_repository",
+  "source_ref": "body_fixture",
+  "status": "SUGGESTED",
+  "version": 1,
+  "accepted_draft_id": null
+}

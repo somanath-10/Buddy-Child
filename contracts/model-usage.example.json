@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "request_id": "model_req_1",
+  "caller_role": "builder",
+  "agent_version": "builder_v1",
+  "purpose": "builder",
+  "profile_id": "fake_a",
+  "provider_id": "fake_provider_a",
+  "model_version": "model_v1",
+  "data_policy_id": "fixture_only",
+  "input_tokens": 100,
+  "output_tokens": 20,
+  "reserved_minor_units": 100,
+  "actual_minor_units": 3,
+  "currency": "USD",
+  "duration_ms": 10,
+  "status": "success",
+  "project_id": "project_fixture",
+  "goal_id": "goal_demo",
+  "draft_id": null,
+  "task_id": "inspect"
+}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "capability-profile contract v2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "manifest_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "agent_id": {
+      "type": "string",
+      "enum": [
+        "builder",
+        "reviewer",
+        "researcher",
+        "comms"
+      ]
+    },
+    "agent_version": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "read_only": {
+      "type": "boolean"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "builder.inspect",
+          "builder.patch",
+          "builder.test",
+          "reviewer.verify"
+        ]
+      },
+      "maxItems": 10,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "allowed_tool_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 100,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+      },
+      "maxItems": 20,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "input_contract_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "output_contract_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$"
+    },
+    "risk_class": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "cpu_millis": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16000
+    },
+    "memory_mib": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 16384
+    },
+    "max_turns": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600
+    },
+    "image_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "manifest_id",
+    "agent_id",
+    "agent_version",
+    "enabled",
+    "read_only",
+    "capabilities",
+    "allowed_tool_ids",
+    "input_contract_id",
+    "output_contract_id",
+    "risk_class",
+    "cpu_millis",
+    "memory_mib",
+    "max_turns",
+    "timeout_seconds",
+    "image_digest"
+  ],
+  "additionalProperties": false
+}
