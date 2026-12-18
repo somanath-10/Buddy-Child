@@ -38,6 +38,22 @@ independently pinned dataset and report hashes; it does not mix data with the in
 or rewrite what the learner could know at an earlier decision. The CLI refuses a correction
 revision without its independently checked parent.
 
+### Cross-platform report precision
+
+The report format is `p11_prequential_v2`; dataset revisions are independent of evaluator
+versions. Apple and Linux math libraries can disagree in the last bit of binary log loss.
+The evaluator converts the clipped binary64 probability exactly to decimal, uses a fixed
+128-digit, round-half-even decimal context for the complement and natural logarithm, then
+converts the log once back to binary64. The permitted clipping range starts at 10⁻¹⁵,
+so the decimal complement is exact at this precision. Existing aggregates, bootstrap
+intervals, release thresholds and serialization retain full binary64 precision. In particular,
+we do **not** round a displayed interval before applying the registry's integer-ppm screen.
+
+Both the CLI and registry hash that same full-precision report. The v2 report has a new
+digest; existing reviewed evidence and pinned dataset bytes are not rewritten. A pending
+candidate from an older evaluator must be staged and reviewed again under the current tool
+fingerprint. The strict byte-for-byte comparisons above still apply.
+
 ## What this run shows
 
 For v1, the holdout had 86 scorable binary labels: 63 successes and 23 failures. Two rows were

@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from math import ceil, fsum, isfinite, log, log1p
+from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import Context as DecimalContext
+from math import ceil, fsum, isfinite
 from random import Random
 from typing import TYPE_CHECKING, Any
 
@@ -15,7 +17,7 @@ from common.experience import digest
 if TYPE_CHECKING:
     from child_ai.evaluation.dataset import Dataset, Row
 
-EVALUATION_VERSION = "p11_prequential_v1"
+EVALUATION_VERSION = "p11_prequential_v2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,7 +94,13 @@ def _costs(values: Sequence[int]) -> dict[str, float | int | None]:
 def _loss(point: _Point, epsilon: float) -> tuple[float, float]:
     p = point.probability
     clipped = min(1 - epsilon, max(epsilon, p))
-    return ((p - point.label) ** 2, -(log(clipped) if point.label else log1p(-clipped)))
+    # Convert the exact binary input, not its shortened decimal display. Within
+    # [1e-15, 1 - 1e-15] the binary64 complement fits in 128 decimal digits.
+    # Do not use the ambient Decimal context or the host's libm for this metric.
+    context = DecimalContext(prec=128, rounding=ROUND_HALF_EVEN)
+    prob = Decimal.from_float(clipped)
+    likelihood = prob if point.label else context.subtract(1, prob)
+    return ((p - point.label) ** 2, -float(context.ln(likelihood)))
 
 
 def _bootstrap(

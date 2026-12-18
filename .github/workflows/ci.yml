@@ -36,6 +36,17 @@ jobs:
           "$GOBIN/minio" --version | grep -F "$MINIO_RELEASE"
       - name: Check Actions workflow
         run: actionlint
+      - name: Preload the pinned sandbox base on the hosted runner
+        shell: bash
+        run: |
+          # Only host setup pulls; the fixture build and execution remain offline.
+          base=$(awk '$1 == "FROM" { print $2; exit }' infrastructure/sandbox-images/Dockerfile)
+          if [[ ! "$base" =~ ^python:[a-zA-Z0-9_.-]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "Sandbox base must be an official Python image pinned by digest." >&2
+            exit 1
+          fi
+          docker pull "$base"
+          docker image inspect --format '{{.Id}}' "$base"
       - name: Run portable pinned gates
         run: make ci-portable
       # GitHub-hosted results never stand in for the complete local release gate.
