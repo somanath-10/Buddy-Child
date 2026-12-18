@@ -1,0 +1,11 @@
+# Reference for the later pilot gate. Replace local.conf only in an approved
+# pilot environment with trusted provisioned certificates and gateway identity.
+include /etc/nginx/rate-limit.conf;
+server {
+    listen 8443 ssl default_server;
+    server_name buddy.example.invalid;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate /run/secrets/buddy_tls_certificate;
+    ssl_certificate_key /run/secrets/buddy_tls_key;
+    include /etc/nginx/gateway.locations;
+}

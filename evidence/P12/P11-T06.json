@@ -1,0 +1,69 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P11-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "X04"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p11/test_dataset.py::test_frozen_grouped_split_and_stable_seal",
+      "values": {
+        "frozen_train_validation_holdout_rows": [
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "test": "tests/p11/test_dataset.py::test_reviewed_revision_is_append_only_and_never_backdates_training",
+      "values": {
+        "correction_has_distinct_manifest": true,
+        "post_decision_corrections_in_prior_training": 0
+      }
+    },
+    {
+      "test": "tests/p11/test_evaluation_cli.py::test_p11_report_cli_matches_frozen_artifacts_and_requires_parent",
+      "values": {
+        "canonical_reports_match": 2,
+        "paired_identical_task_budget": 23
+      }
+    },
+    {
+      "test": "tests/p11/test_evaluator.py::test_p11_t06_repeat_report_bytes_but_not_across_reviewed_correction",
+      "values": {
+        "unmodified_historical_forecasts": 5,
+        "each_revision_report_is_deterministic": true
+      }
+    }
+  ]
+}

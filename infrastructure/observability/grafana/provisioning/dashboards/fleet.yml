@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: Buddy Fleet Signal
+    folder: Buddy Operations
+    type: file
+    updateIntervalSeconds: 15
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

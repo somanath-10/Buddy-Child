@@ -1,0 +1,80 @@
+{
+  "runner": "phase",
+  "selection": "P13",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T16:14:45.381150+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "release_candidate_sha256": null,
+  "release_scan_snapshot_sha256": null,
+  "id": "P13-T08",
+  "status": "FAIL",
+  "mandatory": true,
+  "requirements": [
+    "R1_3.02",
+    "R2_12.04",
+    "R5_1.01",
+    "R6_5.03",
+    "K01",
+    "F04"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app",
+    "tests/p13/test_security_boundaries.py::test_all_compose_profiles_keep_loopback_and_private_credentials",
+    "tests/p13/test_security_boundaries.py::test_current_head_roles_have_exact_narrow_public_ports",
+    "tests/p13/test_tls_edge.py::test_reference_tls_edge_accepts_only_scoped_bearer_and_pinned_ca"
+  ],
+  "collected": 4,
+  "executed": 3,
+  "passed": 3,
+  "failed": 1,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app",
+      "values": {
+        "verified_git_effects_and_distinct_approvals": 2,
+        "tls_verified_artifact_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "actual_async_l0_cold_abstentions_linked_only_after_verification": 2,
+        "verified_new_learner_cursor": 2,
+        "replayed_temporal_history_events": 99,
+        "learner_effective_state_sha256": "18859374dc4e6cfe5b7c80bc0e6d79a4d1ae474e8c89dd822782b0090e45e827"
+      }
+    },
+    {
+      "test": "tests/p13/test_security_boundaries.py::test_all_compose_profiles_keep_loopback_and_private_credentials",
+      "values": {
+        "profiles_inspected_services": 16,
+        "published_containers": 1,
+        "learner_direct_operational_networks": 0
+      }
+    },
+    {
+      "test": "tests/p13/test_security_boundaries.py::test_current_head_roles_have_exact_narrow_public_ports",
+      "values": {
+        "non_elevated_roles": 18,
+        "explicit_function_grants_checked": 198,
+        "diagnostic_and_feed_operational_write_denials": 60
+      }
+    }
+  ]
+}

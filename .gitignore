@@ -1,4 +1,5 @@
 .DS_Store
+._*
 .env
 .env.*
 !.env.example
@@ -20,3 +21,8 @@ data/
 *.log
 evidence/raw/
 evidence/.run/
+# Local Expo/Metro tooling and Android builds.
+node_modules/
+.expo/
+apps/mobile-app/android/
+apps/mobile-app/ios/

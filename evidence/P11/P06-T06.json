@@ -1,0 +1,80 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P06-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "ENG-P06-T06"
+  ],
+  "collected": 10,
+  "executed": 10,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_runner.py::test_p06_t01_sealed_preview_sends_only_hashes_no_readme_authority",
+      "values": {
+        "preview_model_turns": 4,
+        "proposed_actions": 0
+      }
+    },
+    {
+      "test": "tests/p06/test_runner.py::test_p06_t06_untrusted_output_cannot_certify_tests_or_change_patch",
+      "values": {
+        "invalid_reports_denied": 6
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay",
+      "values": {
+        "independent_baseline_and_post": "1 -> 0, both roles",
+        "patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "physical_launches": 4,
+        "image_sha256": "648830bdc67c46b4b934b28524b0d0a776266dd1916b38975619defc73d41f73",
+        "verified_receipts": 2,
+        "publication_proposals": 0,
+        "history_events_replayed": 45
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_successful_builder_cannot_override_failed_independent_test",
+      "values": {
+        "forged_or_failed_post_test_verified": 0
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_real_independent_calc",
+      "values": {
+        "fixture_image_sha256": "648830bdc67c46b4b934b28524b0d0a776266dd1916b38975619defc73d41f73",
+        "verified_patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "baseline_post_exit_both": [
+          1,
+          0
+        ]
+      }
+    }
+  ]
+}

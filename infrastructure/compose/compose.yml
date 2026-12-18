@@ -1,5 +1,29 @@
 name: buddy-p00
 
+x-workflow-process: &workflow-process
+  profiles: [workflow]
+  image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+  pull_policy: never
+  networks: [database, workflow]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    temporal:
+      condition: service_healthy
+  environment: &workflow-environment
+    BUDDY_ENV: dev
+    BUDDY_DB_HOST: db
+    BUDDY_DB_NAME: buddy_dev
+    BUDDY_TEMPORAL_ADDRESS: temporal:7233
+    BUDDY_TEMPORAL_TASK_QUEUE: buddy-goals-v1
+
+x-child-db-settings: &child-db-settings
+  CHILD_DB_HOST: child-db
+  CHILD_DB_PORT: "5432"
+  CHILD_DB_NAME: child_ai
+  CHILD_DB_USER: child_ingest
+  CHILD_DB_PASSWORD: "${BUDDY_LOCAL_CHILD_INGEST_PASSWORD:-}"
+
 services:
   db:
     image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
@@ -24,11 +48,25 @@ services:
     command: [python, -m, buddy.local_migrate]
     environment:
       BUDDY_ENV: dev
+      BUDDY_DEV_FIXTURES: ${BUDDY_DEV_FIXTURES:-false}
+      BUDDY_FIXTURE_AUTH_KEY: ${BUDDY_FIXTURE_AUTH_KEY:-}
+      BUDDY_FIXTURE_INGRESS_KEY: ${BUDDY_FIXTURE_INGRESS_KEY:-}
       BUDDY_DB_HOST: db
       BUDDY_DB_NAME: buddy_dev
       BUDDY_DB_USER: buddy_bootstrap
       BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_POSTGRES_PASSWORD:?generate the local environment first}
       BUDDY_LOCAL_GATEWAY_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_WORKER_PASSWORD: ${BUDDY_LOCAL_WORKER_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_RELAY_PASSWORD: ${BUDDY_LOCAL_RELAY_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_EXECUTOR_PASSWORD: ${BUDDY_LOCAL_EXECUTOR_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_FAKE_PROVIDER_PASSWORD: ${BUDDY_LOCAL_FAKE_PROVIDER_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_FAKE_READER_PASSWORD: "${BUDDY_LOCAL_FAKE_READER_PASSWORD:-}"
+      BUDDY_LOCAL_LEARNING_FEED_PASSWORD: "${BUDDY_LOCAL_LEARNING_FEED_PASSWORD:-}"
+      BUDDY_LOCAL_SHADOW_OBSERVER_PASSWORD: "${BUDDY_LOCAL_SHADOW_OBSERVER_PASSWORD:-}"
+      BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD: "${BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD:-}"
+      BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD: "${BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD:-}"
+      BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD: "${BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD:-}"
+      BUDDY_P05_FIXTURES: "${BUDDY_P05_FIXTURES:-false}"
     depends_on:
       db:
         condition: service_healthy
@@ -41,26 +79,307 @@ services:
       dockerfile: infrastructure/compose/Dockerfile
     environment:
       BUDDY_ENV: dev
+      BUDDY_DEV_FIXTURES: ${BUDDY_DEV_FIXTURES:-false}
+      BUDDY_FIXTURE_AUTH_KEY: ${BUDDY_FIXTURE_AUTH_KEY:-}
+      BUDDY_FIXTURE_INGRESS_KEY: ${BUDDY_FIXTURE_INGRESS_KEY:-}
       BUDDY_DB_HOST: db
       BUDDY_DB_NAME: buddy_dev
+      BUDDY_ALLOWED_ORIGIN: "${BUDDY_CONSOLE_ORIGIN:-http://127.0.0.1:${BUDDY_API_PORT:-8000}}"
       BUDDY_DB_USER: buddy_gateway
       BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
     depends_on:
       migrate:
         condition: service_completed_successfully
     networks: [ingress, database]
-    ports:
-      - "127.0.0.1:${BUDDY_API_PORT:-8000}:8000"
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
       interval: 3s
       timeout: 4s
       retries: 20
 
+  # Local-only dev server. Its history belongs to this Compose project, not to
+  # the application database. No UI, host listener or outbound network.
+  temporal:
+    profiles: [workflow, fake-executor]
+    image: temporalio/temporal:1.10.2@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00
+    command: [server, start-dev, --headless, --ip, "0.0.0.0", --db-filename, /home/temporal/history.sqlite]
+    volumes:
+      - temporal-data:/home/temporal
+    networks: [workflow]
+    healthcheck:
+      test: [CMD, temporal, operator, cluster, health, --address, "127.0.0.1:7233"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  worker:
+    <<: *workflow-process
+    command: [python, -m, buddy.workflows.worker]
+    # Allow the SDK's 10-second graceful shutdown and DB disposal before SIGKILL.
+    stop_grace_period: 20s
+    environment:
+      <<: *workflow-environment
+      BUDDY_DB_USER: buddy_workflow_worker
+      BUDDY_WORKFLOW_ASK_OWNER: "${BUDDY_WORKFLOW_ASK_OWNER:-false}"
+      BUDDY_WORKFLOW_FAKE_PUBLISH: "${BUDDY_WORKFLOW_FAKE_PUBLISH:-false}"
+      BUDDY_SHADOW_OBSERVER: "${BUDDY_SHADOW_OBSERVER:-false}"
+      BUDDY_SHADOW_SUBMITTER_PASSWORD: "${BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD:-}"
+      BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_WORKER_PASSWORD:?generate the local environment first}
+    healthcheck:
+      test: [CMD, python, -m, buddy.workflows.worker, --check]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
+
+  relay:
+    <<: *workflow-process
+    command: [python, -m, buddy.workflows.relay]
+    environment:
+      <<: *workflow-environment
+      BUDDY_DB_USER: buddy_workflow_relay
+      BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_RELAY_PASSWORD:?generate the local environment first}
+    healthcheck:
+      test: [CMD, python, -m, buddy.workflows.relay, --check]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
+
+  # Explicit fixture-only profile. No listener, host mounts, ingress or egress.
+  executor:
+    <<: *workflow-process
+    profiles: [fake-executor]
+    command: [python, -m, executor.worker]
+    stop_grace_period: 20s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BUDDY_ENV: dev
+      BUDDY_ENABLE_FAKE_EXECUTOR: "1"
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_executor_service
+      BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_EXECUTOR_PASSWORD:?generate the local environment first}
+      BUDDY_LOCAL_FAKE_PROVIDER_PASSWORD: ${BUDDY_LOCAL_FAKE_PROVIDER_PASSWORD:?generate the local environment first}
+      BUDDY_TEMPORAL_ADDRESS: temporal:7233
+    healthcheck:
+      test: [CMD, python, -m, executor.worker, --check]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
+
+  # P09 local fixture profile. Neither feed nor child publishes a host port.
+  learning-feed:
+    profiles: [learning]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    pull_policy: never
+    command: [uvicorn, "buddy.learning_boundary.service:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-proxy-headers]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_learning_feed
+      BUDDY_DB_PASSWORD: "${BUDDY_LOCAL_LEARNING_FEED_PASSWORD:-}"
+      BUDDY_LEARNING_TOKEN: "${BUDDY_LEARNING_TOKEN:-}"
+      BUDDY_LEARNING_CONSUMER: learner_fixture
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [database, learning-wire]
+    healthcheck:
+      test: [CMD, python, -m, buddy.learning_boundary.service, --check]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  child-db:
+    profiles: [learning, shadow, shadow-admin]
+    image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    environment:
+      POSTGRES_USER: child_bootstrap
+      POSTGRES_DB: child_ai
+      POSTGRES_PASSWORD: "${BUDDY_LOCAL_CHILD_POSTGRES_PASSWORD:-}"
+    volumes: [child-postgres:/var/lib/postgresql/data]
+    networks: [learning-store]
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, child_bootstrap, -d, child_ai]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  child-migrate:
+    profiles: [learning, shadow, shadow-admin]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
+    build:
+      context: ../..
+      dockerfile: infrastructure/compose/Dockerfile.learner
+    command: [python, -m, child_ai.migrate]
+    environment:
+      <<: *child-db-settings
+      CHILD_DB_ADMIN: child_bootstrap
+      CHILD_DB_ADMIN_PASSWORD: "${BUDDY_LOCAL_CHILD_POSTGRES_PASSWORD:-}"
+      CHILD_SNAPSHOT_DB_PASSWORD: "${BUDDY_LOCAL_CHILD_SNAPSHOT_PASSWORD:-}"
+      CHILD_ADVICE_DB_PASSWORD: "${BUDDY_LOCAL_CHILD_ADVICE_PASSWORD:-}"
+    depends_on:
+      child-db:
+        condition: service_healthy
+    networks: [learning-store]
+
+  child-pull:
+    profiles: [learning]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
+    pull_policy: never
+    command: [python, -m, child_ai.ingestion.pull_worker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      <<: *child-db-settings
+      CHILD_FEED_HOST: learning-feed
+      CHILD_FEED_PORT: "8080"
+      CHILD_FEED_CONSUMER_ID: learner_fixture
+      CHILD_FEED_TOKEN: "${BUDDY_LEARNING_TOKEN:-}"
+    depends_on:
+      child-migrate:
+        condition: service_completed_successfully
+      learning-feed:
+        condition: service_healthy
+    networks: [learning-wire, learning-store]
+
+  # Shadow observation has no network edge to the planner.
+  child-advice:
+    profiles: [shadow]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
+    pull_policy: never
+    command: [uvicorn, "child_ai.advice_api:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-proxy-headers]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      CHILD_LEARNER_TRUST_LEVEL: L0
+      CHILD_DB_HOST: child-db
+      CHILD_DB_PORT: "5432"
+      CHILD_DB_NAME: child_ai
+      CHILD_ADVICE_DB_PASSWORD: "${BUDDY_LOCAL_CHILD_ADVICE_PASSWORD:-}"
+      CHILD_ADVICE_TOKEN: "${BUDDY_LOCAL_ADVICE_TOKEN:-}"
+    depends_on:
+      child-migrate:
+        condition: service_completed_successfully
+    networks: [learning-store, shadow-wire]
+
+  child-snapshot:
+    profiles: [shadow-admin]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
+    pull_policy: never
+    entrypoint: [python, -m, child_ai.snapshots]
+    command: [--help]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      CHILD_LEARNER_TRUST_LEVEL: L0
+      CHILD_DB_HOST: child-db
+      CHILD_DB_PORT: "5432"
+      CHILD_DB_NAME: child_ai
+      CHILD_SNAPSHOT_DB_PASSWORD: "${BUDDY_LOCAL_CHILD_SNAPSHOT_PASSWORD:-}"
+    depends_on:
+      child-migrate:
+        condition: service_completed_successfully
+    networks: [learning-store]
+
+  shadow-observer:
+    profiles: [shadow]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    pull_policy: never
+    command: [python, -m, buddy.shadow_observer.worker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BUDDY_SHADOW_TRUST_LEVEL: L0
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_shadow_observer
+      BUDDY_DB_PASSWORD: "${BUDDY_LOCAL_SHADOW_OBSERVER_PASSWORD:-}"
+      BUDDY_ADVICE_HOST: child-advice
+      BUDDY_ADVICE_PORT: "8080"
+      BUDDY_ADVICE_TOKEN: "${BUDDY_LOCAL_ADVICE_TOKEN:-}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      child-advice:
+        condition: service_started
+    networks: [database, shadow-wire]
+    healthcheck:
+      test: [CMD, python, -m, buddy.shadow_observer.worker, --check]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  notifier:
+    profiles: [notifications]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    pull_policy: never
+    command: [python, -m, buddy.notifier.worker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BUDDY_ENV: dev
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_notifier_service
+      BUDDY_DB_PASSWORD: "${BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD:-}"
+      BUDDY_NOTIFIER_FAKE_PASSWORD: "${BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD:-}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [database]
+    healthcheck:
+      test: [CMD, python, -m, buddy.notifier.worker, --check]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+
+  edge:
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-edge
+    build:
+      context: ../..
+      dockerfile: infrastructure/proxy/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [ingress]
+    ports:
+      - "127.0.0.1:${BUDDY_API_PORT:-8000}:8080"
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health/live"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
 volumes:
   postgres:
+  temporal-data:
+  child-postgres:
 
 networks:
   ingress:
   database:
+    internal: true
+  workflow:
+    internal: true
+  learning-wire:
+    internal: true
+  learning-store:
+    internal: true
+  shadow-wire:
     internal: true

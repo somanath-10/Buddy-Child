@@ -1,0 +1,62 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P11-T02",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "X04"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p11/test_evaluation_cli.py::test_p11_report_cli_matches_frozen_artifacts_and_requires_parent",
+      "values": {
+        "canonical_reports_match": 2,
+        "paired_identical_task_budget": 23
+      }
+    },
+    {
+      "test": "tests/p11/test_evaluator.py::test_p11_t02_frozen_fixture_baselines_and_matched_coverage",
+      "values": {
+        "holdout_binary_and_matched": [
+          3,
+          2
+        ],
+        "candidate_and_empirical_brier": [
+          0.38657844990548207,
+          0.4138321995464853
+        ],
+        "candidate_and_empirical_paired_beta_ci_95": [
+          -0.06245043701160369,
+          0.007942937729597203
+        ]
+      }
+    }
+  ]
+}

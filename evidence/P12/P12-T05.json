@@ -1,0 +1,53 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P12-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R1_2.02"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p12/test_owner_console_e2e.py::test_web_protected_exact_approval_reconnect_and_partial",
+      "values": {
+        "exact_action_hashes_reviewed": 2,
+        "stale_hash_and_expired_grant_denied": true,
+        "replay_preserved_one_exact_approval": true,
+        "revoked_pr_no_effect_branch_retained": true,
+        "uncertain_cancel_reconnected_requires_review": true,
+        "actual_scoped_artifact_preview": true,
+        "protected_hash_layout_widths": [
+          320,
+          390
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P10-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R6_4.02"
+  ],
+  "test_nodeids": [
+    "tests/p10/test_shadow_worker.py::test_worker_enforces_deadline_breaker_and_invalid_advice_never_stored",
+    "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p10/test_shadow_worker.py::test_worker_enforces_deadline_breaker_and_invalid_advice_never_stored",
+      "values": {
+        "timed_out_client_calls": 1,
+        "suppressed_while_open": 2,
+        "validated_reply_after_recovery": true
+      }
+    },
+    {
+      "test": "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff",
+      "values": {
+        "shadow_modes_compared": [
+          "disabled",
+          "normal",
+          "slow",
+          "hostile",
+          "full",
+          "queue_offline"
+        ],
+        "literal_plan_hash": "a9b170674006538e8171af7b3e0f7322113560a04ed712c453ac3b0a318d5b37",
+        "literal_action_hashes": [
+          "f3e3221cc5f8acad92fa430ae8a06692cc0398144b17c77731725405d5279bd2",
+          "e55e12645a11893dfd85c399419ccc1101b52691493630a588496dfbfd8b4274"
+        ],
+        "same_temporal_activity_count": 11,
+        "prospective_exclusion_backdated_later_snapshot": true
+      }
+    }
+  ]
+}

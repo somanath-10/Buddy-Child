@@ -1,6 +1,6 @@
 # P00 Foundation gate report
 
-Verified on **17 December 2026**. **Technical checks passed. Phase status is BLOCKED pending the owner's walkthrough and ADR acceptance.** Prior accepted phase is none. The tested P00 implementation is commit `1e4036896638570d4a7f957b73c9965b1498a5d5` on [`somanath-10/Buddy-Child` main](https://github.com/somanath-10/Buddy-Child). [Fresh checkout and hosted CI evidence](P00/checkout-and-hosted-ci.json).
+Verified on **17 December 2026**. **Phase status is PASS. Owner acceptance is ACCEPTED.** The owner completed the walkthrough and approved P00 at `96ffe1c` on 17 December 2026. Prior accepted phase is none. The tested P00 implementation is commit `1e4036896638570d4a7f957b73c9965b1498a5d5` on [`somanath-10/Buddy-Child` main](https://github.com/somanath-10/Buddy-Child). [Fresh checkout and hosted CI evidence](P00/checkout-and-hosted-ci.json).
 
 ## Objective and implementation
 
@@ -17,7 +17,7 @@ The locked tools, local Compose stack, manifest validator, pytest gate runner, C
 | A01–A07 | Followed the modular monolith and isolated-role design. Selected the documented Python, FastAPI, Pydantic, SQLAlchemy, Alembic, and PostgreSQL baseline. Temporal, providers, policy execution, and sandbox deployment are assigned to their documented phases. |
 | A08–A15 | Implemented the initial command-outbox infrastructure, deterministic test entry points, local Compose, and review gates. Kept the documented learning, storage, UI, and single-owner design for their owning phases. |
 | A16–A23 | Enforced P00 migration ownership and dependency boundaries. Added distinct direct, volatile, and durable ports. Kept owner decisions, notifier, provider routing, catalog, artifact, and learner interfaces on the documented schedule. |
-| A01–A23 acceptance and freeze | Pending owner review. Engineering review selected no deviation from the V2 stack, authority model, acceptance criteria, or phase scope. |
+| A01–A23 acceptance and freeze | Accepted and frozen as documented by the owner on 17 December 2026. |
 
 The P00 outbox is a foundation bridge, with no relay or dispatch. The owned port and migration leave P04 responsible for workflow start and signal delivery state. Same-process Python modules rely on trusted composition and import checks. PostgreSQL grants enforce separate database principals.
 
@@ -103,4 +103,4 @@ The replacement deleted 56 legacy paths and updated five shared paths at the tip
 
 ## Gate decision
 
-**BLOCKED pending owner sign-off.** All nine technical checkpoints passed, including the fresh Git checkout and hosted GitHub Actions. The remaining work is the owner's walkthrough and acceptance of P00 and ADRs A01–A23. P00 is the stopping point.
+**PASS and ACCEPTED.** All nine technical checkpoints passed. The owner confirmed the walkthrough and approved P00 at `96ffe1c` and ADRs A01–A23 as documented on 17 December 2026.

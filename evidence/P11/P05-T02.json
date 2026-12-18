@@ -1,0 +1,50 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P05-T02",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.08",
+    "R2_11.01",
+    "R2_11.03",
+    "R2_12.01",
+    "R5_1.05"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_two_distinct_durable_waits_and_one_exact_effect",
+      "values": {
+        "distinct_wait_reasons": "QUESTION -> ACTION_APPROVAL",
+        "after_worker_restart": "one dispatch, UNKNOWN, one read, exact receipt, COMPLETED",
+        "replayed_history_events": 104
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P13-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R7_3.01",
+    "R7_4.01"
+  ],
+  "test_nodeids": [
+    "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+    "tests/p13/test_release_evidence.py::test_p13_t06_signed_fixture_has_no_release_authority",
+    "tests/p13/test_signal_desk_launcher.py::test_launcher_retains_one_private_project_and_blocks_remote_context",
+    "tests/test_foundation.py::test_p13_t06_fresh_pinned_images_and_nondestructive_recreate"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+      "values": {
+        "workflow_id": "goal:0da09279-1693-4ade-acc6-d6886542385c",
+        "same_run_before_after": "01a28473-0acb-7ed4-8031-2bd85503f83b",
+        "before_kill_after_restart": "RUNNING verify ACK pending -> COMPLETED",
+        "verify_temporal_attempts": 2,
+        "unchanged_distinct_verified_effects": 2,
+        "history_events_replayed": 47
+      }
+    },
+    {
+      "test": "tests/p13/test_signal_desk_launcher.py::test_launcher_retains_one_private_project_and_blocks_remote_context",
+      "values": {
+        "launcher_remote_docker_attempts": 0
+      }
+    },
+    {
+      "test": "tests/test_foundation.py::test_p13_t06_fresh_pinned_images_and_nondestructive_recreate",
+      "values": {
+        "actual_local_runtime_images": {
+          "foundation": {
+            "local_id": "sha256:9e99c6333f61ad4efa0466bd3ac8fa874398a6c5ede45fb84ca63f615cfb69da",
+            "descriptor_digest": "sha256:9e99c6333f61ad4efa0466bd3ac8fa874398a6c5ede45fb84ca63f615cfb69da",
+            "sbom_sha256": "c806b6c73e53791e71ce778232e31e4fba321ba920dc0504e0175c036c650329",
+            "components": 145
+          },
+          "learner": {
+            "local_id": "sha256:fa0935fef70d6bd8bd11e404c6c84961c37367946d45a9049a3f2c4a65868713",
+            "descriptor_digest": "sha256:fa0935fef70d6bd8bd11e404c6c84961c37367946d45a9049a3f2c4a65868713",
+            "sbom_sha256": "f4b2ea9ea116c57a4a7579759b478adfa5ffc69a9e0d5d8804a6771753d0a947",
+            "components": 144
+          },
+          "edge": {
+            "local_id": "sha256:e6d75ec62a4b690451372cf5b5028c7aa5b0e6530cd6622ab4c40dc52544c965",
+            "descriptor_digest": "sha256:e6d75ec62a4b690451372cf5b5028c7aa5b0e6530cd6622ab4c40dc52544c965",
+            "sbom_sha256": "0ae625020a2a5d95e6af250d28a351f344f0099aa952b33d3f6628842725d171",
+            "components": 71
+          }
+        },
+        "recreated_pinned_gateway_preserved_goal": true,
+        "database_downgraded": false
+      }
+    }
+  ]
+}

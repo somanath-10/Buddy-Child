@@ -1,0 +1,64 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P11-T09",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "X04"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p11/test_drift.py::test_in_scope_label_poisoning_and_population_shift_deny_shadow_release",
+      "values": {
+        "matched_predictions_clean": 58,
+        "poison_detected_without_context_shift": true,
+        "shift_total_variation": 1.0,
+        "validation_limits_unchanged": true
+      }
+    },
+    {
+      "test": "tests/p11/test_drift.py::test_version_drift_stale_cutoff_and_forged_report_fail_closed",
+      "values": {
+        "incompatible_version_rows": 6,
+        "stale_rows": 12,
+        "forged_clean_report_rejected": true,
+        "unknown_dataset_schema_rejected": true
+      }
+    },
+    {
+      "test": "tests/p11/test_registry.py::test_p11_rejects_incompatible_strategy_and_unlinked_parent",
+      "values": {
+        "incompatible_strategy_rejected": true,
+        "parent_sha_independently_required": true,
+        "retains_prior_validated_snapshot": true
+      }
+    }
+  ]
+}

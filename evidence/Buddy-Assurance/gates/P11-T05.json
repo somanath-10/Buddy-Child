@@ -1,0 +1,60 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P11-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R6_5.02",
+    "R6_5.03"
+  ],
+  "test_nodeids": [
+    "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
+    "tests/p11/test_trust_lock.py::test_private_advice_wire_cannot_promote_or_request_unauthorized_strategy",
+    "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L0 ]",
+    "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L1]",
+    "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L2]",
+    "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L3]",
+    "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[]",
+    "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[l0]"
+  ],
+  "collected": 8,
+  "executed": 8,
+  "passed": 8,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
+      "values": {
+        "observation_writes_during_kill": 0,
+        "diagnostics_resumed_with_fresh_fence": true,
+        "operational_goal_completed_while_killed": true,
+        "operator_and_private_bypass_denials": 5
+      }
+    }
+  ]
+}

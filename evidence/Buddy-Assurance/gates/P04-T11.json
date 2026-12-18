@@ -1,0 +1,61 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P04-T11",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.06",
+    "R2_8.06",
+    "K02",
+    "X01"
+  ],
+  "test_nodeids": [
+    "tests/p04/test_workflow_history.py::test_one_waiting_goal_expires_without_stalling_another",
+    "tests/p04/test_workflow_history.py::test_two_goals_have_independent_four_slot_limits"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_one_waiting_goal_expires_without_stalling_another",
+      "values": {
+        "waiting_goal_outcome": "EXPIRED / FAILED, no tasks dispatched",
+        "other_goal_outcome": "COMPLETED, 7 independent verified tasks"
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_two_goals_have_independent_four_slot_limits",
+      "values": {
+        "peak_db_attempts_cf2469ed-74de-46da-afad-793d412f3db5": 4,
+        "peak_db_attempts_0aab1f69-159a-4ff0-a725-aa36066c27eb": 4
+      }
+    }
+  ]
+}

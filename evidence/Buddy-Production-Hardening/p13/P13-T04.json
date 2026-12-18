@@ -1,0 +1,299 @@
+{
+  "runner": "phase",
+  "selection": "P13",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T16:21:08.452930+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "release_candidate_sha256": null,
+  "release_scan_snapshot_sha256": null,
+  "id": "P13-T04",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R7_1.01",
+    "R7_4.01"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_load.py::test_p13_t04_model_reservation_cost_and_concurrency_backpressure",
+    "tests/p13/test_load.py::test_p13_t04_real_docker_sandbox_cap_and_cleanup",
+    "tests/p13/test_load.py::test_p13_t04_real_http_concurrency_and_explicit_rate_fence",
+    "tests/p13/test_load.py::test_p13_t04_temporal_pressure_admission_cap_and_exact_retry"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_load.py::test_p13_t04_model_reservation_cost_and_concurrency_backpressure",
+      "values": {
+        "contended_reservations": 10,
+        "concurrent_model_reservation_cap": 4,
+        "per_scope_budget_minor": 1250,
+        "live_provider_calls": 0
+      }
+    },
+    {
+      "test": "tests/p13/test_load.py::test_p13_t04_real_docker_sandbox_cap_and_cleanup",
+      "values": {
+        "sealed_sandbox": {
+          "runs": 6,
+          "peak_real_containers": 4,
+          "remaining": 0,
+          "seconds": 0.802
+        }
+      }
+    },
+    {
+      "test": "tests/p13/test_load.py::test_p13_t04_real_http_concurrency_and_explicit_rate_fence",
+      "values": {
+        "http_real_loopback": {
+          "1": {
+            "requests": 3,
+            "statuses": {
+              "200": 3
+            },
+            "requests_per_second": 174.43,
+            "unexpected_error_fraction": 0.0,
+            "p50_ms": 5.46,
+            "p95_ms": 6.24,
+            "p99_ms": 6.24,
+            "db_connections_peak_sampled": 1,
+            "db_active_peak_sampled": 0,
+            "harness_cpu_seconds": 0.007,
+            "harness_pid_high_water_rss_MiB": 184.64
+          },
+          "10": {
+            "requests": 30,
+            "statuses": {
+              "200": 30
+            },
+            "requests_per_second": 345.83,
+            "unexpected_error_fraction": 0.0,
+            "p50_ms": 21.18,
+            "p95_ms": 32.69,
+            "p99_ms": 33.19,
+            "db_connections_peak_sampled": 2,
+            "db_active_peak_sampled": 1,
+            "harness_cpu_seconds": 0.055,
+            "harness_pid_high_water_rss_MiB": 184.89
+          },
+          "20": {
+            "requests": 60,
+            "statuses": {
+              "200": 60
+            },
+            "requests_per_second": 300.9,
+            "unexpected_error_fraction": 0.0,
+            "p50_ms": 38.56,
+            "p95_ms": 99.4,
+            "p99_ms": 105.28,
+            "db_connections_peak_sampled": 2,
+            "db_active_peak_sampled": 0,
+            "harness_cpu_seconds": 0.161,
+            "harness_pid_high_water_rss_MiB": 185.23
+          },
+          "50": {
+            "requests": 150,
+            "statuses": {
+              "200": 150
+            },
+            "requests_per_second": 454.58,
+            "unexpected_error_fraction": 0.0,
+            "p50_ms": 76.12,
+            "p95_ms": 102.29,
+            "p99_ms": 104.51,
+            "db_connections_peak_sampled": 2,
+            "db_active_peak_sampled": 0,
+            "harness_cpu_seconds": 0.253,
+            "harness_pid_high_water_rss_MiB": 186.42
+          },
+          "rate_limit_probe": {
+            "requests": 10,
+            "statuses": {
+              "200": 4,
+              "429": 6
+            },
+            "requests_per_second": 285.36,
+            "unexpected_error_fraction": 0.0,
+            "p50_ms": 20.33,
+            "p95_ms": 34.56,
+            "p99_ms": 34.56
+          }
+        },
+        "harness_machine": {
+          "system": "Darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10
+        },
+        "transport": "loopback_uvicorn_authenticated_read_no_tls_edge"
+      }
+    },
+    {
+      "test": "tests/p13/test_load.py::test_p13_t04_temporal_pressure_admission_cap_and_exact_retry",
+      "values": {
+        "temporal_pressure": {
+          "1": {
+            "manifest_workflows": 1,
+            "queued_before_worker": 1,
+            "admission": {
+              "requests": 1,
+              "statuses": {
+                "202": 1
+              },
+              "requests_per_second": 91.9,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 10.81,
+              "p95_ms": 10.81,
+              "p99_ms": 10.81
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 166.06,
+              "p95_ms": 166.06,
+              "p99_ms": 166.06
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 102.38,
+              "p95_ms": 102.38,
+              "p99_ms": 102.38
+            },
+            "workflow_throughput_per_second": 6.01,
+            "relay_admission_seconds": 0.03,
+            "workflow_errors": 0,
+            "offline_observer": null,
+            "db_connections_peak_sampled": 3,
+            "db_active_peak_sampled": 0,
+            "harness_cpu_seconds": 0.066,
+            "harness_pid_high_water_rss_MiB": 186.42
+          },
+          "5": {
+            "manifest_workflows": 5,
+            "queued_before_worker": 5,
+            "admission": {
+              "requests": 5,
+              "statuses": {
+                "202": 5
+              },
+              "requests_per_second": 145.97,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 25.73,
+              "p95_ms": 33.77,
+              "p99_ms": 33.77
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 547.05,
+              "p95_ms": 597.39,
+              "p99_ms": 597.39
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 214.71,
+              "p95_ms": 235.38,
+              "p99_ms": 235.38
+            },
+            "workflow_throughput_per_second": 8.37,
+            "relay_admission_seconds": 0.046,
+            "workflow_errors": 0,
+            "offline_observer": null,
+            "db_connections_peak_sampled": 8,
+            "db_active_peak_sampled": 2,
+            "harness_cpu_seconds": 0.237,
+            "harness_pid_high_water_rss_MiB": 186.94
+          },
+          "20": {
+            "manifest_workflows": 20,
+            "queued_before_worker": 20,
+            "admission": {
+              "requests": 20,
+              "statuses": {
+                "202": 20
+              },
+              "requests_per_second": 192.51,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 62.96,
+              "p95_ms": 98.52,
+              "p99_ms": 102.6
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 1606.65,
+              "p95_ms": 1732.47,
+              "p99_ms": 1762.79
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 716.02,
+              "p95_ms": 980.69,
+              "p99_ms": 1024.01
+            },
+            "workflow_throughput_per_second": 11.34,
+            "relay_admission_seconds": 0.136,
+            "workflow_errors": 0,
+            "offline_observer": null,
+            "db_connections_peak_sampled": 8,
+            "db_active_peak_sampled": 2,
+            "harness_cpu_seconds": 1.034,
+            "harness_pid_high_water_rss_MiB": 189.86
+          },
+          "50": {
+            "manifest_workflows": 50,
+            "queued_before_worker": 50,
+            "admission": {
+              "requests": 50,
+              "statuses": {
+                "202": 50
+              },
+              "requests_per_second": 149.25,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 232.39,
+              "p95_ms": 323.01,
+              "p99_ms": 330.38
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 3771.92,
+              "p95_ms": 4087.33,
+              "p99_ms": 4124.86
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 2432.65,
+              "p95_ms": 3669.86,
+              "p99_ms": 3700.99
+            },
+            "workflow_throughput_per_second": 12.12,
+            "relay_admission_seconds": 0.487,
+            "workflow_errors": 0,
+            "offline_observer": {
+              "retained_intents": 4,
+              "dropped_intents": 96
+            },
+            "db_connections_peak_sampled": 8,
+            "db_active_peak_sampled": 2,
+            "harness_cpu_seconds": 2.583,
+            "harness_pid_high_water_rss_MiB": 194.69
+          }
+        },
+        "outstanding_project_cap": 50,
+        "saturated_exact_replay_stable": true,
+        "sandbox_workloads_separate": true
+      }
+    }
+  ]
+}

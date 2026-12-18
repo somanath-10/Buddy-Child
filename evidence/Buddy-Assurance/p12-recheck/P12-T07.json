@@ -1,0 +1,83 @@
+{
+  "runner": "phase",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T15:02:28.439294+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "id": "P12-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R1_1.02"
+  ],
+  "test_nodeids": [
+    "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval",
+    "tests/p12/test_owner_console_e2e.py::test_web_direct_draft_conflict_session_and_open_notification",
+    "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval",
+      "values": {
+        "real_android_sdk": 37,
+        "verified_external_effects": 0
+      }
+    },
+    {
+      "test": "tests/p12/test_owner_console_e2e.py::test_web_direct_draft_conflict_session_and_open_notification",
+      "values": {
+        "direct_ambiguous_draft_awaited_clarification": true,
+        "competing_browser_edit_rejected_stale_version": true,
+        "protected_draft_within_viewports": [
+          390,
+          320
+        ],
+        "bearer_absent_after_reload_and_other_owner_denied": true,
+        "read_open_notification_left_question_discoverable_and_open": true,
+        "focused_acknowledgement_and_respected_moved_focus": true,
+        "owner_decision_posts": 0
+      }
+    },
+    {
+      "test": "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility",
+      "values": {
+        "explicit_inbox_draft_and_one_commit": true,
+        "question_resumed_after_real_worker_restart": true,
+        "escaped_source_rendered_as_text": true,
+        "viewport_widths_exercised": [
+          1440,
+          390,
+          320
+        ],
+        "browser_keyboard_focus_and_reduced_motion": true,
+        "authoritative_notification_read": true,
+        "exact_cross_owner_denial": true
+      }
+    }
+  ]
+}

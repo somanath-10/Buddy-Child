@@ -8,8 +8,28 @@ from conftest import ROOT
 ISOLATED = ("agent_runtime", "child_ai", "sandbox")
 TRUSTED_PREFIXES = (
     "executor",
+    "fixture_launcher",
     "integrations",
     "buddy.policy",
+    "buddy.identity",
+    "buddy.inbox",
+    "buddy.audit",
+    "buddy.conversation",
+    "buddy.goals",
+    "buddy.plans",
+    "buddy.tasks",
+    "buddy.capability_registry",
+    "buddy.model_gateway",
+    "buddy.workflows",
+    "buddy.notifier",
+    "buddy.owner_decisions",
+    "buddy.verification",
+    "buddy.learning_boundary",
+    "buddy.shadow_observer",
+    "buddy.artifact_service",
+    "buddy.context",
+    "buddy.memory",
+    "buddy.secrets",
     "buddy.local_migrate",
     "buddy.module_events.postgres",
     "buddy.gateway",
@@ -55,6 +75,8 @@ def authority_violations(graph: Mapping[str, Set[str]]) -> set[tuple[str, str]]:
             forbidden = TRUSTED_PREFIXES + (
                 ("importlib",) if under(source, ("child_ai",)) else DATABASE_OR_REFLECTION_IMPORTS
             )
+            if under(source, ("agent_runtime", "sandbox")):
+                forbidden += ("subprocess", "socket", "ctypes", "docker")
             if under(dependency, forbidden):
                 violations.add((source, dependency))
             pieces = dependency.split(".")
@@ -78,7 +100,8 @@ def test_p00_t03_import_boundaries(record_property):
     for module, deps in graph.items():
         if under(module, ("common",)):
             assert not any(
-                under(dep, ("buddy", *ISOLATED, "executor", "integrations")) for dep in deps
+                under(dep, ("buddy", *ISOLATED, "executor", "integrations", "fixture_launcher"))
+                for dep in deps
             )
     # Exercise negative rules while these later deployables are absent.
     synthetic_graph = {
@@ -86,14 +109,17 @@ def test_p00_t03_import_boundaries(record_property):
         "common.fixture": {"integrations.write"},
         "child_ai.advice": {"buddy.policy", "common.database"},
         "sandbox.worker": {"psycopg"},
+        "agent_runtime.host_probe": {"fixture_launcher", "socket"},
     }
     assert authority_violations(synthetic_graph) == {
         ("agent_runtime.runner", "integrations.write"),
         ("child_ai.advice", "buddy.policy"),
         ("child_ai.advice", "common.database"),
         ("sandbox.worker", "psycopg"),
+        ("agent_runtime.host_probe", "fixture_launcher"),
+        ("agent_runtime.host_probe", "socket"),
     }
-    record_property("synthetic_forbidden_edges_detected", 4)
+    record_property("synthetic_forbidden_edges_detected", 6)
 
 
 @pytest.mark.gate("P00-T07")

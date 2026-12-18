@@ -1,0 +1,68 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P06-T10",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.04",
+    "R2_7.02",
+    "R2_10.01",
+    "F11"
+  ],
+  "collected": 6,
+  "executed": 6,
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_runner.py::test_p06_t02_reviewer_write_unknown_command_and_role_overrides_rejected",
+      "values": {
+        "denied_reviewer_proposals": 8
+      }
+    },
+    {
+      "test": "tests/p06/test_runner.py::test_p06_t10_trusted_role_routes_and_synthetic_budget_ledger",
+      "values": {
+        "scoped_model_turns": {
+          "builder_fake_a": 4,
+          "reviewer_fake_b": 3
+        }
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay",
+      "values": {
+        "independent_baseline_and_post": "1 -> 0, both roles",
+        "patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "physical_launches": 4,
+        "image_sha256": "648830bdc67c46b4b934b28524b0d0a776266dd1916b38975619defc73d41f73",
+        "verified_receipts": 2,
+        "publication_proposals": 0,
+        "history_events_replayed": 45
+      }
+    }
+  ]
+}

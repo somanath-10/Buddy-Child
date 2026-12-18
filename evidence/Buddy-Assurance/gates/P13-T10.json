@@ -1,0 +1,60 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P13-T10",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R7_5.01",
+    "R7_5.02",
+    "K05",
+    "F03"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_recovery.py::test_p13_coordinated_clean_recovery"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_recovery.py::test_p13_coordinated_clean_recovery",
+      "values": {
+        "rpo_seconds_cut_to_simulated_loss": 0.78,
+        "rto_seconds_restore_to_verification": 2.86,
+        "pg_backup_bytes": 71787847,
+        "after_point_writes_excluded": 1,
+        "temporal_history_events_restored": 15,
+        "encrypted_artifacts_restored": 4,
+        "old_keys_required_after_rotation": 2,
+        "restored_learner_cursor": 4,
+        "unknown_actions_redispatched": 0
+      }
+    }
+  ]
+}

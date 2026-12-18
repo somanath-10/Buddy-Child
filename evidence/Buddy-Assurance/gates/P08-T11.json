@@ -1,0 +1,95 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P08-T11",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.09",
+    "R2_12.03",
+    "F07"
+  ],
+  "test_nodeids": [
+    "tests/p08/test_git_provider.py::test_p08_same_target_cannot_be_taken_over_and_missing_is_not_proof",
+    "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[cancel]",
+    "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[decline]",
+    "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[moved]",
+    "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[revoke]",
+    "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[commit_then_timeout-PARTIAL]",
+    "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[unknown-REQUIRES_REVIEW]"
+  ],
+  "collected": 7,
+  "executed": 7,
+  "passed": 7,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[cancel]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_cancel": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[decline]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_decline": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[moved]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_moved": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[revoke]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_revoke": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[commit_then_timeout-PARTIAL]",
+      "values": {
+        "outcome_after_cancel": "PARTIAL",
+        "executor_send_attempts": 1,
+        "reconciliation_reads": 1
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[unknown-REQUIRES_REVIEW]",
+      "values": {
+        "outcome_after_cancel": "REQUIRES_REVIEW",
+        "executor_send_attempts": 1,
+        "reconciliation_reads": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "runner": "phase",
+  "selection": "P13",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T16:21:08.452930+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "release_candidate_sha256": null,
+  "release_scan_snapshot_sha256": null,
+  "id": "P13-T12",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_7.06",
+    "R4_5.01",
+    "R6_5.02",
+    "R6_6.01",
+    "R7_3.01",
+    "K06",
+    "X05"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_release_evidence.py::test_p13_t12_prior_real_gates_and_source_traceability",
+    "tests/p13/test_release_evidence.py::test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_release_evidence.py::test_p13_t12_prior_real_gates_and_source_traceability",
+      "values": {
+        "historical_real_mandatory_gates": 140,
+        "source_subrequirements_mapped": 121,
+        "audit_fix_mappings": 14
+      }
+    },
+    {
+      "test": "tests/p13/test_release_evidence.py::test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence",
+      "values": {
+        "negative_seal_cases": 21
+      }
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "$defs": {
+    "DraftConstraints": {
+      "additionalProperties": false,
+      "properties": {
+        "deploy": {
+          "const": false,
+          "default": false,
+          "title": "Deploy",
+          "type": "boolean"
+        }
+      },
+      "title": "DraftConstraints",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "intent": {
+      "enum": [
+        "review_repository",
+        "explain",
+        "clarify"
+      ],
+      "title": "Intent",
+      "type": "string"
+    },
+    "target": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target"
+    },
+    "criteria": {
+      "items": {
+        "maxLength": 240,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Criteria",
+      "type": "array"
+    },
+    "constraints": {
+      "$ref": "#/$defs/DraftConstraints"
+    },
+    "ambiguities": {
+      "items": {
+        "maxLength": 240,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Ambiguities",
+      "type": "array"
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confidence"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "project_id": {
+      "format": "uuid",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "actor_id": {
+      "format": "uuid",
+      "title": "Actor Id",
+      "type": "string"
+    },
+    "owner_message_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Owner Message Id"
+    },
+    "source_suggestion_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Suggestion Id"
+    },
+    "source_ref": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Ref"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "CLARIFY",
+        "COMMITTED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 2
+    }
+  },
+  "required": [
+    "intent",
+    "id",
+    "project_id",
+    "actor_id",
+    "owner_message_id",
+    "source_suggestion_id",
+    "source_ref",
+    "version",
+    "status",
+    "schema_version"
+  ],
+  "title": "IntentDraft",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

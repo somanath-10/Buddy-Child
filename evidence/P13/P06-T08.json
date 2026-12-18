@@ -1,0 +1,79 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P06-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R3_3.02",
+    "R4_4.02",
+    "F13"
+  ],
+  "test_nodeids": [
+    "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[package]",
+    "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[tool]",
+    "tests/p06/test_catalogs.py::test_p06_t08_injected_reader_rejects_mismatched_results",
+    "tests/p06/test_catalogs.py::test_p06_t08_integrity_and_limits_before_storage[query0-PackageRegistry]",
+    "tests/p06/test_catalogs.py::test_p06_t08_integrity_and_limits_before_storage[query1-ToolCatalog]",
+    "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+    "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]"
+  ],
+  "collected": 7,
+  "executed": 7,
+  "passed": 7,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[package]",
+      "values": {
+        "rejected_before_mirror_access": 29
+      }
+    },
+    {
+      "test": "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[tool]",
+      "values": {
+        "rejected_before_mirror_access": 29
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+      "values": {
+        "physical_network": "none, loopback only, no external route or port binding",
+        "restricted_role": "Builder",
+        "read_only_root_and_nonroot_seccomp": true
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]",
+      "values": {
+        "physical_network": "none, loopback only, no external route or port binding",
+        "restricted_role": "Reviewer",
+        "read_only_root_and_nonroot_seccomp": true
+      }
+    }
+  ]
+}

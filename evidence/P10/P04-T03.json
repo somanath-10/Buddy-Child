@@ -1,0 +1,60 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P04-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.07",
+    "R2_8.04"
+  ],
+  "collected": 7,
+  "executed": 7,
+  "passed": 7,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[block_dependent]",
+      "values": {
+        "durable_attempts": "[('inspect', 'FAILED')]",
+        "terminal": "FAILED"
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[optional_failure]",
+      "values": {
+        "durable_attempts": "[('inspect', 'COMPLETED'), ('optional', 'FAILED'), ('verify', 'COMPLETED')]",
+        "terminal": "COMPLETED"
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[transient_then_invalid]",
+      "values": {
+        "durable_attempts": "[('inspect', 'RETRY_WAIT'), ('inspect', 'COMPLETED'), ('verify', 'FAILED')]",
+        "terminal": "PARTIAL"
+      }
+    }
+  ]
+}

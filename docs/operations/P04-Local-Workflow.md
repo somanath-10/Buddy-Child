@@ -1,0 +1,27 @@
+# P04 local durable workflows
+
+P04 starts only harmless deterministic fixture tasks. PostgreSQL remains the source of goal, task, question and verification state. Temporal owns orchestration history, timers and signals. The API never starts a second scheduler. It does not run a real repository operation, activate a model provider, send notifications outside the local application, or deploy anything.
+
+[OpenAPI snapshot](P04-OpenAPI.json) · [Migration ownership](../../migrations/buddy/OWNERSHIP.md) · [Temporal Python SDK](https://docs.temporal.io/develop/python) · [Temporal CLI release](https://github.com/temporalio/cli/releases/tag/v1.10.2)
+
+## Run and inspect
+
+1. Set up an isolated loopback project with the [owner fixture walkthrough](P01-Local-Access-and-Inbox.md). Instead of the basic start command, run `make dev-workflow-up`. The private Temporal server, worker and relay are separate from the API. Only the edge is exposed on the selected loopback port.
+2. Use a synthetic authenticated draft as in [P02](P02-Local-Conversation.md). Explicitly commit it with an idempotency key as in [P03](P03-Local-Goals.md). In the current workflow surface, the commit and durable start command share one transaction; the old manual plan route is not active. Adding the P04 schema to previously committed P03 goals does not start them retroactively.
+3. Poll `GET /api/v1/goals/{goal_id}/workflow?project_id=…` with the same authenticated owner. The canonical key `goal:<uuid>` is not itself proof that a worker has started. The response is a durable database snapshot with goal, version, and task state counts; dropped hints or a worker restart cannot change it.
+4. To exercise the harmless owner-choice fixture, start the profile with `BUDDY_WORKFLOW_ASK_OWNER=true` before committing a new demo goal. When it awaits an owner choice, fetch `GET /api/v1/goals/{goal_id}/questions?project_id=…`. Answer with `POST /api/v1/questions/{question_id}/answer?project_id=…`, the question's digest and version, a valid response kind and permitted choice, and `Idempotency-Key`. An answer is not approval for an external action.
+5. To cancel an open goal, POST `{"expected_version":N}` to `/api/v1/goals/{goal_id}/cancel?project_id=…`. HTTP 202 means cancellation was durably requested, not proof that work has stopped. Inspect the authoritative snapshot for the eventual outcome.
+
+Run `make test-phase PHASE=P04` and `make test-regression THROUGH=P04` with Docker. The suite uses a disposable real Temporal service, separate killed/restarted workers, actual history replay, lost start/signal acknowledgments, and synthetic PostgreSQL data. Do not run interruption tests against a non-disposable service. See the P04 evidence report for the measured results.
+
+## Relay recovery
+
+Transient delivery failures retry a bounded number of times. If a command is recorded as EXHAUSTED, operators can request one further attempt for its exact command UUID by running `python -m buddy.workflows.relay --redrive-exhausted <command-uuid>` inside the isolated relay service. It checks the same stable workflow and pinned run, never creates a replacement for a conflict, and does not retry rejected commands. Run it only against the intended disposable stack and exact durable command, not a guessed ID.
+
+## Admission, finalization and replay
+
+- Start through the relay. The workflow checks its canonical goal ID and the deterministic start-command memo before scheduling any Activity. The memo is correlation, not a credential. PostgreSQL independently admits only the exact relay-acknowledged run ID; a worker awakened before acknowledgment waits with bounded durable retries. Keep the Temporal namespace private.
+- If finalization storage is unavailable, the workflow retries only the idempotent finalization transaction, not verified work. Exhaustion records a Temporal `REQUIRES_REVIEW` result with an `UNCONFIRMED` finalization memo. This is not verified success. Once storage is available, the relay reconciles the matching terminal run into the authoritative database without starting another workflow or changing recorded evidence. Inspect the database snapshot for the resulting state.
+- The bundled redacted v1 history came from a disposable interrupted-worker run. The SDK's replayer checks that the same history still drives the same decisions without dispatching Activities. Archived replay does not create a goal or grant runtime authority. Keep `buddy-goals-v1` compatible with recorded runs; patch intentional behavior changes with the Temporal SDK or drain v1 before routing starts to a new queue.
+
+Stop only this demo with `make dev-workflow-down`. It retains named volumes so evidence and Temporal history are not destroyed. Before a non-disposable rollback, back up both stores and use a coordinated restore; do not force a destructive schema downgrade.

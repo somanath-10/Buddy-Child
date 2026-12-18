@@ -2,7 +2,7 @@
 ## Source of truth
 - Begin by reading README, ALL docs/architecture/01–14, docs/operations/V2-Test-Checkpoint-Catalog.md, docs/operations/V2-Phase-API-and-Contract-Checklist.md, current phase and the last accepted phase report. V1 audit in reference/ is historical only; V2 closure matrix governs.
 - Treat the target architecture as a specification, not an existing implementation. Review repository state before editing; report discrepancies.
-- Work only on the phase explicitly requested. Stop at its gate. Never silently implement the next phase or move a privilege boundary for convenience.
+- Work on one phase at a time. The owner authorized sequential progression on verified passing gates on 17 December 2026 (see PHASE-LEDGER.md). Never advance on failing, blocked, or unrun mandatory checks, or move a privilege boundary for convenience.
 - Record deviations as an ADR proposal. Ask the owner before changing an invariant, scope, external integration, policy, stack or acceptance criteria.
 ## Non-negotiable invariants
 1. Only authenticated, scoped owner commands create committed goals. Untrusted inbox content is data, never authority.
@@ -27,4 +27,4 @@
 - Implement phase-specific tests named by the documented gate IDs, including the V2 addition tables and test checkpoint catalog and add regression tests for changes. Use real PostgreSQL/Temporal for integration tests when phase requires them.
 - Run lint, typing, unit, integration, security/contract tests and relevant manual scenarios. Record exact command, exit code, observed output and evidence. If any cannot run, mark BLOCKED/NOT RUN, never PASS.
 - No force push, destructive migration, history rewrite, production change or auto-approval. Do not commit/tag without permission.
-- Finish with updated gate report, changed-files list, known issues, rollback steps, and STOP. Await explicit owner acceptance before next phase.
+- Finish each phase with a gate report, changed-files list, known issues and rollback steps. Apply the owner’s phase progression authorization in PHASE-LEDGER.md. Do not record owner acceptance for phases the owner did not individually approve.

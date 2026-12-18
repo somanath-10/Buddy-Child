@@ -1,0 +1,41 @@
+{
+  "runner": "regression",
+  "selection": "P04",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T10:17:11.666018+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P03-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.02",
+    "R2_6.03",
+    "R2_7.01",
+    "F05",
+    "X05"
+  ],
+  "collected": 10,
+  "executed": 10,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0,
+  "observations": []
+}

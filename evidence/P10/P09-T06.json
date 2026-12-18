@@ -1,0 +1,48 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P09-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_13.03",
+    "R6_1.01",
+    "R6_1.03"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p09/test_learning_delivery.py::test_offline_learner_restarts_retries_lost_responses_and_replays_same_state",
+      "values": {
+        "learner_cursor_after_ack_loss": 2,
+        "learned_contributions_after_retries": 2,
+        "replay_digest_matches_after_restart": true
+      }
+    }
+  ]
+}

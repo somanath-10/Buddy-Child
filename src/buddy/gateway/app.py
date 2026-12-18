@@ -1,8 +1,11 @@
 import asyncio
 import json
 import logging
+import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from time import perf_counter
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
@@ -12,19 +15,45 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.exceptions import HTTPException
 
+from buddy.gateway.access import FixtureSurface, install_access
 from buddy.gateway.errors import ErrorBody, HealthBody, error_response
 from buddy.gateway.settings import Settings
+from buddy.identity.tokens import FixtureTokenVerifier
+from buddy.module_events.progress import BoundedProgressBus
+from buddy.observability.runtime import FleetTelemetry, route_group
 from common.database import DatabaseSettings
+
+if TYPE_CHECKING:
+    from integrations.object_store import BlobStore
 
 logger = logging.getLogger("uvicorn.error")
 READY_TIMEOUT_SECONDS = 2
 
 
 def create_app(
-    settings: Settings | None = None, database: DatabaseSettings | None = None
+    settings: Settings | None = None,
+    database: DatabaseSettings | None = None,
+    *,
+    fixture_surface: FixtureSurface = "current",
+    artifact_store: "BlobStore | None" = None,
+    telemetry: FleetTelemetry | None = None,
 ) -> FastAPI:
-    if settings is None:
-        Settings()
+    settings = settings or Settings()
+    if fixture_surface not in (
+        "p01",
+        "p02",
+        "p03",
+        "p04",
+        "p05",
+        "p06",
+        "p07",
+        "p09",
+        "p11",
+        "current",
+    ) or (fixture_surface != "current" and settings.env != "test"):
+        raise ValueError("historical fixture surfaces are test-only")
+    if telemetry is None and os.getenv("BUDDY_LOCAL_OBSERVABILITY") == "1":
+        telemetry = FleetTelemetry()
     db = database or DatabaseSettings()
     if db.user != "buddy_gateway":
         raise ValueError("gateway requires its dedicated PostgreSQL identity")
@@ -47,6 +76,8 @@ def create_app(
             yield
         finally:
             await engine.dispose()
+            if telemetry is not None:
+                telemetry.close()
 
     app = FastAPI(
         title="Buddy Foundation",
@@ -57,19 +88,35 @@ def create_app(
         redoc_url=None,
     )
 
+    app.state.progress = BoundedProgressBus()
+
     @app.middleware("http")
     async def correlate(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         request_id = str(uuid4())
         request.state.request_id = request_id
-        try:
-            response = await call_next(request)
-        except Exception:
-            logger.error(json.dumps({"event": "request_error", "request_id": request_id}))
-            response = error_response(
-                request, 500, "INTERNAL_ERROR", "The request could not be completed."
-            )
+
+        async def dispatch() -> Response:
+            try:
+                return await call_next(request)
+            except Exception:
+                logger.error(json.dumps({"event": "request_error", "request_id": request_id}))
+                return error_response(
+                    request, 500, "INTERNAL_ERROR", "The request could not be completed."
+                )
+
+        if telemetry is not None and request.url.path != "/internal/metrics":
+            started = perf_counter()
+            with telemetry.span("gateway.request", request_id) as span:
+                with telemetry.span("gateway.dispatch", request_id):
+                    response = await dispatch()
+                route = route_group(getattr(request.scope.get("route"), "path", None))
+                telemetry.request(
+                    span, request_id, route, response.status_code, perf_counter() - started
+                )
+        else:
+            response = await dispatch()
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Correlation-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"
@@ -120,4 +167,21 @@ def create_app(
             )
         return HealthBody()
 
+    if telemetry is not None:
+
+        @app.get("/internal/metrics", include_in_schema=False)
+        async def metrics() -> Response:
+            return Response(telemetry.prometheus(), media_type="text/plain; version=0.0.4")
+
+    if settings.dev_fixtures:
+        assert settings.fixture_auth_key is not None and settings.fixture_ingress_key is not None
+        install_access(
+            app,
+            engine,
+            settings,
+            FixtureTokenVerifier(settings.fixture_auth_key.get_secret_value()),
+            settings.fixture_ingress_key.get_secret_value(),
+            fixture_surface=fixture_surface,
+            artifact_store=artifact_store,
+        )
     return app

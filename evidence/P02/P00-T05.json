@@ -1,0 +1,47 @@
+{
+  "runner": "regression",
+  "selection": "P02",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T09:40:25.238633+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P00-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "ENG-P00-T05"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/test_foundation.py::test_p00_t05_empty_migration_and_rerun",
+      "values": {
+        "prior_version_table_exists": false,
+        "empty_outbox_rows": 0,
+        "rerun_same_relation": true,
+        "revision": "0001_foundation"
+      }
+    }
+  ]
+}

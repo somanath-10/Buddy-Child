@@ -7,6 +7,7 @@ These paired schemas/examples are implementation inputs, all schema_version=2. V
 | Plan and strategy | plan, capability-profile, strategy-selection | P03 |
 | Durable owner decisions | owner-question, owner-answer, progress-hint | P00/P04 |
 | Model usage | model-request, model-usage | P02 |
+| Conversation and drafts | conversation-message, intent-draft | P02 |
 | Action authority | action, action-approval | P05 |
 | Runtime | run-spec, run-result | P06 |
 | Catalog | catalog-request, catalog-result | P06–P07 |

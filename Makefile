@@ -3,15 +3,16 @@
 UV ?= uv
 COMPOSE ?= docker compose
 LOCAL_ENV ?= $(HOME)/.local/state/buddy-child-ai/p00/local.env
-PHASE ?= P00
-THROUGH ?= P00
+PHASE ?= P13
+THROUGH ?= P13
+GATE_OUTPUT ?= evidence/.run/P13-release
 GATE ?=
 RUN = $(UV) run --locked
 STACK = $(COMPOSE) -f infrastructure/compose/compose.yml --env-file "$(LOCAL_ENV)"
 export COMPOSE
 
-.PHONY: bootstrap dev-up dev-down migrate local-env lint typecheck test-unit test-integration \
-	test-contract test-security test-regression test-phase test-gate check check-package ci
+.PHONY: bootstrap dev-up dev-down dev-workflow-up dev-workflow-down dev-fake-executor-up dev-fake-executor-down migrate local-env lint typecheck test-unit test-integration \
+	test-contract test-security test-regression test-phase test-gate check check-package ci ci-portable release-prepare release-local
 
 bootstrap:
 	$(UV) sync --locked
@@ -25,13 +26,25 @@ dev-up: local-env
 dev-down:
 	$(STACK) down
 
+dev-workflow-up: local-env
+	$(STACK) --profile workflow up --build --wait --wait-timeout 150
+
+dev-workflow-down:
+	$(STACK) --profile workflow down
+
+dev-fake-executor-up: local-env
+	BUDDY_P05_FIXTURES=true BUDDY_DEV_FIXTURES=true BUDDY_WORKFLOW_FAKE_PUBLISH=true $(STACK) --profile workflow --profile fake-executor up --build --wait --wait-timeout 150
+
+dev-fake-executor-down:
+	$(STACK) --profile workflow --profile fake-executor down
+
 migrate: local-env
 	$(STACK) up -d --wait db
 	$(STACK) run --build --rm migrate
 
 lint:
-	$(RUN) ruff check src migrations tests scripts/local_env.py scripts/run_gates.py
-	$(RUN) ruff format --check src migrations tests scripts/local_env.py scripts/run_gates.py
+	$(RUN) ruff check src migrations tests scripts/local_env.py scripts/run_gates.py scripts/build_evaluation_fixture.py scripts/run_evaluation.py scripts/seal_release.py scripts/build_inventory.py scripts/signal_desk_local.py
+	$(RUN) ruff format --check src migrations tests scripts/local_env.py scripts/run_gates.py scripts/build_evaluation_fixture.py scripts/run_evaluation.py scripts/seal_release.py scripts/build_inventory.py scripts/signal_desk_local.py
 
 typecheck:
 	$(RUN) mypy
@@ -65,3 +78,18 @@ check: lint typecheck check-package test-regression
 ci:
 	$(MAKE) bootstrap
 	$(MAKE) check
+
+
+# Portable CI is a check, not P12/P13 release acceptance.
+ci-portable:
+	$(MAKE) bootstrap
+	$(MAKE) check THROUGH=P11
+
+release-prepare: lint typecheck check-package
+	$(RUN) python scripts/build_inventory.py prepare "$(GATE_OUTPUT)"
+
+release-local: lint typecheck check-package
+	@test -n "$$BUDDY_NATIVE_ADB_SERIAL" || (echo "A named disposable Android emulator is required"; exit 1)
+	@test -n "$$BUDDY_P13_SECURITY_REPORT" || (echo "A matching independent security scan is required"; exit 1)
+	env -u PYTEST_ADDOPTS $(RUN) python scripts/run_gates.py regression P13 --output-dir "$(GATE_OUTPUT)" --release-report "$$BUDDY_P13_SECURITY_REPORT"
+	$(RUN) python scripts/seal_release.py "$(GATE_OUTPUT)" --output "$(GATE_OUTPUT)/release-evidence.json"

@@ -1,0 +1,68 @@
+{
+  "runner": "regression",
+  "selection": "P06",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T10:50:41.728323+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P06-T04",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R3_2.02",
+    "R3_3.01",
+    "R4_4.02"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[package]",
+      "values": {
+        "rejected_before_mirror_access": 29
+      }
+    },
+    {
+      "test": "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[tool]",
+      "values": {
+        "rejected_before_mirror_access": 29
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+      "values": {
+        "physical_network": "none, loopback only, no external route or port binding",
+        "restricted_role": "Builder",
+        "read_only_root_and_nonroot_seccomp": true
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]",
+      "values": {
+        "physical_network": "none, loopback only, no external route or port binding",
+        "restricted_role": "Reviewer",
+        "read_only_root_and_nonroot_seccomp": true
+      }
+    }
+  ]
+}

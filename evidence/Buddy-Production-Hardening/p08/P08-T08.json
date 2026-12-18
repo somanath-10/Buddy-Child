@@ -1,0 +1,79 @@
+{
+  "runner": "gate",
+  "selection": "P08-T08",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T16:17:46.062393+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "release_candidate_sha256": null,
+  "release_scan_snapshot_sha256": null,
+  "id": "P08-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R4_3.03",
+    "X01"
+  ],
+  "test_nodeids": [
+    "tests/p08/test_executor.py::test_base_drift_forces_new_revision_and_exact_approval",
+    "tests/p08/test_git_provider.py::test_p08_base_or_head_drift_and_ambiguous_pr",
+    "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[False]",
+    "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[True]",
+    "tests/p08/test_github_workflow.py::test_changed_context_invalidates_grant_before_release"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_executor.py::test_base_drift_forces_new_revision_and_exact_approval",
+      "values": {
+        "old_action_hash": "5dc7b462700b3ef618daf135b089193811288083cdb721b80a92ca03e0a7400c",
+        "replanned_action_hash": "2305574f53c68f70d22f4d891acb53c567f6b645155034424c7ddbc51738a686"
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[False]",
+      "values": {
+        "superseded_hash": "d14e65f1c6820c53c4ddffbd6f284bbcd99f3c0ecf4d6e2369e4bf80f32b4d85",
+        "replacement_hash": "3116d1877fcb64f6e3f4f95e4e4fa2ebfd09f9496fe034d013d43085c0e26eba",
+        "writes_with_stale_grant": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[True]",
+      "values": {
+        "superseded_hash": "f24c7a94d56270d811c321d544ed8b6baaf091e7d02c51f3ea72e5c97cf484d9",
+        "replacement_hash": "3bd4035b50e7d2c50b58e528725148740fd12c00ada317198c47e86d8d6b3dda",
+        "writes_with_stale_grant": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_changed_context_invalidates_grant_before_release",
+      "values": {
+        "stale_context_dispatches": 0
+      }
+    }
+  ]
+}

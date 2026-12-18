@@ -1,0 +1,76 @@
+{
+  "runner": "regression",
+  "selection": "P05",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T10:36:47.399947+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P05-T10",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_12.03",
+    "R7_2.02",
+    "F07"
+  ],
+  "collected": 8,
+  "executed": 8,
+  "passed": 8,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[commit_then_timeout-PARTIAL-dispatch]",
+      "values": {
+        "paused_projection": "UNCERTAIN / RECONCILING",
+        "cancel_phase": "dispatch",
+        "cancellation_outcome": "PARTIAL",
+        "inflight_dispatches": 1
+      }
+    },
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[commit_then_timeout-PARTIAL-reconcile]",
+      "values": {
+        "paused_projection": "UNCERTAIN / RECONCILING",
+        "cancel_phase": "reconcile",
+        "cancellation_outcome": "PARTIAL",
+        "inflight_dispatches": 1
+      }
+    },
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[timeout_before_effect-PARTIAL-dispatch]",
+      "values": {
+        "paused_projection": "UNCERTAIN / RECONCILING",
+        "cancel_phase": "dispatch",
+        "cancellation_outcome": "PARTIAL",
+        "inflight_dispatches": 1
+      }
+    },
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[unknown-REQUIRES_REVIEW-dispatch]",
+      "values": {
+        "paused_projection": "UNCERTAIN / RECONCILING",
+        "cancel_phase": "dispatch",
+        "cancellation_outcome": "REQUIRES_REVIEW",
+        "inflight_dispatches": 1
+      }
+    }
+  ]
+}

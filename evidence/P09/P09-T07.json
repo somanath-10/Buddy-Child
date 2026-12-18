@@ -1,0 +1,63 @@
+{
+  "runner": "regression",
+  "selection": "P09",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:13:24.826394+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P09-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R5_1.01",
+    "R6_5.03",
+    "K04",
+    "F04"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p09/test_deployment_shape.py::test_p09_learner_compose_has_distinct_image_network_and_credentials",
+      "values": {
+        "isolated_private_networks": 2,
+        "learner_operational_environment_keys": 0
+      }
+    },
+    {
+      "test": "tests/p09/test_learning_delivery.py::test_learner_transport_and_databases_cannot_change_operational_state",
+      "values": {
+        "learner_cluster_separate": true,
+        "direct_feed_database_mutations_denied": 3
+      }
+    },
+    {
+      "test": "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment",
+      "values": {
+        "feed_direct_sql_denials": 9,
+        "target_streams_authorized": 1,
+        "foreign_streams_returned": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Buddy Signal Desk",
+    "slug": "buddy-signal-desk-local",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {"package": "local.buddy.signaldesk", "permissions": []},
+    "ios": {"bundleIdentifier": "local.buddy.signaldesk"},
+    "plugins": ["expo-secure-store"]
+  }
+}

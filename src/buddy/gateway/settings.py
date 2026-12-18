@@ -1,6 +1,6 @@
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     comms: bool = False
     optional_integrations: bool = False
 
+    dev_fixtures: bool = False
+    fixture_auth_key: SecretStr | None = None
+    fixture_ingress_key: SecretStr | None = None
+    allowed_origin: str = "http://127.0.0.1:8000"
+    request_limit_per_minute: int = Field(default=120, ge=1, le=10000)
+    actor_limit_per_minute: int = Field(default=60, ge=1, le=10000)
+
     @model_validator(mode="after")
     def enforce_foundation_scope(self) -> Self:
         if self.env == "pilot":
@@ -30,5 +37,15 @@ class Settings(BaseSettings):
                 self.optional_integrations,
             )
         ):
-            raise ValueError("P00 requires fake mode with deferred capabilities disabled")
+            raise ValueError(
+                "local foundation requires fake mode with deferred capabilities disabled"
+            )
+        if self.dev_fixtures and (
+            not self.fixture_auth_key
+            or len(self.fixture_auth_key.get_secret_value()) < 32
+            or not self.fixture_ingress_key
+            or len(self.fixture_ingress_key.get_secret_value()) < 32
+            or self.fixture_auth_key == self.fixture_ingress_key
+        ):
+            raise ValueError("dev fixtures require separate local signing keys")
         return self

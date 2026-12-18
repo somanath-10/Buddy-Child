@@ -1,0 +1,63 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P10-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R6_4.01",
+    "R6_5.03"
+  ],
+  "collected": 8,
+  "executed": 8,
+  "passed": 8,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p10/test_advice_api.py::test_p10_t07_real_read_only_advice_projection_is_scoped",
+      "values": {
+        "advice_reader_denied_operations": 6,
+        "projection_scoped_streams": 1,
+        "later_snapshot_did_not_rank": true
+      }
+    },
+    {
+      "test": "tests/p10/test_shadow_capture.py::test_shadow_compose_keeps_advice_off_workflow_network",
+      "values": {
+        "planner_routes_to_advice": 0
+      }
+    },
+    {
+      "test": "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot",
+      "values": {
+        "foreign_snapshot_details_persisted": 0,
+        "queue_capacity_drops": 1,
+        "direct_unauthorized_SQL_operations_denied": 8,
+        "late_snapshot_excluded": true,
+        "prior_snapshot_available": true
+      }
+    }
+  ]
+}

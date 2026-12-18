@@ -1,0 +1,62 @@
+"""Non-blocking bridge from committed plans to the separate shadow observer."""
+
+import asyncio
+from collections.abc import Sequence
+
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from buddy.plans.validation import ShadowIntent
+
+
+class ShadowProducer:
+    def __init__(self, engine: AsyncEngine, *, capacity: int = 64) -> None:
+        if type(capacity) is not int or not 1 <= capacity <= 256:
+            raise ValueError("invalid shadow queue capacity")
+        self.engine = engine
+        self.queue: asyncio.Queue[ShadowIntent] = asyncio.Queue(capacity)
+        self.accepted = 0
+        self.dropped = 0
+
+    def _drop(self) -> None:
+        self.dropped += 1
+
+    def offer(self, intents: Sequence[ShadowIntent]) -> None:
+        """The workflow uses only put_nowait, never a connection or HTTP client."""
+        for intent in intents:
+            try:
+                self.queue.put_nowait(intent)
+            except asyncio.QueueFull:
+                self._drop()
+
+    async def once(self) -> bool:
+        item = await self.queue.get()
+        try:
+            async with asyncio.timeout(0.2):
+                async with self.engine.begin() as conn:
+                    accepted = await conn.scalar(
+                        text(
+                            "SELECT shadow.submit_context(:selection,:context,:as_of,CAST(:allowed AS text[]))"
+                        ),
+                        {
+                            "selection": item.selection_id,
+                            "context": item.context_id,
+                            "as_of": item.as_of,
+                            "allowed": list(item.allowed),
+                        },
+                    )
+            if accepted is not True:
+                self._drop()
+                return False
+            self.accepted += 1
+            return True
+        except (SQLAlchemyError, TimeoutError, OSError):
+            self._drop()
+            return False
+        finally:
+            self.queue.task_done()
+
+    async def run(self) -> None:
+        while True:
+            await self.once()

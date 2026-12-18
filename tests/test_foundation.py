@@ -1,10 +1,15 @@
 import json
+import os
+import runpy
 import shutil
+import stat
 import subprocess
 import sys
+import tarfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 from threading import Barrier
 from uuid import UUID, uuid4
@@ -14,6 +19,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from conftest import ROOT, connect, run
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
@@ -36,6 +42,91 @@ from buddy.module_events.progress import BoundedProgressBus
 from common.database import DatabaseSettings
 
 
+@pytest.mark.gate("P00-T06")
+@pytest.mark.integration
+@pytest.mark.security
+def test_container_build_context_excludes_local_metadata_and_credentials(docker, tmp_path):
+    context = tmp_path / "context"
+    context.mkdir()
+    shutil.copyfile(ROOT / ".dockerignore", context / ".dockerignore")
+    (context / "Dockerfile").write_text(
+        "FROM scratch\nCOPY src /src\nCOPY migrations /migrations\n"
+    )
+    inputs = {
+        "src/buddy/example.py",
+        "migrations/buddy/versions/example.py",
+        "migrations/child_ai/example.sql",
+    }
+    excluded = {
+        "src/.DS_Store",
+        "src/buddy/._example.py",
+        "src/buddy/.env.local",
+        "src/buddy/developer.env",
+        "src/buddy/__pycache__/example.pyc",
+        "src/buddy/.secrets/value",
+        "src/buddy/tokens/value",
+        "migrations/buddy/versions/local.key",
+        "migrations/child_ai/local.pem",
+        "migrations/child_ai/private.token",
+    }
+    for name in inputs | excluded:
+        path = context / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("synthetic fixture marker\n")
+
+    tag = f"buddy-context-test-{uuid4().hex}:temporary"
+    container = None
+    try:
+        run(["docker", "build", "--network", "none", "--tag", tag, str(context)])
+        container = run(["docker", "create", "--entrypoint", "/unused", tag])
+        archive = tmp_path / "filesystem.tar"
+        run(["docker", "export", "--output", str(archive), container])
+        with tarfile.open(archive) as exported:
+            copied = {entry.name for entry in exported if entry.isfile()}
+        assert inputs <= copied
+        assert not excluded & copied
+    finally:
+        if container:
+            run(["docker", "rm", container])
+        subprocess.run(["docker", "image", "rm", tag], capture_output=True, timeout=20, check=False)
+
+
+@pytest.mark.gate("P00-T01")
+@pytest.mark.unit
+@pytest.mark.parametrize("filename", [".env", "local.env"])
+def test_signal_desk_private_credentials(tmp_path, monkeypatch, filename):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    helpers = runpy.run_path(str(ROOT / "scripts" / "signal_desk_local.py"))
+    create = helpers["create"]
+    resolve = helpers["credentials_path"]
+    env = tmp_path / filename
+    if filename == "local.env":
+        create(env)
+    assert resolve(tmp_path) == env
+    create(env)
+    before = sha256(env.read_bytes()).hexdigest()
+    assert stat.S_IMODE(env.stat().st_mode) == 0o600
+    assert len(env.read_bytes().splitlines()) == 22
+    create(env)
+    assert sha256(env.read_bytes()).hexdigest() == before
+    env.chmod(0o644)
+    with pytest.raises(PermissionError, match="owner-only"):
+        resolve(tmp_path)
+    env.chmod(0o600)
+    assert not (tmp_path / ("local.env" if filename == ".env" else ".env")).exists()
+
+    extra = tmp_path / "other"
+    extra.mkdir()
+    os.symlink(env, extra / ".env")
+    with pytest.raises(ValueError, match="symbolic links"):
+        resolve(extra)
+    (extra / ".env").unlink()
+    create(extra / ".env")
+    create(extra / "local.env")
+    with pytest.raises(ValueError, match="both"):
+        resolve(extra)
+
+
 @pytest.mark.gate("P00-T01")
 @pytest.mark.integration
 @pytest.mark.e2e
@@ -43,7 +134,8 @@ def test_p00_t01_clean_compose(stack, record_property):
     args, url = stack
     services = json.loads(run([*args, "config", "--format", "json"]))["services"]
     assert not services["db"].get("ports")
-    assert services["api"]["ports"][0]["host_ip"] == "127.0.0.1"
+    assert not services["api"].get("ports")
+    assert services["edge"]["ports"][0]["host_ip"] == "127.0.0.1"
     assert "BUDDY_LOCAL_GATEWAY_PASSWORD" not in services["api"]["environment"]
     assert services["api"]["environment"]["BUDDY_DB_USER"] == "buddy_gateway"
     for route in ("live", "ready"):
@@ -69,7 +161,9 @@ def test_p00_t01_clean_compose(stack, record_property):
             "SELECT version_num FROM alembic_version",
         ]
     )
-    assert revision == "0001_foundation"
+    config = Config(str(ROOT / "alembic.ini"))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    assert head is not None and revision == head
     record_property("migration", revision)
     record_property("database_published_ports", 0)
 
@@ -165,7 +259,7 @@ def test_p00_t05_empty_migration_and_rerun(baseline, record_property):
     config = Config(str(ROOT / "alembic.ini"))
     with connect(baseline) as db:
         assert db.execute("SELECT to_regclass('public.alembic_version')").fetchone() == (None,)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0001_foundation")
     with connect(baseline) as db:
         before = db.execute("""
             SELECT version_num, 'workflow_bridge.command_outbox'::regclass::oid
@@ -173,7 +267,7 @@ def test_p00_t05_empty_migration_and_rerun(baseline, record_property):
             """).fetchone()
         assert before is not None and before[0] == "0001_foundation"
         assert db.execute("SELECT count(*) FROM workflow_bridge.command_outbox").fetchone() == (0,)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0001_foundation")
     with connect(baseline) as db:
         after = db.execute("""
             SELECT version_num, 'workflow_bridge.command_outbox'::regclass::oid
@@ -412,3 +506,144 @@ def test_p00_t09_gate_runner(tmp_path: Path, record_property):
     record_property("empty_status", status("P00-T01"))
     record_property("skipped_status", status("P00-T03"))
     record_property("regression_evidence_rows", 9)
+
+
+@pytest.mark.gate("P13-T06")
+@pytest.mark.integration
+@pytest.mark.e2e
+def test_p13_t06_fresh_pinned_images_and_nondestructive_recreate(stack, record_property):
+    import asyncio
+    import hashlib
+    import os
+
+    from fixture_launcher import DockerSandbox
+
+    args, origin = stack
+    project = args[-1]
+    assert project.startswith("buddy-p00-test-")
+    learner = project + "-learner:latest"
+    # The already-fresh P00 Compose stack supplies the other two images and live database.
+    frozen = os.getenv("BUDDY_P13_CANDIDATE_JSON")
+    candidate = json.loads(Path(frozen).read_bytes())["runtime"] if frozen else None
+    if not candidate:
+        run([*args, "--profile", "learning", "build", "child-migrate"])
+    artifacts = {}
+
+    def running_image(service):
+        container_id = run([*args, "ps", "-q", service])
+        assert container_id
+        return run(["docker", "inspect", "--format", "{{.Image}}", container_id])
+
+    try:
+        for family in ("foundation", "learner", "edge", "sandbox"):
+            if family == "sandbox":
+                identifier = "sha256:" + asyncio.run(DockerSandbox.build()).image_digest
+            elif family == "learner":
+                identifier = run(["docker", "image", "inspect", "--format", "{{.Id}}", learner])
+            else:
+                identifier = running_image("api" if family == "foundation" else "edge")
+            report = json.loads(
+                run(
+                    [
+                        sys.executable,
+                        "scripts/build_inventory.py",
+                        family,
+                        identifier,
+                    ]
+                )
+            )
+            props = report["metadata"]["properties"]
+            descriptor = next(
+                p["value"] for p in props if p["name"] == "buddy:oci-descriptor-digest"
+            )
+            assert descriptor.startswith("sha256:") and len(descriptor) == 71
+            assert len(report["components"]) >= 4
+            assert any(p["name"] == "buddy:pinned-base" for p in props)
+            data = json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n"
+            output = os.getenv("BUDDY_P13_SBOM_DIR")
+            if output and candidate is None:
+                target = Path(output)
+                assert target.is_dir()
+                with (target / f"{family}.cdx.json").open("xb") as evidence:
+                    evidence.write(data.encode())
+            artifacts[family] = {
+                "local_id": identifier,
+                "descriptor_digest": descriptor,
+                "sbom_sha256": hashlib.sha256(data.encode()).hexdigest(),
+                "components": len(report["components"]),
+            }
+            if candidate is not None:
+                assert output is not None
+                assert artifacts[family] == candidate[family], f"{family}: prepared image changed"
+                assert (Path(output) / f"{family}.cdx.json").read_bytes() == data.encode()
+        secret = run(
+            [*args, "exec", "-T", "api", "python", "-m", "buddy.dev_fixture", "token", "owner-a"]
+        )
+        with httpx2.Client(
+            base_url=origin,
+            trust_env=False,
+            timeout=8,
+            headers={
+                "Authorization": "Bearer " + secret,
+            },
+        ) as client:
+            projects = client.get("/api/v1/projects")
+            assert projects.status_code == 200
+            project_id = projects.json()["items"][0]["id"]
+            draft = client.post(
+                "/api/v1/intent-drafts",
+                json={
+                    "project_id": project_id,
+                    "owner_words": "Review my demo repo, do not deploy.",
+                },
+            )
+            assert draft.status_code == 201
+            committed = client.post(
+                "/api/v1/goals",
+                headers={"Idempotency-Key": str(uuid4())},
+                json={
+                    "project_id": project_id,
+                    "draft_id": draft.json()["id"],
+                    "expected_version": draft.json()["version"],
+                },
+            )
+            assert committed.status_code == 202
+            goal = "/api/v1/goals/" + committed.json()["goal_id"]
+            before = client.get(goal, params={"project_id": project_id})
+            assert before.status_code == 200
+        # No migration, database restart/deletion, or effect dispatch in this restart.
+        run(
+            [
+                *args,
+                "up",
+                "-d",
+                "--no-deps",
+                "--no-build",
+                "--pull",
+                "never",
+                "--force-recreate",
+                "--wait",
+                "--wait-timeout",
+                "45",
+                "api",
+                "edge",
+            ]
+        )
+        assert running_image("api") == artifacts["foundation"]["local_id"]
+        assert running_image("edge") == artifacts["edge"]["local_id"]
+        after = httpx2.get(
+            origin + goal,
+            params={"project_id": project_id},
+            trust_env=False,
+            timeout=8,
+            headers={"Authorization": "Bearer " + secret},
+        )
+        assert after.status_code == 200 and after.json() == before.json()
+        record_property("actual_local_runtime_images", artifacts)
+        record_property("recreated_pinned_gateway_preserved_goal", True)
+        record_property("database_downgraded", False)
+    finally:
+        # Remove only this suite's image alias, never caller/user images or volumes.
+        subprocess.run(
+            ["docker", "image", "rm", learner], capture_output=True, timeout=20, check=False
+        )

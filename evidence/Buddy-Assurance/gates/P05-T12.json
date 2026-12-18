@@ -1,0 +1,81 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P05-T12",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.08",
+    "R2_11.03",
+    "R2_12.04",
+    "R5_1.05",
+    "K03",
+    "F02"
+  ],
+  "test_nodeids": [
+    "tests/p05/test_migration.py::test_approval_signal_requires_one_new_matching_owner_event",
+    "tests/p05/test_migration.py::test_disabled_then_restored_policy_does_not_revive_old_version",
+    "tests/p05/test_workflow_publication.py::test_review_only_clarification_vetoes_publication",
+    "tests/p05/test_workflow_publication.py::test_two_distinct_durable_waits_and_one_exact_effect",
+    "tests/security/test_action_approval.py::test_p05_t12_answer_is_not_approval_and_policy_change_invalidates",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[cancel]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[expired]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[kill]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[policy]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[revoke]",
+    "tests/security/test_policy.py::test_p05_t01_fail_closed_on_changed_current_authority",
+    "tests/security/test_policy_context.py::test_p05_fresh_database_scope_and_proof_chain"
+  ],
+  "collected": 12,
+  "executed": 12,
+  "passed": 12,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p05/test_migration.py::test_approval_signal_requires_one_new_matching_owner_event",
+      "values": {
+        "approval_events_per_signal": 1,
+        "dispatches_from_approval_or_signal_alone": 0
+      }
+    },
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_two_distinct_durable_waits_and_one_exact_effect",
+      "values": {
+        "distinct_wait_reasons": "QUESTION -> ACTION_APPROVAL",
+        "after_worker_restart": "one dispatch, UNKNOWN, one read, exact receipt, COMPLETED",
+        "replayed_history_events": 101
+      }
+    },
+    {
+      "test": "tests/security/test_policy_context.py::test_p05_fresh_database_scope_and_proof_chain",
+      "values": {
+        "operational_read_roles": 3,
+        "provider_writes": 0
+      }
+    }
+  ]
+}

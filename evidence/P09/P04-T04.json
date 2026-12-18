@@ -1,0 +1,62 @@
+{
+  "runner": "regression",
+  "selection": "P09",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:13:24.826394+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P04-T04",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.08",
+    "R2_8.03"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_current_workflow_api.py::test_cancel_is_scoped_idempotent_and_snapshot_survives_api_restart",
+      "values": {
+        "durable_start_and_cancel_count": 2,
+        "persisted_cancel_state_after_app_restart": "CANCEL_REQUESTED"
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_early_duplicate_signal_cannot_answer_or_cancel[cancel]",
+      "values": {
+        "early_commands_after_dedup": 1,
+        "terminal_question": "CANCELLED",
+        "tasks_dispatched": 0
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_early_duplicate_signal_cannot_answer_or_cancel[expire]",
+      "values": {
+        "early_commands_after_dedup": 1,
+        "terminal_question": "EXPIRED",
+        "tasks_dispatched": 0
+      }
+    }
+  ]
+}

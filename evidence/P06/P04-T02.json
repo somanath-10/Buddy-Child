@@ -1,0 +1,52 @@
+{
+  "runner": "regression",
+  "selection": "P06",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T10:50:41.728323+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P04-T02",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_8.02",
+    "R2_8.05",
+    "R5_1.04",
+    "K05"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+      "values": {
+        "workflow_id": "goal:36c0d87c-d011-4a1f-b3eb-3bd5e82e01c3",
+        "same_run_before_after": "01a2839c-af45-7838-8405-84cc57b21413",
+        "before_kill_after_restart": "RUNNING verify ACK pending -> COMPLETED",
+        "verify_temporal_attempts": 2,
+        "unchanged_distinct_verified_effects": 2,
+        "history_events_replayed": 45
+      }
+    }
+  ]
+}

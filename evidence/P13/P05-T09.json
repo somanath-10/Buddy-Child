@@ -1,0 +1,79 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P05-T09",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_11.01",
+    "R2_12.02",
+    "R5_1.06",
+    "F07",
+    "F14"
+  ],
+  "test_nodeids": [
+    "tests/p05/test_approval_history.py::test_exact_approval_replay_is_historical_after_verified_effect",
+    "tests/p05/test_migration.py::test_send_transition_rechecks_required_proof_at_database_time",
+    "tests/p05/test_revocation_inflight.py::test_revoke_after_dispatch_preserves_exact_receipt",
+    "tests/p05/test_workflow_publication.py::test_replan_renews_approval_and_completion_requires_receipt",
+    "tests/p05/test_workflow_publication.py::test_verified_absence_still_requires_fresh_authority",
+    "tests/security/test_action_approval.py::test_p05_t09_same_id_different_effect_invalidates_current_grant[revision]",
+    "tests/security/test_action_approval.py::test_p05_t09_same_id_different_effect_invalidates_current_grant[target]",
+    "tests/security/test_executor_concurrency.py::test_contradictory_receipt_and_missing_marker_after_cancel_quarantine",
+    "tests/security/test_executor_concurrency.py::test_corrupt_canonical_data_and_ledger_link_refused",
+    "tests/security/test_executor_concurrency.py::test_ten_claims_one_send_one_immutable_receipt",
+    "tests/security/test_policy.py::test_p05_t03_every_mutable_input_changes_identity_and_loses_authority",
+    "tests/security/test_policy.py::test_p05_t09_cross_language_vectors",
+    "tests/security/test_policy.py::test_p05_t09_no_ambiguous_values_or_extra_fields"
+  ],
+  "collected": 13,
+  "executed": 13,
+  "passed": 13,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p05/test_workflow_publication.py::test_verified_absence_still_requires_fresh_authority",
+      "values": {
+        "same_action_after_absence": "two owner approvals; first attempt no effect, second verified"
+      }
+    },
+    {
+      "test": "tests/security/test_executor_concurrency.py::test_ten_claims_one_send_one_immutable_receipt",
+      "values": {
+        "concurrent_requests": 10,
+        "sends": 1
+      }
+    },
+    {
+      "test": "tests/security/test_policy.py::test_p05_t09_cross_language_vectors",
+      "values": {
+        "fixture_hash": "1d1bcb7c45103fef493989ce30af48cda6336bba5097250903311b9063545b2a",
+        "independent_vectors": 2
+      }
+    }
+  ]
+}

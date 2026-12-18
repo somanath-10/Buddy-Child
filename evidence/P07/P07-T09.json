@@ -1,0 +1,84 @@
+{
+  "runner": "regression",
+  "selection": "P07",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T11:10:08.774354+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P07-T09",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R5_3.01",
+    "F14"
+  ],
+  "collected": 8,
+  "executed": 8,
+  "passed": 8,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+      "values": {
+        "replayed_history_events": 43,
+        "verified_role_artifacts": 2,
+        "encrypted_patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "raw_history_and_log_matches": 0,
+        "publisher_actions": 0
+      }
+    },
+    {
+      "test": "tests/p07/test_object_store.py::test_p07_t03_scoped_sessions_and_no_anonymous_access",
+      "values": {
+        "anonymous_read_and_listing": "403",
+        "read_write_separation": "STS denies reversed capabilities"
+      }
+    },
+    {
+      "test": "tests/p07/test_object_store.py::test_p07_t09_authenticated_ciphertext_and_immutable_put",
+      "values": {
+        "backend": "MinIO RELEASE.2025-10-15T17-29-55Z over private CA TLS",
+        "at_rest": "application AES-256-GCM; inspected authenticated ciphertext",
+        "integrity": "substitution, duplicate PUT, digest mismatch and bit flip denied"
+      }
+    },
+    {
+      "test": "tests/p07/test_object_store.py::test_p07_t09_no_downgrade_or_silent_key_substitution",
+      "values": {
+        "fail_closed": "wrong or missing pinned key, disabled mode, simulated and plaintext denied"
+      }
+    },
+    {
+      "test": "tests/p07/test_object_store.py::test_p07_t09_reader_only_view_over_tls",
+      "values": {
+        "reader_only": "authenticated TLS GET succeeds; no PUT or DELETE connection"
+      }
+    },
+    {
+      "test": "tests/p07/test_object_store.py::test_p07_t09_restore_ciphertext_and_versioned_keys_in_fresh_store",
+      "values": {
+        "recovery": "new MinIO process, independent TLS/data/STS, ciphertext and metadata restored",
+        "key_versions_verified": 2,
+        "old_key_missing": "rejected"
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P07-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_3.02",
+    "R5_3.03"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_artifacts.py::test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume",
+      "values": {
+        "orphan_and_unheld_deleted": 2,
+        "audit_held_retained": 1
+      }
+    },
+    {
+      "test": "tests/p07/test_memory.py::test_retention_scoped_erasure_and_audit",
+      "values": {
+        "erased_versions": 3,
+        "audit_event_types_retained": 4
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P06-T09",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_7.03",
+    "R2_8.02",
+    "R3_1.01",
+    "R3_2.04",
+    "R5_1.01",
+    "R5_1.03",
+    "F04",
+    "F05"
+  ],
+  "collected": 25,
+  "executed": 25,
+  "passed": 25,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_runner.py::test_p06_t06_untrusted_output_cannot_certify_tests_or_change_patch",
+      "values": {
+        "invalid_reports_denied": 6
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay",
+      "values": {
+        "independent_baseline_and_post": "1 -> 0, both roles",
+        "patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "physical_launches": 4,
+        "image_sha256": "648830bdc67c46b4b934b28524b0d0a776266dd1916b38975619defc73d41f73",
+        "verified_receipts": 2,
+        "publication_proposals": 0,
+        "history_events_replayed": 45
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+      "values": {
+        "worker_crash_restart": "SIGKILL -> prior removed -> fence 2",
+        "independent_receipts_after_restart": 2,
+        "same_admitted_temporal_run": "01a28401-425b-78a7-a24f-59f53e9768d5"
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_successful_builder_cannot_override_failed_independent_test",
+      "values": {
+        "forged_or_failed_post_test_verified": 0
+      }
+    },
+    {
+      "test": "tests/security/test_runtime_grants.py::test_runtime_cannot_read_or_write_task_state",
+      "values": {
+        "physical_runner_and_sandbox_denials": 14
+      }
+    },
+    {
+      "test": "tests/security/test_runtime_reports.py::test_current_lease_only_and_independent_proof_reload",
+      "values": {
+        "stale_heartbeat_or_resolution_rejections": 9,
+        "corrupt_parent_invalidates_required_descendants": true
+      }
+    },
+    {
+      "test": "tests/security/test_runtime_reports.py::test_raw_report_and_mutated_pins_never_verify",
+      "values": {
+        "forged_or_mismatched_reports_rejected": 26
+      }
+    }
+  ]
+}

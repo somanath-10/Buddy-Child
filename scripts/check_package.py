@@ -9,7 +9,9 @@ errors=[]
 def check(cond,msg):
     if not cond: errors.append(msg)
 def load(path):return json.loads((ROOT/path).read_text())
-docs=sorted(ROOT.rglob("*.md"))
+# Validate project documents, not README files shipped inside dependencies/builds.
+generated_dirs={".git",".venv","node_modules",".mypy_cache",".pytest_cache",".ruff_cache","build","dist"}
+docs=sorted(p for p in ROOT.rglob("*.md") if not generated_dirs.intersection(p.relative_to(ROOT).parts[:-1]))
 phases=sorted((ROOT/"docs/phases").glob("P*.md"))
 expected=[f"P{i:02}" for i in range(15)]
 actual=[p.name.split("-")[0] for p in phases]

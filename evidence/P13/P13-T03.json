@@ -1,0 +1,150 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P13-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_8.05",
+    "R7_2.02"
+  ],
+  "test_nodeids": [
+    "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+    "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+    "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[commit_then_timeout-PARTIAL]",
+    "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[unknown-REQUIRES_REVIEW]",
+    "tests/p09/test_learning_delivery.py::test_offline_learner_restarts_retries_lost_responses_and_replays_same_state",
+    "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
+    "tests/p13/test_pilot_dependency_outages.py::test_owned_postgres_outage_is_bounded_and_reopens_same_authoritative_goal",
+    "tests/p13/test_pilot_dependency_outages.py::test_private_tls_blob_process_unavailable_never_returns_unverified_bytes",
+    "tests/p13/test_process_chaos.py::test_api_process_kill_after_goal_commit_does_not_duplicate_work",
+    "tests/p13/test_process_chaos.py::test_executor_process_kill_never_redispatches_sealed_action[after-effect]",
+    "tests/p13/test_process_chaos.py::test_executor_process_kill_never_redispatches_sealed_action[before-effect]"
+  ],
+  "collected": 11,
+  "executed": 11,
+  "passed": 11,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+      "values": {
+        "workflow_id": "goal:986a032f-1f37-4e24-b087-96e200aed90d",
+        "same_run_before_after": "01a28455-f946-7b10-9519-2edf808066b3",
+        "before_kill_after_restart": "RUNNING verify ACK pending -> COMPLETED",
+        "verify_temporal_attempts": 2,
+        "unchanged_distinct_verified_effects": 2,
+        "history_events_replayed": 47
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+      "values": {
+        "worker_crash_restart": "SIGKILL -> prior removed -> fence 2",
+        "independent_receipts_after_restart": 2,
+        "same_admitted_temporal_run": "01a28457-2f97-7b31-812d-e9b4aca1a8fe"
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[commit_then_timeout-PARTIAL]",
+      "values": {
+        "outcome_after_cancel": "PARTIAL",
+        "executor_send_attempts": 1,
+        "reconciliation_reads": 1
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[unknown-REQUIRES_REVIEW]",
+      "values": {
+        "outcome_after_cancel": "REQUIRES_REVIEW",
+        "executor_send_attempts": 1,
+        "reconciliation_reads": 2
+      }
+    },
+    {
+      "test": "tests/p09/test_learning_delivery.py::test_offline_learner_restarts_retries_lost_responses_and_replays_same_state",
+      "values": {
+        "learner_cursor_after_ack_loss": 2,
+        "learned_contributions_after_retries": 2,
+        "replay_digest_matches_after_restart": true
+      }
+    },
+    {
+      "test": "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
+      "values": {
+        "observation_writes_during_kill": 0,
+        "diagnostics_resumed_with_fresh_fence": true,
+        "operational_goal_completed_while_killed": true,
+        "operator_and_private_bypass_denials": 5
+      }
+    },
+    {
+      "test": "tests/p13/test_pilot_dependency_outages.py::test_owned_postgres_outage_is_bounded_and_reopens_same_authoritative_goal",
+      "values": {
+        "owned_postgres_process_stopped_and_restarted": true,
+        "unavailable_http_status": 503,
+        "unavailable_response_ms": 5,
+        "duplicate_commands_or_effects": 0
+      }
+    },
+    {
+      "test": "tests/p13/test_pilot_dependency_outages.py::test_private_tls_blob_process_unavailable_never_returns_unverified_bytes",
+      "values": {
+        "actual_tls_minio_process_unavailable": true,
+        "plaintext_or_protected_effects_during_outage": 0
+      }
+    },
+    {
+      "test": "tests/p13/test_process_chaos.py::test_api_process_kill_after_goal_commit_does_not_duplicate_work",
+      "values": {
+        "api_commit_lost_response_signal": "SIGKILL",
+        "durable_goal_and_admission_rows_after_retry": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "test": "tests/p13/test_process_chaos.py::test_executor_process_kill_never_redispatches_sealed_action[after-effect]",
+      "values": {
+        "executor_dispatch_loss_signal": "SIGKILL",
+        "inject_after_fake_provider_commit": true,
+        "owned_fake_provider_effects_and_verified_receipts": 1,
+        "authorized_dispatch_attempt_records": 1
+      }
+    },
+    {
+      "test": "tests/p13/test_process_chaos.py::test_executor_process_kill_never_redispatches_sealed_action[before-effect]",
+      "values": {
+        "executor_dispatch_loss_signal": "SIGKILL",
+        "inject_after_fake_provider_commit": false,
+        "owned_fake_provider_effects_and_verified_receipts": 0,
+        "authorized_dispatch_attempt_records": 1
+      }
+    }
+  ]
+}

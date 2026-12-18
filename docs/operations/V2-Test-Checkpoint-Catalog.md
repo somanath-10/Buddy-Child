@@ -2,7 +2,7 @@
 This catalog is normative for all phase gates. Tests here are requirements to implement when coding. No runtime test has been run merely by authoring this file. P14 optional research, P08-T06 optional real disposable GitHub smoke. All other P00–P13 gate IDs mandatory (including actual encrypted store, worker restart and mobile simulator where explicitly stated). Record BLOCKED if environment cannot execute, not a fabricated pass. User-approved scope changes require a reviewed ADR and manifest revision; do not call incomplete scope a full pass.
 
 ## Standard harness and gate execution
-P00 implements a reproducible bootstrap and lookup from gate ID to test selection using registered markers/test metadata. Command contract (not executable in this documentation ZIP):
+The [Makefile](../../Makefile) implements locked bootstrap and maps gate IDs to registered test markers. Foundation example on a disposable local stack:
 ```bash
 make bootstrap
 make dev-up
@@ -10,13 +10,13 @@ make migrate
 make test-gate GATE=P00-T01
 make test-phase PHASE=P00
 make test-regression THROUGH=P00
-make check
+make check THROUGH=P00
 ```
 - `test-gate`: validate exact ID in traceability/gates.json, select implemented test(s) mapped to that ID, fail if no tests collected or test fails/skips mandatory checks. Capture command, test count, exits, environment, seed, API/DB/effect evidence. For manual/real service checkpoints add manual evidence with owner signoff; mark blocked until completed.
 - `test-phase`: run all mandatory IDs for the specified phase, optional explicitly separately; output machine-readable gate results (one row per ID); fail if missing evidence. All prior mandatory phase gates run again as regression. Never alter test assertions to force pass.
 - `test-regression THROUGH=Pnn`: every mandatory gate from P00 through Pnn, plus optional only when explicitly enabled. Record affected app and provider flags. Keep default fake mode and approved synthetic fixtures. No production assets.
-- `make check`: lint, type, unit, integration, contract, security, relevant chaos/E2E + previous phases; actual service integration where phase requires it. Validation of this document package is separate: python scripts/check_package.py.
-- Evidence file per gate: evidence/Pnn/Pnn-Txx.md or structured sanitized JSON; fill templates/TEST-EVIDENCE.md, record authoritative before/after row counts, state, hashes, provider calls or denied network, correlation IDs, timestamps, migration version and cleanup. Avoid raw sensitive logs. Phase summary evidence/Pnn-GATE.md and owner ledger. Test failures: reproduction, change/fix, rerun current and all prior gates; no next phase before owner acceptance.
+- `make check THROUGH=Pnn`: lint, typecheck, package validation and mandatory regression through the selected phase. Default is P13. Actual service integration is required where phase gates specify it. `make check-package` alone validates documentation/contracts/reference fixtures, not the application.
+- Evidence file per gate: evidence/Pnn/Pnn-Txx.md or structured sanitized JSON; fill templates/TEST-EVIDENCE.md, record authoritative before/after row counts, state, hashes, provider calls or denied network, correlation IDs, timestamps, migration version and cleanup. Avoid raw sensitive logs. Phase summary evidence/Pnn-GATE.md and owner ledger. Test failures: record the observation and fix, rerun current and all prior gates. Do not advance through a failed, blocked or unrun mandatory gate. Owner acceptance and allowed progression are recorded separately in the [phase ledger](../../PHASE-LEDGER.md).
 
 ## Shared fixture and fault definitions
 | Fixture | Setup and observation |

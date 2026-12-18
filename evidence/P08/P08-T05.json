@@ -1,0 +1,81 @@
+{
+  "runner": "regression",
+  "selection": "P08",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T11:49:25.554596+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.09"
+  ],
+  "collected": 7,
+  "executed": 7,
+  "passed": 7,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_git_provider.py::test_p08_sealed_git_object_graph",
+      "values": {
+        "source_sha256": "0d1bbc20e9756041ab24e78d281507718cfdee210c2e34a504abd37cad01d516",
+        "provider_base_sha1": "df57df3cd64ab46a1a3507ad0b58cf18271a6944",
+        "provider_child_sha1": "300ff5b01625425a54e0c2bc7d1571aa7ba884b2",
+        "verified_patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d"
+      }
+    },
+    {
+      "test": "tests/p08/test_verification.py::test_p08_t05_fenced_success_is_not_enough_if_current_target_changed[branch]",
+      "values": {
+        "changed_remote": "branch",
+        "verified_goal_success": false
+      }
+    },
+    {
+      "test": "tests/p08/test_verification.py::test_p08_t05_fenced_success_is_not_enough_if_current_target_changed[pr_text]",
+      "values": {
+        "changed_remote": "pr_text",
+        "verified_goal_success": false
+      }
+    },
+    {
+      "test": "tests/p08/test_verification.py::test_p08_t05_independent_check_rejects_bad_attempt_before_any_write[failing_replay]",
+      "values": {
+        "invalid_attempt": "failing_replay",
+        "protected_dispatches": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_verification.py::test_p08_t05_independent_check_rejects_bad_attempt_before_any_write[inaccurate_reviewer]",
+      "values": {
+        "invalid_attempt": "inaccurate_reviewer",
+        "protected_dispatches": 0
+      }
+    },
+    {
+      "test": "tests/security/test_p08_schema.py::test_private_proof_fails_closed_on_storage_or_attempt_drift",
+      "values": {
+        "stale_or_invalid_proofs_denied": 7
+      }
+    }
+  ]
+}

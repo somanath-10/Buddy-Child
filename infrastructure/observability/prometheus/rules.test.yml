@@ -1,0 +1,52 @@
+rule_files: [rules.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: buddy_monitor_action_unresolved_oldest_seconds
+        values: "0 35 40 45 50 0 0"
+      - series: buddy_monitor_notifier_p0_oldest_seconds
+        values: "0 2 3 4 0 0 0"
+      - series: 'up{job="buddy-gateway",instance="api:8000"}'
+        values: "1 1 1 1 1 1 1"
+      - series: 'up{job="buddy-state",instance="fleet-state:9108"}'
+        values: "1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: BuddyUnresolvedAction
+        exp_alerts: []
+      - eval_time: 20s
+        alertname: BuddyUnresolvedAction
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: A protected effect remains unresolved
+              description: Inspect the fenced attempt, quarantine the exact target, and reconcile by approved read-back. Do not resend, delete, or assert cancellation.
+              runbook: docs/operations/P13-Fleet-Signal.md#unresolved-protected-effect
+      - eval_time: 25s
+        alertname: BuddyUnresolvedAction
+        exp_alerts: []
+      - eval_time: 15s
+        alertname: BuddyP0DeliveryDelayed
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: A priority owner notification is aging
+              description: Inspect the reserved P0 lane and its fake delivery lease. Use the durable in-app question or exact approval; never treat a notification as a decision.
+              runbook: docs/operations/P13-Fleet-Signal.md#owner-decision-delay
+      - eval_time: 20s
+        alertname: BuddyP0DeliveryDelayed
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'up{job="buddy-gateway",instance="api:8000"}'
+        values: "1+0x10"
+    alert_rule_test:
+      - eval_time: 35s
+        alertname: BuddyTelemetryUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning, job: buddy-state}
+            exp_annotations:
+              summary: A Buddy telemetry scrape is unavailable
+              description: Check the local telemetry target or its read-only identity. Missing data is not zero or evidence of a safe release.
+              runbook: docs/operations/P13-Fleet-Signal.md#telemetry-unavailable

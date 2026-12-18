@@ -1,0 +1,70 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P07-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_3.04",
+    "R5_1.04",
+    "R5_2.01"
+  ],
+  "test_nodeids": [
+    "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+    "tests/p07/test_memory.py::test_credentials_denied_before_storage_or_trace",
+    "tests/p07/test_object_store.py::test_p07_t03_scoped_sessions_and_no_anonymous_access"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+      "values": {
+        "replayed_history_events": 45,
+        "verified_role_artifacts": 2,
+        "encrypted_patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "raw_history_and_log_matches": 0,
+        "publisher_actions": 0
+      }
+    },
+    {
+      "test": "tests/p07/test_memory.py::test_credentials_denied_before_storage_or_trace",
+      "values": {
+        "synthetic_credentials_rejected": 7
+      }
+    },
+    {
+      "test": "tests/p07/test_object_store.py::test_p07_t03_scoped_sessions_and_no_anonymous_access",
+      "values": {
+        "anonymous_read_and_listing": "403",
+        "read_write_separation": "STS denies reversed capabilities"
+      }
+    }
+  ]
+}

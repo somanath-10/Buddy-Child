@@ -1,0 +1,61 @@
+{
+  "runner": "regression",
+  "selection": "P09",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:13:24.826394+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P07-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_4.03",
+    "R4_3.02",
+    "F12"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_source_read.py::test_p07_t07_hostile_issue_acceptance_then_distinct_owner_commit",
+      "values": {
+        "start_commands_before_owner_commit": 0,
+        "start_commands_after_replayed_owner_commit": 1,
+        "external_effects": 0
+      }
+    },
+    {
+      "test": "tests/p07/test_source_read.py::test_p07_t07_issue_pagination_and_denied_mutations",
+      "values": {
+        "denied_authenticated_mutations_audited": 4
+      }
+    },
+    {
+      "test": "tests/p07/test_source_read.py::test_p07_t07_worker_verifies_scope_and_revisions",
+      "values": {
+        "quarantined_changed_digest": 1,
+        "scoped_contiguous_revisions": 2
+      }
+    }
+  ]
+}

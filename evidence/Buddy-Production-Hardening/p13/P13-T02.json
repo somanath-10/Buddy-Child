@@ -1,0 +1,76 @@
+{
+  "runner": "phase",
+  "selection": "P13",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T16:21:08.452930+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "release_candidate_sha256": null,
+  "release_scan_snapshot_sha256": null,
+  "id": "P13-T02",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_3.04",
+    "R7_1.01",
+    "R7_2.01"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_observability.py::test_fleet_dashboard_has_fixed_local_sources_private_overlays_and_actions",
+    "tests/p13/test_observability.py::test_fleet_db_projection_is_limited_and_truthful",
+    "tests/p13/test_observability.py::test_local_gateway_sdk_window_never_uses_inbound_trace_or_untyped_labels",
+    "tests/p13/test_observability.py::test_monitor_exposition_rejects_payload_labels_duplicates_and_unbounded_values",
+    "tests/p13/test_observability.py::test_real_gateway_otel_trace_matches_trusted_request_and_redacts"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_observability.py::test_fleet_db_projection_is_limited_and_truthful",
+      "values": {
+        "projection_rows": 22,
+        "aggregate_queue_depth": 1,
+        "failed_scrape_returns_unavailable": true
+      }
+    },
+    {
+      "test": "tests/p13/test_observability.py::test_local_gateway_sdk_window_never_uses_inbound_trace_or_untyped_labels",
+      "values": {
+        "sdk_trace_parent_verified": true,
+        "bounded_span_window": 96,
+        "distinct_unknown_paths_one_series": 120
+      }
+    },
+    {
+      "test": "tests/p13/test_observability.py::test_real_gateway_otel_trace_matches_trusted_request_and_redacts",
+      "values": {
+        "source": "gateway+scoped PostgreSQL",
+        "distinct_requests_same_series": 16,
+        "trace_parent_match": true,
+        "private_text_absent": true
+      }
+    }
+  ]
+}

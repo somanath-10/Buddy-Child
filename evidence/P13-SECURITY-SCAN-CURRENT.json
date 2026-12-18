@@ -1,0 +1,491 @@
+{
+  "schema_version": 1,
+  "status": "BLOCKED",
+  "checked_at": "2026-12-17T14:07:56.666545+00:00",
+  "compose_sha256": "2296315856bc814ddb0c09516111f45b302395f1c5678c40b2badadd1ac86787",
+  "scanner": {
+    "name": "trivy",
+    "version": "0.77.0",
+    "public_coordinates_only": true,
+    "offline_matching": true,
+    "db_origin": "ghcr.io/aquasecurity/trivy-db:2",
+    "db_updated_at": "2026-12-17T07:10:57.883525801Z",
+    "db_sha256": "238f3cd654967a47f85f294dad95f05f34d442487e55459311f5355c34460e81",
+    "verified_archive_sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+  },
+  "static": {
+    "secret_scan_complete": true,
+    "secret_findings": 0,
+    "actionlint_exit": 0,
+    "source_review_complete": true,
+    "unresolved_high_critical": 0,
+    "ruff_security_reviewed_counts": {
+      "S101": 13,
+      "S106": 1,
+      "S311": 5,
+      "S603": 5,
+      "S607": 4,
+      "S608": 11
+    }
+  },
+  "locks": {
+    "python": {
+      "source_sha256": "cc76506a9d6f78ddefac10d61565687c3d1aafae2854ce753aeeff49c6ac6e26",
+      "inventory_sha256": "4f98e46d696809252cc79329ae453cd52b1ac06a2b460fc8d9b4fc34e0d21947",
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 62,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "high_with_listed_fix": 0,
+      "high_without_listed_fix": 0,
+      "critical": []
+    },
+    "web": {
+      "source_sha256": "f3d2cfa7f1143b6a6f52f438acbaa2ea4b6628fc1bd6fba12197fd832312951b",
+      "inventory_sha256": "59d5cde89541c63399f36adf3ee3237167b9f99570ecff84091f3a53eb954f60",
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 75,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "high_with_listed_fix": 0,
+      "high_without_listed_fix": 0,
+      "critical": []
+    },
+    "mobile": {
+      "source_sha256": "f892dcc6803f650b6edf45c0be0cc0985159ef88e5a07f9fad94811a6b2a594b",
+      "inventory_sha256": "e7339bae91ce0c70196b828a555b53cad5b5ad6cac97ed4294612da31e491292",
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 562,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 7,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "high_with_listed_fix": 0,
+      "high_without_listed_fix": 0,
+      "critical": [],
+      "medium": [
+        {
+          "id": "CVE-2026-118764",
+          "package": "minimatch",
+          "installed": "10.2.6",
+          "fixed": "11.0.1"
+        },
+        {
+          "id": "CVE-2026-118764",
+          "package": "minimatch",
+          "installed": "9.0.9",
+          "fixed": "11.0.1"
+        },
+        {
+          "id": "CVE-2026-137196",
+          "package": "glob",
+          "installed": "13.0.7",
+          "fixed": "14.0.6"
+        },
+        {
+          "id": "CVE-2026-140006",
+          "package": "minimatch",
+          "installed": "10.2.6",
+          "fixed": "11.0.8"
+        },
+        {
+          "id": "CVE-2026-140006",
+          "package": "minimatch",
+          "installed": "9.0.9",
+          "fixed": "11.0.8"
+        },
+        {
+          "id": "CVE-2026-144291",
+          "package": "glob",
+          "installed": "13.0.7",
+          "fixed": "14.0.6"
+        },
+        {
+          "id": "CVE-2026-144291",
+          "package": "glob",
+          "installed": "7.2.3",
+          "fixed": "14.0.6"
+        }
+      ],
+      "source_lock_nodes": 708,
+      "rechecked_at": "2026-12-17T14:07:56.666545+00:00",
+      "offline_scan_output_sha256": "8c755e68b54b741a58e1667f9f0d9c8ed568942169a78b936d059428efbf8617",
+      "exact_coordinates_unchanged_vs_previous_attestation": true
+    }
+  },
+  "runtime": {
+    "edge": {
+      "sbom_sha256": "7f09d859c841899125f8ed27eaed52936a1bda4650079fbb408fc6f44c83dbb6",
+      "oci_descriptor_digest": "sha256:70e586155f4b141c1151cd8ef7a63730716714de9fea1c94decd6c4c2dbb7585",
+      "local_image_id": "sha256:70e586155f4b141c1151cd8ef7a63730716714de9fea1c94decd6c4c2dbb7585",
+      "platform": "linux/arm64",
+      "pinned_base": "nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898",
+      "os_inventory_matches_scanned_base": true,
+      "os_packages": 71,
+      "application_library_packages": 0,
+      "base_scanner_image": "sha256:78c59af5e22f7974252e866c5347a056bf519d41d8551f926f9bf855d148c5fa",
+      "base_os_release": {
+        "Family": "alpine",
+        "Name": "3.23.4"
+      },
+      "extra_public_base_languages_scanned": 0,
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 71,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 1,
+        "HIGH": 73,
+        "MEDIUM": 91,
+        "LOW": 105,
+        "UNKNOWN": 2
+      },
+      "high_with_listed_fix": 73,
+      "high_without_listed_fix": 0,
+      "critical": [
+        {
+          "id": "CVE-2026-111497",
+          "package": "brotli-libs",
+          "installed": "1.2.0-r0",
+          "fixed": "1.2.1-r0"
+        }
+      ]
+    },
+    "foundation": {
+      "sbom_sha256": "7b0ce1fef3ec6e789854c9af1690bb8015f2a2fb9a399f6c338dc87369782659",
+      "oci_descriptor_digest": "sha256:b2472c44b302a571a506a09207471060dd7f670ee9a66bf330cd0878dd6e7887",
+      "local_image_id": "sha256:b2472c44b302a571a506a09207471060dd7f670ee9a66bf330cd0878dd6e7887",
+      "platform": "linux/arm64",
+      "pinned_base": "python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2",
+      "os_inventory_matches_scanned_base": true,
+      "os_packages": 105,
+      "application_library_packages": 39,
+      "base_scanner_image": "sha256:5f832b881814761acc99ff0b29e9273cb7277bc4026701423b7cc8fde9bb3d21",
+      "base_os_release": {
+        "Family": "debian",
+        "Name": "12.15"
+      },
+      "extra_public_base_languages_scanned": 1,
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 144,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 5,
+        "HIGH": 105,
+        "MEDIUM": 210,
+        "LOW": 139,
+        "UNKNOWN": 32
+      },
+      "high_with_listed_fix": 30,
+      "high_without_listed_fix": 75,
+      "critical": [
+        {
+          "id": "CVE-2023-45853",
+          "package": "zlib1g",
+          "installed": "1:1.2.13.dfsg-1",
+          "fixed": null
+        },
+        {
+          "id": "CVE-2025-7458",
+          "package": "libsqlite3-0",
+          "installed": "3.40.1-2+deb12u2",
+          "fixed": null
+        },
+        {
+          "id": "CVE-2026-13221",
+          "package": "perl-base",
+          "installed": "5.36.0-7+deb12u3",
+          "fixed": "5.36.0-7+deb12u4"
+        },
+        {
+          "id": "CVE-2026-42496",
+          "package": "perl-base",
+          "installed": "5.36.0-7+deb12u3",
+          "fixed": "5.36.0-7+deb12u4"
+        },
+        {
+          "id": "CVE-2026-8376",
+          "package": "perl-base",
+          "installed": "5.36.0-7+deb12u3",
+          "fixed": "5.36.0-7+deb12u4"
+        }
+      ]
+    },
+    "learner": {
+      "sbom_sha256": "85c73e74eb336bdbd481663a8c8f19f774f38f230d007e465e9ba4bb0b9792b5",
+      "oci_descriptor_digest": "sha256:84d12281d9e800cb9c075930a6d78019bc8ace3470f70f2c81c6b86010d23393",
+      "local_image_id": "sha256:84d12281d9e800cb9c075930a6d78019bc8ace3470f70f2c81c6b86010d23393",
+      "platform": "linux/arm64",
+      "pinned_base": "python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2",
+      "os_inventory_matches_scanned_base": true,
+      "os_packages": 105,
+      "application_library_packages": 39,
+      "base_scanner_image": "sha256:5f832b881814761acc99ff0b29e9273cb7277bc4026701423b7cc8fde9bb3d21",
+      "base_os_release": {
+        "Family": "debian",
+        "Name": "12.15"
+      },
+      "extra_public_base_languages_scanned": 1,
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 144,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 5,
+        "HIGH": 105,
+        "MEDIUM": 210,
+        "LOW": 139,
+        "UNKNOWN": 32
+      },
+      "high_with_listed_fix": 30,
+      "high_without_listed_fix": 75,
+      "critical": [
+        {
+          "id": "CVE-2023-45853",
+          "package": "zlib1g",
+          "installed": "1:1.2.13.dfsg-1",
+          "fixed": null
+        },
+        {
+          "id": "CVE-2025-7458",
+          "package": "libsqlite3-0",
+          "installed": "3.40.1-2+deb12u2",
+          "fixed": null
+        },
+        {
+          "id": "CVE-2026-13221",
+          "package": "perl-base",
+          "installed": "5.36.0-7+deb12u3",
+          "fixed": "5.36.0-7+deb12u4"
+        },
+        {
+          "id": "CVE-2026-42496",
+          "package": "perl-base",
+          "installed": "5.36.0-7+deb12u3",
+          "fixed": "5.36.0-7+deb12u4"
+        },
+        {
+          "id": "CVE-2026-8376",
+          "package": "perl-base",
+          "installed": "5.36.0-7+deb12u3",
+          "fixed": "5.36.0-7+deb12u4"
+        }
+      ]
+    }
+  },
+  "supporting_images": {
+    "database": {
+      "pinned_ref": "postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9",
+      "platform": "linux/arm64",
+      "image_id": "sha256:be2f4eb4b9824567b746dcbee82ad8644c9920349d8e8f47153ddd70f98599a4",
+      "os_release": {
+        "Family": "debian",
+        "Name": "12.15"
+      },
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 148,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 4,
+        "HIGH": 136,
+        "MEDIUM": 293,
+        "LOW": 203,
+        "UNKNOWN": 50
+      },
+      "high_with_listed_fix": 51,
+      "high_without_listed_fix": 85,
+      "critical": [
+        {
+          "id": "CVE-2023-45853",
+          "package": "zlib1g",
+          "installed": "1:1.2.13.dfsg-1",
+          "fixed": null
+        },
+        {
+          "id": "CVE-2025-68121",
+          "package": "stdlib",
+          "installed": "v1.24.6",
+          "fixed": "1.24.13, 1.25.7, 1.26.0-rc.3"
+        },
+        {
+          "id": "CVE-2025-7458",
+          "package": "libsqlite3-0",
+          "installed": "3.40.1-2+deb12u2",
+          "fixed": null
+        },
+        {
+          "id": "CVE-2026-6653",
+          "package": "libxml2",
+          "installed": "2.9.14+dfsg-1.3~deb12u6",
+          "fixed": null
+        }
+      ]
+    },
+    "temporal": {
+      "pinned_ref": "temporalio/temporal:1.10.2@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00",
+      "platform": "linux/arm64",
+      "image_id": "sha256:650385e19eaf46c82f52d92ad9573d185d33ed469686aeff9ee97c084228b7f7",
+      "os_release": {
+        "Family": "alpine",
+        "Name": "3.24.4"
+      },
+      "scan_complete": true,
+      "unmatched_components": 0,
+      "matched_components": 204,
+      "unclassified_review_complete": false,
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 10,
+        "MEDIUM": 3,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "high_with_listed_fix": 10,
+      "high_without_listed_fix": 0,
+      "critical": []
+    }
+  },
+  "limitations": [
+    "Only public pinned arm64 image/package information was matched; no vendor received any project source or file.",
+    "Severity totals are distinct package/advisory pairs at scanner-provided severity and do not prove exploitability.",
+    "Bookworm zlib MiniZip applicability caveat left conservative in the raw counts; no automated exception or waiver.",
+    "No pilot, production image launch, OCI push, or external provider test ran.",
+    "Mobile lock coordinates were freshly rescanned; the local Metro compatibility patch is outside public package-advisory matching. Prior static and image checks are attributed to historical evidence, not rerun or represented as updated."
+  ],
+  "debian_reference_review": {
+    "CVE-2023-45853": "https://security-tracker.debian.org/tracker/CVE-2023-45853",
+    "CVE-2025-7458": "https://security-tracker.debian.org/tracker/CVE-2025-7458",
+    "CVE-2026-6653": "https://security-tracker.debian.org/tracker/CVE-2026-6653"
+  },
+  "candidate_images": {
+    "py-exact-trixie": {
+      "pinned_ref": "docker.io/library/python:3.12.13-slim-trixie@sha256:229a2c5bfa27522db7815ea81f9bed70af17ccb9de9fc7ad142b1877b5830d36",
+      "arm64_manifest": "sha256:adbc7c33e0abc183557d1d14ce5eb5d261aaadff5451c81a8db636b3ebefcdf6",
+      "os": {
+        "Family": "debian",
+        "Name": "13.6"
+      },
+      "runtime_version": "3.12.13",
+      "counts": {
+        "HIGH": 107,
+        "LOW": 135,
+        "MEDIUM": 192,
+        "UNKNOWN": 24,
+        "CRITICAL": 3
+      },
+      "high_with_listed_fix": 58,
+      "high_without_listed_fix": 49,
+      "critical": [
+        {
+          "id": "CVE-2026-13221",
+          "package": "perl-base",
+          "installed": "5.40.1-6",
+          "fixed": "5.40.1-6+deb13u1"
+        },
+        {
+          "id": "CVE-2026-42496",
+          "package": "perl-base",
+          "installed": "5.40.1-6",
+          "fixed": "5.40.1-6+deb13u1"
+        },
+        {
+          "id": "CVE-2026-8376",
+          "package": "perl-base",
+          "installed": "5.40.1-6",
+          "fixed": "5.40.1-6+deb13u1"
+        }
+      ],
+      "compatibility_tested": false
+    },
+    "py-current-trixie": {
+      "pinned_ref": "docker.io/library/python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "arm64_manifest": "sha256:d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35",
+      "os": {
+        "Family": "debian",
+        "Name": "13.8"
+      },
+      "runtime_version": "3.12.16",
+      "counts": {
+        "MEDIUM": 93,
+        "HIGH": 60,
+        "LOW": 90,
+        "UNKNOWN": 21
+      },
+      "high_with_listed_fix": 11,
+      "high_without_listed_fix": 49,
+      "critical": [],
+      "compatibility_tested": false
+    },
+    "edge-exact-slim": {
+      "pinned_ref": "docker.io/library/nginx:1.30.2-alpine-slim@sha256:2c605dbeab79a6b2a63340474fe58119d0ef95bdc4b1f41df0aa689659b3d13b",
+      "arm64_manifest": "sha256:b70927a3c508d7c3180f83b91defb7854e418daaa85da1ee1e86c371b23f4507",
+      "os": {
+        "Family": "alpine",
+        "Name": "3.23.4"
+      },
+      "runtime_version": "1.30.2",
+      "counts": {
+        "MEDIUM": 31,
+        "LOW": 43,
+        "HIGH": 21
+      },
+      "high_with_listed_fix": 21,
+      "high_without_listed_fix": 0,
+      "critical": [],
+      "compatibility_tested": false
+    },
+    "edge-stable-slim": {
+      "pinned_ref": "docker.io/library/nginx:stable-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682",
+      "arm64_manifest": "sha256:8c7b2f89f2d8be796369d9b1834e24a66d12d1746bc1b2051bdafc17a19c322d",
+      "os": {
+        "Family": "alpine",
+        "Name": "3.24.4"
+      },
+      "runtime_version": "1.30.9",
+      "counts": {
+        "HIGH": 6,
+        "MEDIUM": 4
+      },
+      "high_with_listed_fix": 6,
+      "high_without_listed_fix": 0,
+      "critical": [],
+      "compatibility_tested": false
+    }
+  },
+  "candidate_non_authority": "Comparative scans only, not substitutes for the tested actual images. No candidate was installed or found free of HIGH/CRITICAL findings.",
+  "tool_reference": "https://github.com/aquasecurity/trivy/releases/tag/v0.77.0",
+  "current_attestation_update": {
+    "historical_report": "P13-SECURITY-SCAN.json",
+    "historical_report_sha256": "3679ee8c455d89d6647322980f5a15e50a0d105e84bcb0bca2e46827eff887f5",
+    "prior_evidence_checked_at": "2026-12-17T13:39:16.738561+00:00",
+    "fresh_scope": "exact npm postinstall-regenerated mobile dependency lock; public dependency matching only",
+    "inherited_scope": [
+      "static source and secret checks",
+      "Python and web dependency scans",
+      "exact T06 runtime image inventories and pinned OS/package findings",
+      "pinned supporting image findings",
+      "candidate base-image findings"
+    ]
+  }
+}

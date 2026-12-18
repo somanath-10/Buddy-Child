@@ -1,0 +1,54 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P13-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R7_3.01"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app",
+      "values": {
+        "verified_git_effects_and_distinct_approvals": 2,
+        "tls_verified_artifact_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "actual_async_l0_cold_abstentions_linked_only_after_verification": 2,
+        "verified_new_learner_cursor": 2,
+        "replayed_temporal_history_events": 99,
+        "learner_effective_state_sha256": "8c42517aae97cdd1d62f35a3f926fc87fdc3fb6e23d0151112f6477f30f2ed51"
+      }
+    }
+  ]
+}

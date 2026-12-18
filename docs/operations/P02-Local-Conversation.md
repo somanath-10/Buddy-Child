@@ -1,0 +1,24 @@
+# P02 local conversations and intent drafts
+
+P02 adds owner-scoped conversations, editable intent drafts, and an explicit inbox suggestion decision. It does not commit goals, schedule work, run tools, contact a real model provider, or allow deployment. The two fake profiles are deterministic and local.
+
+[OpenAPI snapshot](P02-OpenAPI.json) · [Migration and grants](../../migrations/buddy/OWNERSHIP.md)
+
+| Route | What to send |
+|---|---|
+| POST `/api/v1/conversations` | `project_id` to start an empty conversation |
+| POST `/api/v1/conversations/{id}/messages?project_id=…` | `owner_words`; returns a scoped draft |
+| POST `/api/v1/intent-drafts` | `project_id` and `owner_words` |
+| GET/PATCH `/api/v1/intent-drafts/{id}?project_id=…` | PATCH takes `expected_version` and an explicit edited proposal |
+| GET/POST `/api/v1/inbox/{id}/suggestions?project_id=…` | POST takes the inbox item's `expected_version` and summarizes the inbox as untrusted data |
+| POST `/api/v1/suggestions/{id}/decision?project_id=…` | `Idempotency-Key` and `{"decision":"accept","expected_version":1}`, or `dismiss`; acceptance returns a draft ID only |
+
+## Owner walkthrough
+
+1. Start a disposable stack and generate a synthetic owner token using the [P01 walkthrough](P01-Local-Access-and-Inbox.md). Use an unused local port.
+2. Set `project_a` to the ID returned to owner A. POST to `$base/api/v1/intent-drafts` with the owner A bearer token and `{"project_id":"<project_a>","owner_words":"Review my demo repo, do not deploy."}`. Expect HTTP 201, a `DRAFT`, target `demo`, and `deploy: false`. The demo target is a local fixture label, not authorization to access a repository.
+3. Submit `"Fix it"` as owner words. Expect `CLARIFY`. A repository not mapped to the project also remains `CLARIFY`. Reuse owner B's token to read A's draft and expect 404. For owner A, PATCH with the expected version; a stale version returns 409.
+4. Admit one synthetic signed inbox event. Summarize it with its version. Its summary remains untrusted data. Explicitly accept its suggestion with an idempotency key; repeating the same request returns the same draft ID, without a goal or workflow command.
+5. Run `make test-phase PHASE=P02`, `make test-regression THROUGH=P02`, and `make check`. The model gate probes malformed output, timeout, rate-limit fallback, trusted route denial, and concurrent reservations with fake providers. None of these tests needs an API key.
+
+The store retains original owner text and provenance independently from generated fields. Audit records contain identifiers and outcome categories, not raw messages or credentials. Usage rows record bounded integer amounts in a single currency; unknown provider outcomes retain the reservation. Destructive schema downgrade is disabled. Stop only a disposable demo with Compose `down` without `--volumes` to retain evidence.

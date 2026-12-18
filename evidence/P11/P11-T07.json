@@ -1,0 +1,57 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P11-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "F06",
+    "X04"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p11/test_dataset.py::test_reviewed_revision_is_append_only_and_never_backdates_training",
+      "values": {
+        "correction_has_distinct_manifest": true,
+        "post_decision_corrections_in_prior_training": 0
+      }
+    },
+    {
+      "test": "tests/p11/test_evaluation_timeline.py::test_real_learner_correction_does_not_rewrite_historical_cutoffs",
+      "values": {
+        "decision_watermark": 21,
+        "postdecision_snapshot_learner_watermark": 24,
+        "corrected_learner_watermark": 25,
+        "late_or_untrusted_forecasts_excluded": 2,
+        "old_frozen_manifest_sha256": "594286a9905d0c08a2fe5a295a9853c6554647d44c23d5e20fd8a58f6e3a3110",
+        "successor_frozen_manifest_sha256": "dd27f2e57aa9a7e7a8fe28c3ef5a677ab7cd144d1908502e6a031de808f7f4d3"
+      }
+    }
+  ]
+}

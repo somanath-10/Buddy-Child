@@ -1,0 +1,61 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P12-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R1_2.02",
+    "R2_4.02",
+    "F01"
+  ],
+  "test_nodeids": [
+    "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility",
+      "values": {
+        "explicit_inbox_draft_and_one_commit": true,
+        "question_resumed_after_real_worker_restart": true,
+        "escaped_source_rendered_as_text": true,
+        "viewport_widths_exercised": [
+          1440,
+          390,
+          320
+        ],
+        "browser_keyboard_focus_and_reduced_motion": true,
+        "authoritative_notification_read": true,
+        "exact_cross_owner_denial": true
+      }
+    }
+  ]
+}

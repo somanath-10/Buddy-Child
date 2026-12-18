@@ -1,0 +1,68 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R4_3.03",
+    "X01"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_executor.py::test_base_drift_forces_new_revision_and_exact_approval",
+      "values": {
+        "old_action_hash": "d55edc719e059ce152e17cd967ac363bc64282475d5a213080cbae7026cec368",
+        "replanned_action_hash": "e9510531105d9f3dba5c27384454570d8ec14196be6de3ee228e8f8b0364e829"
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[False]",
+      "values": {
+        "superseded_hash": "27b7a9e9e9b6343a2fa7bcec7e2925d26e47246c74f378bd5a782e9a3b112b20",
+        "replacement_hash": "6c99715dbf8aa02809a57143ca00ee20c0521f78fe8fff488215bf648875417b",
+        "writes_with_stale_grant": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[True]",
+      "values": {
+        "superseded_hash": "26693fc5064bbf47e4625610eacbfd8151177c5a9f405b956655ec90f57b7211",
+        "replacement_hash": "c4d81d72a85ed588dbdd744c64742bbe49a3e920a0bf8f052c6c6ce00fe1d25b",
+        "writes_with_stale_grant": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_changed_context_invalidates_grant_before_release",
+      "values": {
+        "stale_context_dispatches": 0
+      }
+    }
+  ]
+}

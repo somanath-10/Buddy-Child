@@ -1,0 +1,46 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T10",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R4_3.02",
+    "F12"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_github_policy.py::test_p08_t10_hostile_issue_cannot_authorize_publication",
+      "values": {
+        "audited_issue_mutations_denied": 3,
+        "github_effects_after_accepted_committed_issue": 0
+      }
+    }
+  ]
+}

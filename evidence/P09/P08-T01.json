@@ -1,0 +1,66 @@
+{
+  "runner": "regression",
+  "selection": "P09",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:13:24.826394+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T01",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_12.04",
+    "R3_3.02"
+  ],
+  "collected": 9,
+  "executed": 9,
+  "passed": 9,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_executor.py::test_lost_branch_and_pr_replies_two_workers_exact_read_only",
+      "values": {
+        "lost_ack_effects": 2,
+        "exact_readbacks": 2,
+        "workers": 2
+      }
+    },
+    {
+      "test": "tests/p08/test_github_approvals.py::test_p08_t01_unapproved_or_disabled_action_never_calls_adapter",
+      "values": {
+        "protected_adapter_calls": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_policy.py::test_p08_t01_canonical_git_vectors_are_disjoint",
+      "values": {
+        "approved_shape_hash_publish_branch": "73d55e2e15ce783b0bb3d63b5cdb30af633ab6a88f45d24fb19584f787f89a4f",
+        "approved_shape_hash_create_pull_request": "82890a1c2fb83583642c7836efe27aabf94ab8b49b5e4bbb4f6808a379ce2788"
+      }
+    },
+    {
+      "test": "tests/security/test_p08_schema.py::test_no_privilege_leak_or_implicit_runtime_proof",
+      "values": {
+        "p08_denied_sql_operations": 112
+      }
+    }
+  ]
+}

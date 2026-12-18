@@ -1,0 +1,72 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P06-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R3_1.03",
+    "R3_2.01"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_runner.py::test_p06_t03_closed_paths_deny_aliases_and_non_fixture_entries",
+      "values": {
+        "noncanonical_paths_denied": 14
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_path_sentinels_and_pins",
+      "values": {
+        "read_only_write_denials": [
+          "parent",
+          "symlink",
+          "base",
+          "temporary_root"
+        ]
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+      "values": {
+        "physical_network": "none, loopback only, no external route or port binding",
+        "restricted_role": "Builder",
+        "read_only_root_and_nonroot_seccomp": true
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]",
+      "values": {
+        "physical_network": "none, loopback only, no external route or port binding",
+        "restricted_role": "Reviewer",
+        "read_only_root_and_nonroot_seccomp": true
+      }
+    }
+  ]
+}

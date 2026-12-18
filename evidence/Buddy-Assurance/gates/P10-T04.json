@@ -1,0 +1,60 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P10-T04",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R6_2.02",
+    "R6_4.01"
+  ],
+  "test_nodeids": [
+    "tests/p10/test_beta_ranker.py::test_p10_t01_toy_ranking_with_exact_scope_context_and_version",
+    "tests/p10/test_beta_ranker.py::test_p10_t04_underpowered_stale_unknown_incompatible_or_overlapping"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p10/test_beta_ranker.py::test_p10_t01_toy_ranking_with_exact_scope_context_and_version",
+      "values": {
+        "posterior_mean_a": 0.8636363636363636,
+        "posterior_mean_b": 0.5454545454545454,
+        "interval_a": [
+          0.6962255930860758,
+          0.9695110323784845
+        ],
+        "interval_b": [
+          0.3402063092802744,
+          0.7428693735935933
+        ]
+      }
+    }
+  ]
+}

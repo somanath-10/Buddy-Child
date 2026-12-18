@@ -1,0 +1,1 @@
+{"brier_degradation":8.245860821459727e-06,"brier_limit":0.07221853807284741,"candidate_n":90,"comparable_predictions":58,"incompatible_n":0,"policy_sha256":"952fece2406c6f5c60f4327b95b88e75165cd6b6a8a8eda1efb4b9df34bf41b2","reasons":[],"schema_version":1,"stale_fraction":0.0,"stale_limit":0.05,"status":"CLEAR","total_variation":0.0,"tv_limit":0.2,"validation_n":60}

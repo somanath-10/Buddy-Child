@@ -1,0 +1,79 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T04",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R4_3.03"
+  ],
+  "collected": 10,
+  "executed": 10,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_github_approvals.py::test_p08_t04_approved_pr_expires_before_dispatch",
+      "values": {
+        "expired_grant_no_additional_call": true
+      }
+    },
+    {
+      "test": "tests/p08/test_github_approvals.py::test_p08_t04_pr_has_distinct_approval_and_invalidates_changed_text",
+      "values": {
+        "distinct_approved_action_ids": 2,
+        "pr_writes_after_text_change": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[cancel]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_cancel": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[decline]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_decline": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[moved]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_moved": 0
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[revoke]",
+      "values": {
+        "known_branch_effects": 1,
+        "pr_calls_after_revoke": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P05-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_11.03",
+    "R2_12.01"
+  ],
+  "test_nodeids": [
+    "tests/p05/test_migration.py::test_scoped_locks_pin_identity_settings_and_goal",
+    "tests/p05/test_revocation_inflight.py::test_revoke_after_dispatch_preserves_exact_receipt",
+    "tests/p05/test_workflow_publication.py::test_replan_renews_approval_and_completion_requires_receipt",
+    "tests/security/test_action_approval.py::test_p05_t03_cross_action_replay_and_distinct_revoke_event",
+    "tests/security/test_executor_concurrency.py::test_corrupt_canonical_data_and_ledger_link_refused",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[cancel]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[expired]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[kill]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[policy]",
+    "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[revoke]",
+    "tests/security/test_policy.py::test_p05_t03_every_mutable_input_changes_identity_and_loses_authority"
+  ],
+  "collected": 11,
+  "executed": 11,
+  "passed": 11,
+  "failed": 0,
+  "skipped": 0,
+  "observations": []
+}

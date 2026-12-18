@@ -1,0 +1,71 @@
+# Optional overlay, never part of the ordinary local profile. Supply already
+# available, reviewed IMAGE@sha256:DIGEST refs; the profile never pulls images.
+services:
+  migrate:
+    environment:
+      BUDDY_LOCAL_MONITOR_READER_PASSWORD: "${BUDDY_LOCAL_MONITOR_READER_PASSWORD:?run local bootstrap}"
+  api:
+    networks: [ingress, database, fleet-signal]
+    environment:
+      BUDDY_LOCAL_OBSERVABILITY: "1"
+  fleet-state:
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    pull_policy: never
+    command: [uvicorn, "buddy.observability.snapshot:create_app", --factory, --host, "0.0.0.0", --port, "9108", --no-access-log, --no-proxy-headers]
+    environment:
+      BUDDY_ENV: dev
+      BUDDY_LOCAL_OBSERVABILITY: "1"
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_monitor_reader
+      BUDDY_DB_PASSWORD: "${BUDDY_LOCAL_MONITOR_READER_PASSWORD:?run local bootstrap}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [database, fleet-signal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  fleet-prometheus:
+    image: "${BUDDY_FLEET_PROMETHEUS_IMAGE:?supply a reviewed local Prometheus digest ref}"
+    pull_policy: never
+    networks: [fleet-signal]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=96MB
+    volumes:
+      - ../observability/prometheus:/etc/prometheus:ro
+      - fleet-prometheus-data:/prometheus
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  fleet-grafana:
+    image: "${BUDDY_FLEET_GRAFANA_IMAGE:?supply a reviewed local Grafana digest ref}"
+    pull_policy: never
+    depends_on: [fleet-prometheus]
+    networks: [fleet-signal]
+    ports: ["127.0.0.1:${BUDDY_FLEET_GRAFANA_PORT:-4301}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: fleet-operator
+      GF_SECURITY_ADMIN_PASSWORD: "${BUDDY_LOCAL_GRAFANA_PASSWORD:?run local bootstrap}"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_USERS_DEFAULT_THEME: light
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - fleet-grafana-data:/var/lib/grafana
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  fleet-prometheus-data:
+  fleet-grafana-data:
+networks:
+  fleet-signal:
+    internal: true

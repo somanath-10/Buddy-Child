@@ -1,0 +1,67 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P09-T04",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_13.01"
+  ],
+  "test_nodeids": [
+    "tests/p09/test_experience_contract.py::test_bad_envelopes_are_not_silently_accepted",
+    "tests/p09/test_experience_contract.py::test_canonical_wire_documents_follow_the_pinned_schemas",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits0]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits10]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits11]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits1]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits2]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits3]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits4]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits5]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits6]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits7]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits8]",
+    "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits9]",
+    "tests/p09/test_ingestion.py::test_p09_t04_privacy_and_unknown_version[change_fields0]",
+    "tests/p09/test_ingestion.py::test_p09_t04_privacy_and_unknown_version[change_fields1]",
+    "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion"
+  ],
+  "collected": 17,
+  "executed": 17,
+  "passed": 17,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion",
+      "values": {
+        "invalid_outcomes_without_sequence_at_commit": 1,
+        "workflow_completed_without_learner": true,
+        "valid_same_outcome_repair_contiguous": true
+      }
+    }
+  ]
+}

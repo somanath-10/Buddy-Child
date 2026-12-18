@@ -1,0 +1,49 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P05-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_8.04",
+    "R2_11.02",
+    "R2_12.01",
+    "K03",
+    "F07"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/security/test_policy_context.py::test_p05_fresh_database_scope_and_proof_chain",
+      "values": {
+        "operational_read_roles": 3,
+        "provider_writes": 0
+      }
+    }
+  ]
+}

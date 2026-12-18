@@ -1,0 +1,82 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P12-T02",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R1_2.01"
+  ],
+  "test_nodeids": [
+    "tests/p12/test_console_api.py::test_timeline_audit_and_learning_alias_show_only_owner_goal",
+    "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility",
+    "tests/p12/test_owner_console_e2e.py::test_web_protected_exact_approval_reconnect_and_partial"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p12/test_console_api.py::test_timeline_audit_and_learning_alias_show_only_owner_goal",
+      "values": {
+        "console_audit_raw_trace_visible": false
+      }
+    },
+    {
+      "test": "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility",
+      "values": {
+        "explicit_inbox_draft_and_one_commit": true,
+        "question_resumed_after_real_worker_restart": true,
+        "escaped_source_rendered_as_text": true,
+        "viewport_widths_exercised": [
+          1440,
+          390,
+          320
+        ],
+        "browser_keyboard_focus_and_reduced_motion": true,
+        "authoritative_notification_read": true,
+        "exact_cross_owner_denial": true
+      }
+    },
+    {
+      "test": "tests/p12/test_owner_console_e2e.py::test_web_protected_exact_approval_reconnect_and_partial",
+      "values": {
+        "exact_action_hashes_reviewed": 2,
+        "stale_hash_and_expired_grant_denied": true,
+        "replay_preserved_one_exact_approval": true,
+        "revoked_pr_no_effect_branch_retained": true,
+        "uncertain_cancel_reconnected_requires_review": true,
+        "actual_scoped_artifact_preview": true,
+        "protected_hash_layout_widths": [
+          320,
+          390
+        ]
+      }
+    }
+  ]
+}

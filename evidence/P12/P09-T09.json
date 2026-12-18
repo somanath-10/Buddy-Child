@@ -1,0 +1,60 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P09-T09",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_13.03",
+    "R5_1.07",
+    "R6_1.02",
+    "F03"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p09/test_learning_delivery.py::test_feed_pages_only_authorized_contiguous_events_and_narrow_exact_ack",
+      "values": {
+        "bounded_two_page_sequences": [
+          1,
+          2
+        ],
+        "unserved_ack_requests_denied": 2,
+        "duplicate_ack_mutated_offset": false
+      }
+    },
+    {
+      "test": "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment",
+      "values": {
+        "feed_direct_sql_denials": 9,
+        "target_streams_authorized": 1,
+        "foreign_streams_returned": 0
+      }
+    }
+  ]
+}

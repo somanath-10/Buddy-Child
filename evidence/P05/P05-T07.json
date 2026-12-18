@@ -1,0 +1,79 @@
+{
+  "runner": "regression",
+  "selection": "P05",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T10:36:47.399947+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P05-T07",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_12.04",
+    "R5_2.01",
+    "K03"
+  ],
+  "collected": 9,
+  "executed": 9,
+  "passed": 9,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p05/test_migration.py::test_no_authority_substitution",
+      "values": {
+        "denied_privilege_substitutions": 73
+      }
+    },
+    {
+      "test": "tests/p05/test_migration.py::test_upgrade_keeps_history_and_closed_defaults",
+      "values": {
+        "preserved_p04_start_commands": 1,
+        "automatic_policy_enrollments": 0
+      }
+    },
+    {
+      "test": "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
+      "values": {
+        "durable_no_effect_proofs": 2,
+        "commit_then_timeout_logical_effects": 1,
+        "transferred_absence_proofs": 0
+      }
+    },
+    {
+      "test": "tests/p05/test_provider.py::test_p05_t07_compose_opt_in_and_runtime_secret_partition",
+      "values": {
+        "executor_host_ports": 0,
+        "executor_internal_networks": 2,
+        "provider_runtime_credential_holders": [
+          "executor"
+        ]
+      }
+    },
+    {
+      "test": "tests/p05/test_provider.py::test_p05_t07_provider_store_acl_and_direct_requests",
+      "values": {
+        "runtime_roles_denied_direct_effect": 8,
+        "authenticated_direct_execute_or_reconcile_404": 3,
+        "unauthorized_effects": 0
+      }
+    }
+  ]
+}

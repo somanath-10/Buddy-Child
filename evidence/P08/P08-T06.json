@@ -1,0 +1,18 @@
+{
+  "id": "P08-T06",
+  "status": "NOT RUN",
+  "mandatory": false,
+  "requirements": [
+    "ENG-P08-T06"
+  ],
+  "collected": 0,
+  "executed": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0,
+  "pytest_exit": null,
+  "reason": "Separate live integration was not authorized or enabled.",
+  "live_calls": 0,
+  "live_credentials_used": false,
+  "observations": []
+}

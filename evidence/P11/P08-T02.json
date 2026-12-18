@@ -1,0 +1,68 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T02",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.06",
+    "R4_3.03"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_git_provider.py::test_p08_exact_readback_after_lost_acks_and_concurrent_duplicates",
+      "values": {
+        "lost_acknowledgements": 2,
+        "logical_effects": 2
+      }
+    },
+    {
+      "test": "tests/p08/test_git_provider.py::test_p08_sealed_git_object_graph",
+      "values": {
+        "source_sha256": "0d1bbc20e9756041ab24e78d281507718cfdee210c2e34a504abd37cad01d516",
+        "provider_base_sha1": "df57df3cd64ab46a1a3507ad0b58cf18271a6944",
+        "provider_child_sha1": "300ff5b01625425a54e0c2bc7d1571aa7ba884b2",
+        "verified_patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d"
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_two_exact_grants_and_recovered_receipts",
+      "values": {
+        "github.publish_branch_hash": "594871360d83671d61248344e4e12442035b98b6bdba80dd0b1295e97c0320df",
+        "github.publish_branch_receipt": "d2db5991c2f34ad3923d465d45ee1260740b5bccd62509abddb9d3508ed6fd09",
+        "github.create_pull_request_hash": "ef7fb73e9a17244949ca63bbbdd3c9b22a2cb0b67e638d0f7a6f129e498d659c",
+        "github.create_pull_request_receipt": "e0f35b30b0fed7d6612ee0c3755e71d65f1594bc70507b1a1ffb50aa74b38898",
+        "history_events_replayed": 113,
+        "sealed_commit": "300ff5b01625425a54e0c2bc7d1571aa7ba884b2",
+        "independent_grants": 2,
+        "writes_after_two_lost_acks": 2
+      }
+    }
+  ]
+}

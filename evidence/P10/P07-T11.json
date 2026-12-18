@@ -1,0 +1,67 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P07-T11",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R4_4.01",
+    "R5_3.03",
+    "F13",
+    "F14"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_artifacts.py::test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume",
+      "values": {
+        "orphan_and_unheld_deleted": 2,
+        "audit_held_retained": 1
+      }
+    },
+    {
+      "test": "tests/p07/test_artifacts.py::test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold",
+      "values": {
+        "durable_liabilities_protected": [
+          "NEEDS_APPROVAL",
+          "UNKNOWN"
+        ],
+        "verified_link_types": 5
+      }
+    },
+    {
+      "test": "tests/p07/test_artifacts.py::test_p07_t11_catalog_exact_digest_and_scope",
+      "values": {
+        "verified_before_registration": [
+          "package",
+          "tool"
+        ]
+      }
+    }
+  ]
+}

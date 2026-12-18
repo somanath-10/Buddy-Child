@@ -1,5 +1,5 @@
-# Architectural decision record (initial proposed decisions)
-P00 reviewed A01–A23 against the source diagram and the V2 closure matrix. All 23 decisions are pending owner review for acceptance and freeze. The proposed P00 versions are recorded in [the gate report](../../evidence/P00-GATE.md). P00 follows the documented stack and authority boundaries. Future-phase decisions retain their documented effective phases.
+# Architectural decision record
+P00 reviewed A01–A23 against the source diagram and the V2 closure matrix. The owner accepted and froze A01–A23 as documented on 17 December 2026 at P00 commit `96ffe1c`. The tested P00 versions are recorded in [the gate report](../../evidence/P00-GATE.md). P00 follows the documented stack and authority boundaries. Future-phase decisions retain their documented effective phases.
 | ADR | Decision | Rationale / downside / revisit trigger |
 |---|---|---|
 | A01 | Modular monolith core; isolated Executor, runner, learner | fewer distributed writes; more deployment isolation than pure monolith; split core only after measured bottleneck |

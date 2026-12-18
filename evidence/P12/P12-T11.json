@@ -1,0 +1,58 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P12-T11",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_5.02",
+    "R4_2.02",
+    "F09"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p12/test_notification_schema.py::test_atomic_notification_capture_reader_role_and_stale_registration",
+      "values": {
+        "priority_zero_created_with_authoritative_question": true,
+        "acknowledgement_never_answered_question": true,
+        "stale_recipient_effects": 0,
+        "unauthorized_sql_denials": 4
+      }
+    },
+    {
+      "test": "tests/p12/test_notifications.py::test_owner_notification_scope_stale_channel_and_read_reconnect",
+      "values": {
+        "provider_effects_after_duplicate": 1,
+        "stale_recipient_prevented_fake_send": true,
+        "reattached_while_no_hints_delivered": true,
+        "read_ack_cannot_authorize": true
+      }
+    }
+  ]
+}

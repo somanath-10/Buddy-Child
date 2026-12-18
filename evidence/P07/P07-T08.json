@@ -1,0 +1,107 @@
+{
+  "runner": "regression",
+  "selection": "P07",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T11:10:08.774354+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P07-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R5_3.02",
+    "F04",
+    "F14"
+  ],
+  "collected": 10,
+  "executed": 10,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_artifacts.py::test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold",
+      "values": {
+        "durable_liabilities_protected": [
+          "NEEDS_APPROVAL",
+          "UNKNOWN"
+        ],
+        "verified_link_types": 5
+      }
+    },
+    {
+      "test": "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+      "values": {
+        "replayed_history_events": 43,
+        "verified_role_artifacts": 2,
+        "encrypted_patch_sha256": "bccfb8a58c315cd1c5ee38f21fd20499c3a740eeef38b5b51fd62d0b75edbf1d",
+        "raw_history_and_log_matches": 0,
+        "publisher_actions": 0
+      }
+    },
+    {
+      "test": "tests/p07/test_final_artifact_readback.py::test_p05_approval_waits_for_exact_provenance_read_even_with_stale_executor",
+      "values": {
+        "blocked_or_failed_read_dispatches": 0,
+        "repaired_approval_fake_dispatches": 1,
+        "corrupted_provenance_final_status": "REQUIRES_REVIEW"
+      }
+    },
+    {
+      "test": "tests/p07/test_final_artifact_readback.py::test_p06_both_proofs_committed_but_corrupt_reviewer_patch_prevents_completion",
+      "values": {
+        "verified_results_before_corruption": 2,
+        "corrupted_patch_final_status": "REQUIRES_REVIEW"
+      }
+    },
+    {
+      "test": "tests/security/test_p07_storage_grants.py::test_fresh_owners_migration_and_audit_types",
+      "values": {
+        "fresh_rls_tables": 7,
+        "typed_audit_events": 51
+      }
+    },
+    {
+      "test": "tests/security/test_p07_storage_grants.py::test_no_effect_retry_requires_reopened_owner_wait_only_for_p07[False]",
+      "values": {
+        "early_retry_approval": "legacy_allowed"
+      }
+    },
+    {
+      "test": "tests/security/test_p07_storage_grants.py::test_no_effect_retry_requires_reopened_owner_wait_only_for_p07[True]",
+      "values": {
+        "early_retry_approval": "denied"
+      }
+    },
+    {
+      "test": "tests/security/test_p07_storage_grants.py::test_service_boundary_and_immutable_columns",
+      "values": {
+        "denied_sql_operations": 164
+      }
+    },
+    {
+      "test": "tests/security/test_p07_storage_grants.py::test_upgrade_preserves_history_and_checks_exact_action_chain",
+      "values": {
+        "preserved_p06_audit_rows": 18,
+        "matching_immutable_links": 5
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P09-T13",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_13.01"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion",
+      "values": {
+        "invalid_outcomes_without_sequence_at_commit": 1,
+        "workflow_completed_without_learner": true,
+        "valid_same_outcome_repair_contiguous": true
+      }
+    },
+    {
+      "test": "tests/p09/test_operational_learning.py::test_rollback_both_after_first_event_and_redeliver_exact_attempt",
+      "values": {
+        "events_and_outcomes_after_real_db_rollback": 0,
+        "eligible_logical_outcomes_after_retry": 2,
+        "duplicate_finalizations_produced_events": 0
+      }
+    }
+  ]
+}

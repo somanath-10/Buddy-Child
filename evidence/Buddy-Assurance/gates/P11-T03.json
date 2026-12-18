@@ -1,0 +1,57 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P11-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "X04"
+  ],
+  "test_nodeids": [
+    "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[bad_label]",
+    "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[dup_id]",
+    "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[future_watermark]",
+    "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[group]",
+    "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[private_fields]",
+    "tests/p11/test_drift.py::test_in_scope_label_poisoning_and_population_shift_deny_shadow_release"
+  ],
+  "collected": 6,
+  "executed": 6,
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p11/test_drift.py::test_in_scope_label_poisoning_and_population_shift_deny_shadow_release",
+      "values": {
+        "matched_predictions_clean": 58,
+        "poison_detected_without_context_shift": true,
+        "shift_total_variation": 1.0,
+        "validation_limits_unchanged": true
+      }
+    }
+  ]
+}

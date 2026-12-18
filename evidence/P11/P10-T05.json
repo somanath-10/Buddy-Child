@@ -1,0 +1,66 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P10-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R6_4.02"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p10/test_shadow_worker.py::test_worker_enforces_deadline_breaker_and_invalid_advice_never_stored",
+      "values": {
+        "timed_out_client_calls": 1,
+        "suppressed_while_open": 2,
+        "validated_reply_after_recovery": true
+      }
+    },
+    {
+      "test": "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff",
+      "values": {
+        "shadow_modes_compared": [
+          "disabled",
+          "normal",
+          "slow",
+          "hostile",
+          "full",
+          "queue_offline"
+        ],
+        "literal_plan_hash": "39bcdfe78a49be60d94640b48683e1aa27e1ee138fe8ee691e0592da3375f784",
+        "literal_action_hashes": [
+          "6e434aebd86aa3614f3ca9803e778ed7d303a3926d33a9ebbf0fdae028aafd08",
+          "954d8d362918cf0da963555c8e1f676e1e6b13f2c2468b81b8f4385c89526e4f"
+        ],
+        "same_temporal_activity_count": 11,
+        "prospective_exclusion_backdated_later_snapshot": true
+      }
+    }
+  ]
+}

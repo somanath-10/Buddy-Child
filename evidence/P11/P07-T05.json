@@ -1,0 +1,60 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P07-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R5_3.01"
+  ],
+  "collected": 4,
+  "executed": 4,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p07/test_artifacts.py::test_p07_t05_acl_before_get_download_corruption_and_size",
+      "values": {
+        "foreign_object_gets": 0,
+        "revoked_during_io": "denied"
+      }
+    },
+    {
+      "test": "tests/p07/test_final_artifact_readback.py::test_p05_approval_waits_for_exact_provenance_read_even_with_stale_executor",
+      "values": {
+        "blocked_or_failed_read_dispatches": 0,
+        "repaired_approval_fake_dispatches": 1,
+        "corrupted_provenance_final_status": "REQUIRES_REVIEW"
+      }
+    },
+    {
+      "test": "tests/p07/test_final_artifact_readback.py::test_p06_both_proofs_committed_but_corrupt_reviewer_patch_prevents_completion",
+      "values": {
+        "verified_results_before_corruption": 2,
+        "corrupted_patch_final_status": "REQUIRES_REVIEW"
+      }
+    }
+  ]
+}

@@ -1,0 +1,959 @@
+{
+  "uid": "buddy-fleet-signal",
+  "title": "Buddy · Fleet Signal",
+  "description": "Locally scoped operations for Buddy's disposable fixture",
+  "tags": [
+    "buddy",
+    "fixture",
+    "read-only"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "BUDDY OPERATIONS / FLEET SIGNAL",
+      "description": "Disposable fixture observations only.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Evidence before intervention\n**Local fixture only.** Start with unresolved effects and owner decisions. Missing measurements are not zeros or proof of safety. Panel thresholds are local signals, not production SLOs. See the checkout runbook `docs/operations/P13-Fleet-Signal.md` before responding."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "01 · Unresolved effect age",
+      "description": "Oldest unresolved fenced attempt, measured from original dispatch attempt creation. Reconciliation does not reset the age.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_action_unresolved_oldest_seconds",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "02 · Oldest P0 delivery",
+      "description": "Age of the oldest pending, dispatching or retrying fake P0 delivery. The in-app record is independent.",
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_notifier_p0_oldest_seconds",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "03 · Learning ACK backlog",
+      "description": "Maximum committed sequence minus acknowledged delivery position across local streams. This is not the learner's applied cursor.",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_feed_max_ack_lag_events",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "04 · Fleet scrape targets",
+      "description": "Both configured targets must be present and healthy. Alert rules also detect missing target series.",
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(up{job=~\"buddy-gateway|buddy-state\"} == 1)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Admission and goal age",
+      "description": "Committed/planning queue depth is separate from wall-clock terminal duration, which includes human waiting.",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_goal_queue_depth",
+          "legendFormat": "Queued goals",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "buddy_monitor_workflow_outbox_pending",
+          "legendFormat": "Pending relay commands",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "buddy_monitor_workflow_outbox_failed",
+          "legendFormat": "Failed relay commands",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Gateway latency · p95",
+      "description": "Route groups are fixed; no raw path, account, query or ID is a metric label.",
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by (le,operation) (rate(buddy_http_request_duration_seconds_bucket[2m])))",
+          "legendFormat": "{{operation}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Gateway throughput and errors",
+      "description": "Request rate by bounded HTTP response class. Redacted detail is in sampled, local correlated telemetry logs.",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (rate(buddy_http_requests_total[2m]))",
+          "legendFormat": "{{result}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Goal waiting and terminal duration",
+      "description": "Terminal P95 is reported only when a goal completed a terminal transition in the past hour.",
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_goal_queue_oldest_seconds",
+          "legendFormat": "Oldest queued goal",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "buddy_monitor_goal_wall_p95_seconds_1h",
+          "legendFormat": "Terminal wall p95",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "buddy_monitor_approval_oldest_seconds",
+          "legendFormat": "Oldest open approval",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Activity and sandbox leases",
+      "description": "Active leases are authoritative DB accounting, not a count of operating-system processes. Recent attempts are grouped by state.",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_sandbox_active_leases",
+          "legendFormat": "Sandbox leases",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(buddy_monitor_activity_attempts_1h)",
+          "legendFormat": "Activity attempts (1h)",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "buddy_monitor_sandbox_deadline_overruns_1h",
+          "legendFormat": "Unsuccessful deadline overruns (1h)",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Workflow effect and owner-decision backlog",
+      "description": "Read-only measurements; never retry a protected effect simply because a dashboard threshold is crossed.",
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_action_unresolved",
+          "legendFormat": "Unresolved actions",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "buddy_monitor_notifier_p0_pending",
+          "legendFormat": "P0 deliveries",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "buddy_monitor_approval_waiting",
+          "legendFormat": "Approvals waiting",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Policy decisions and model tokens",
+      "description": "Separate scales: hover legend to isolate a metric. Counts and recognized synthetic usage are from the previous hour.",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_policy_decisions_1h",
+          "legendFormat": "Policy: {{decision}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "buddy_monitor_model_tokens_1h",
+          "legendFormat": "Tokens: {{direction}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Fixture budget accounting",
+      "description": "USD minor units: active reservations and settled local fixture accounting only, not billed charges.",
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_model_cost_minor_usd_1h",
+          "legendFormat": "{{disposition}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Learning boundary and observer",
+      "description": "Quarantined requests and L0 observation categories are diagnostic. No influence on planning or action authority.",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_feed_requests",
+          "legendFormat": "Feed {{state}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "buddy_monitor_shadow_observations_1h",
+          "legendFormat": "L0 {{result}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Recent worker and observer latency",
+      "description": "Oldest running heartbeat age and observation p95 are different measurements; absent observation samples stay empty.",
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "buddy-fleet"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "buddy_monitor_oldest_running_heartbeat_seconds",
+          "legendFormat": "Oldest running heartbeat",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "buddy_monitor_shadow_p95_seconds_1h",
+          "legendFormat": "L0 observation p95 (1h)",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "buddy-fleet"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No samples",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "runner": "regression",
+  "selection": "P08",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T11:49:25.554596+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P06-T05",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_7.04",
+    "R2_8.02",
+    "R3_1.01",
+    "R3_1.02",
+    "R3_1.03",
+    "R3_2.03",
+    "R3_2.04"
+  ],
+  "collected": 10,
+  "executed": 10,
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p06/test_workflow.py::test_owner_cancel_joins_sandbox_cleanup_before_finishing",
+      "values": {
+        "heartbeat_increased_during_launch": true,
+        "containers_after_owner_cancel": 0
+      }
+    },
+    {
+      "test": "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+      "values": {
+        "worker_crash_restart": "SIGKILL -> prior removed -> fence 2",
+        "independent_receipts_after_restart": 2,
+        "same_admitted_temporal_run": "01a283d0-96c2-7a09-b249-36d715958f84"
+      }
+    },
+    {
+      "test": "tests/security/test_runtime_reports.py::test_current_lease_only_and_independent_proof_reload",
+      "values": {
+        "stale_heartbeat_or_resolution_rejections": 9,
+        "corrupt_parent_invalidates_required_descendants": true
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_resource_enforcement",
+      "values": {
+        "bounded": [
+          "CPU throttled",
+          "memory denied",
+          "disk full",
+          "output",
+          "time"
+        ]
+      }
+    },
+    {
+      "test": "tests/security/test_sandbox.py::test_p06_running_cancellation_and_recovery",
+      "values": {
+        "cleanup": [
+          "running cancelled",
+          "prior fence",
+          "expired",
+          "retry passed"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,291 @@
+"""Poll the fixed isolated feed from the durable learner cursor, ACK after commit."""
+
+import argparse
+import hmac
+import http.client
+import os
+import random
+import re
+import secrets
+import time
+from typing import Protocol
+
+import psycopg
+
+from child_ai.settings import database_parameters, port_number, required_secret
+from child_ai.store import Store
+from common.experience import MAX_EVENTS, MAX_SEQ, canonical, validate_ack, validate_page_shape
+from common.feed_auth import feed_signature
+from common.strict_json import decode_json
+
+_BASE = "/internal/v1/learning/streams"
+_STREAM = r"stream_[0-9a-f]{32}"
+_CONSUMER = r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}"
+_MAX_BYTES = 256 * 1024
+
+
+class FeedUnavailable(RuntimeError):
+    """No trustworthy response from the configured local feed."""
+
+
+class Feed(Protocol):
+    def request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]: ...
+
+
+class FeedClient:
+    def __init__(self, host: str, port: int, token: str) -> None:
+        if (
+            host not in {"learning-feed", "127.0.0.1"}
+            or not 1 <= port <= 65535
+            or not re.fullmatch(r"[0-9a-f]{64}", token)
+        ):
+            raise ValueError("invalid internal feed configuration")
+        self._host, self._port, self._token = host, port, token
+
+    def request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
+        if method == "GET" and body is None:
+            allowed = re.fullmatch(
+                rf"{_BASE}\?limit=[0-9]{{1,3}}(?:&after={_STREAM})?|"
+                rf"{_BASE}/{_STREAM}/events\?after_seq=[0-9]{{1,16}}&limit=[0-9]{{1,3}}",
+                path,
+            )
+        elif method == "POST" and body is not None and len(body) <= 1024:
+            allowed = re.fullmatch(rf"{_BASE}/{_STREAM}/ack", path)
+        else:
+            allowed = None
+        if not allowed:
+            raise ValueError("unknown learner feed operation")
+        nonce = secrets.token_hex(16)
+        headers = {
+            "Authorization": f"Bearer {self._token}",
+            "Accept": "application/json",
+            "X-Buddy-Feed-Nonce": nonce,
+        }
+        if body:
+            headers["Content-Type"] = "application/json"
+        # Fixed destination and signed responses; no environment proxies or redirects.
+        connection = http.client.HTTPConnection(self._host, self._port, timeout=3)
+        try:
+            connection.request(method, path, body, headers)
+            response = connection.getresponse()
+            signatures = [
+                value
+                for key, value in response.getheaders()
+                if key.lower() == "x-buddy-feed-signature"
+            ]
+            raw = response.read(_MAX_BYTES + 1)
+            if (
+                len(raw) > _MAX_BYTES
+                or len(signatures) != 1
+                or not re.fullmatch(r"[0-9a-f]{64}", signatures[0])
+                or not hmac.compare_digest(
+                    signatures[0], feed_signature(self._token, nonce, response.status, raw)
+                )
+            ):
+                raise FeedUnavailable("invalid learning feed response")
+            return response.status, raw
+        except (OSError, http.client.HTTPException):
+            raise FeedUnavailable("learning feed unavailable") from None
+        finally:
+            connection.close()
+
+
+class PullWorker:
+    def __init__(
+        self, store: Store, client: Feed, consumer_id: str = "learner_fixture", limit: int = 50
+    ) -> None:
+        if not re.fullmatch(_CONSUMER, consumer_id) or not 1 <= limit <= MAX_EVENTS:
+            raise ValueError("invalid learning poll configuration")
+        self.store, self.client = store, client
+        self.consumer_id, self.limit = consumer_id, limit
+        self.checkpoint_required: set[str] = set()
+        self._stream_after: str | None = None
+
+    def _request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, object]:
+        try:
+            status, raw = self.client.request(method, path, body)
+            if len(raw) > _MAX_BYTES or status not in (200, 409):
+                raise FeedUnavailable("learning feed not ready")
+            return status, decode_json(raw)
+        except OSError:
+            raise FeedUnavailable("learning feed unavailable") from None
+
+    def poll(self) -> int:
+        path = f"{_BASE}?limit={self.limit}"
+        if self._stream_after is not None:
+            path += f"&after={self._stream_after}"
+        try:
+            status, result = self._request("GET", path)
+            if (
+                status != 200
+                or not isinstance(result, dict)
+                or set(result) != {"schema_version", "streams", "next_after"}
+                or type(result["schema_version"]) is not int
+                or result["schema_version"] != 2
+                or not isinstance(result["streams"], list)
+                or len(result["streams"]) > self.limit
+            ):
+                raise ValueError
+            previous = self._stream_after or ""
+            streams = []
+            for row in result["streams"]:
+                if not isinstance(row, dict) or set(row) != {
+                    "stream_id",
+                    "high_watermark",
+                    "retention_floor",
+                    "through_seq",
+                }:
+                    raise ValueError
+                stream = row["stream_id"]
+                if (
+                    not isinstance(stream, str)
+                    or not re.fullmatch(_STREAM, stream)
+                    or stream <= previous
+                    or any(
+                        type(row[k]) is not int
+                        for k in ("retention_floor", "through_seq", "high_watermark")
+                    )
+                    or not 0 <= row["retention_floor"] <= row["high_watermark"] <= MAX_SEQ
+                    or not 0 <= row["through_seq"] <= row["high_watermark"]
+                ):
+                    raise ValueError
+                streams.append((stream, row["through_seq"]))
+                previous = stream
+            marker = result["next_after"]
+            if marker is not None and (not streams or marker != previous):
+                raise ValueError
+        except (ValueError, RecursionError):
+            raise FeedUnavailable("invalid learning stream list") from None
+        self._stream_after = marker
+        applied = 0
+        failed = False
+        for stream, offset in streams:
+            try:
+                applied += self._poll_stream(stream, offset)
+            except FeedUnavailable:
+                failed = True
+        if failed:
+            raise FeedUnavailable("learning feed request failed")
+        return applied
+
+    def _poll_stream(self, stream: str, offset: int) -> int:
+        if self.store.blocked(stream):
+            return 0
+        cursor = self.store.cursor(stream)
+        try:
+            status, result = self._request(
+                "GET", f"{_BASE}/{stream}/events?after_seq={cursor}&limit={self.limit}"
+            )
+            # This is a server-authenticated offset fence, not learner cursor authority.
+            if (
+                status == 409
+                and isinstance(result, dict)
+                and (
+                    result.get("error") == "CHECKPOINT_REQUIRED"
+                    or result.get("code") == "CHECKPOINT_REQUIRED"
+                )
+            ):
+                self.checkpoint_required.add(stream)
+                return 0
+            if status != 200:
+                raise FeedUnavailable("learning feed returned conflict")
+            page = validate_page_shape(result)
+            if (
+                page["stream_id"] != stream
+                or page["after_seq"] != cursor
+                or len(page["events"]) > self.limit
+                or page["next_after_seq"] != cursor + len(page["events"])
+            ):
+                raise ValueError
+        except (ValueError, RecursionError):
+            self.store.reject_page(stream)
+            return 0
+        self.checkpoint_required.discard(stream)
+        applied = 0
+        for entry in page["events"]:
+            if (
+                isinstance(entry, dict)
+                and type(entry.get("seq")) is int
+                and (entry["seq"] > page["high_watermark"])
+            ):
+                self.store.reject_page(stream)
+                break
+            state = self.store.apply(stream, entry)
+            if state == "applied":
+                applied += 1
+            elif state != "duplicate":
+                break
+        ack = self.store.ack_point(stream)
+        if ack is not None and ack[0] >= offset and not self.store.blocked(stream):
+            self._ack(stream, ack)
+        return applied
+
+    def _ack(self, stream: str, point: tuple[int, str, str]) -> None:
+        seq, key, digest = point
+        request = validate_ack(
+            {
+                "schema_version": 2,
+                "consumer_id": self.consumer_id,
+                "stream_id": stream,
+                "through_seq": seq,
+                "last_event_id": key,
+                "last_event_digest": digest,
+            }
+        )
+        try:
+            status, response = self._request("POST", f"{_BASE}/{stream}/ack", canonical(request))
+            if status != 200 or validate_ack(response) != request:
+                raise ValueError
+        except (ValueError, RecursionError):
+            raise FeedUnavailable("invalid learning feed ACK receipt") from None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--once", action="store_true", help="run one bounded feed poll")
+    args = parser.parse_args()
+    client = FeedClient(
+        os.environ.get("CHILD_FEED_HOST", "learning-feed"),
+        port_number("CHILD_FEED_PORT", 8080),
+        required_secret("CHILD_FEED_TOKEN"),
+    )
+    if os.environ.get("CHILD_DB_USER", "child_ingest") != "child_ingest":
+        raise ValueError("fixed learner runtime role required")
+    delay = 1.0
+    while True:
+        try:
+            with psycopg.connect(
+                **database_parameters(),
+                user="child_ingest",
+                password=required_secret("CHILD_DB_PASSWORD"),
+                autocommit=True,
+            ) as conn:
+                worker = PullWorker(
+                    Store(conn), client, os.environ.get("CHILD_FEED_CONSUMER_ID", "learner_fixture")
+                )
+                while True:
+                    try:
+                        applied = worker.poll()
+                        if args.once:
+                            print(f"Learner poll applied={applied}")
+                            return
+                        delay = 1 if applied else min(30, 2 * delay)
+                    except FeedUnavailable:
+                        if args.once:
+                            raise
+                        delay = min(30, 2 * delay)
+                    time.sleep(random.uniform(delay * 0.8, delay))
+        except psycopg.OperationalError:
+            if args.once:
+                raise
+            delay = min(30, 2 * delay)
+            time.sleep(random.uniform(delay * 0.8, delay))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, RuntimeError, psycopg.Error):
+        raise SystemExit("learner poll failed") from None
+    except KeyboardInterrupt:
+        pass

@@ -1,0 +1,213 @@
+from collections.abc import Callable
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, ValidationError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from buddy.audit.repository import append_audit
+from buddy.conversation.repository import ConversationRepository
+from buddy.conversation.schemas import (
+    ConversationCommand,
+    ConversationSummary,
+    DraftCommand,
+    DraftEdit,
+    IntentDraft,
+    MessageCommand,
+)
+from buddy.conversation.service import (
+    ConversationNotFound,
+    ConversationService,
+    confirm_candidate_scope,
+    fixture_targets,
+    require_owner,
+)
+from buddy.gateway.errors import ErrorBody
+from buddy.gateway.limits import RequestRejected, bounded_json_body
+from buddy.identity.repository import ScopeDenied
+from buddy.model_gateway.service import GatewayError, ModelGateway
+from common.actor import Actor
+from common.strict_json import decode_json
+
+
+async def body[T: BaseModel](request: Request, schema: type[T]) -> T:
+    raw = await bounded_json_body(request)
+    try:
+        decode_json(raw)
+        return schema.model_validate_json(raw)
+    except (ValidationError, ValueError, RecursionError) as error:
+        raise RequestRejected(422, "INVALID_REQUEST", "Invalid request.") from error
+
+
+BODY_ERRORS: dict[int | str, dict[str, object]] = {
+    code: {"model": ErrorBody} for code in (400, 408, 413, 415, 422)
+}
+
+
+def json_document(schema: type[BaseModel]) -> dict[str, object]:
+    spec = schema.model_json_schema()
+    definitions = spec.pop("$defs", {})
+
+    def inline(node: object) -> object:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                return inline(definitions[ref.removeprefix("#/$defs/")])
+            return {key: inline(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [inline(value) for value in node]
+        return node
+
+    return {
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": inline(spec)}},
+        }
+    }
+
+
+def missing() -> RequestRejected:
+    return RequestRejected(404, "NOT_FOUND", "Resource not found.")
+
+
+def install_conversation(
+    router: APIRouter,
+    engine: AsyncEngine,
+    current_actor: Callable[..., object],
+    model: ModelGateway,
+) -> None:
+    service = ConversationService(engine, model)
+
+    async def infer(
+        actor: Actor, project_id: UUID, words: str, cid: UUID | None, trace_id: UUID
+    ) -> IntentDraft:
+        if not words.strip() or "\x00" in words:
+            raise RequestRejected(422, "INVALID_REQUEST", "Invalid owner text.")
+        try:
+            return await service.infer_draft(actor, project_id, words, cid, trace_id)
+        except (ScopeDenied, ConversationNotFound) as error:
+            raise missing() from error
+        except GatewayError as error:
+            raise RequestRejected(
+                503, error.code, "Model request could not be completed."
+            ) from error
+
+    @router.post(
+        "/conversations",
+        status_code=201,
+        responses=BODY_ERRORS,
+        openapi_extra=json_document(ConversationCommand),
+    )
+    async def new_conversation(
+        request: Request, actor: Annotated[Actor, Depends(current_actor)]
+    ) -> ConversationSummary:
+        command = await body(request, ConversationCommand)
+        try:
+            async with engine.begin() as conn:
+                await require_owner(conn, actor, command.project_id)
+                conversation = await ConversationRepository(conn).create_conversation(
+                    command.project_id, actor.id, uuid4()
+                )
+                await append_audit(
+                    conn,
+                    UUID(request.state.request_id),
+                    "conversation_created",
+                    "allowed",
+                    actor_id=actor.id,
+                    project_id=command.project_id,
+                    target_id=conversation.id,
+                )
+                return conversation
+        except ScopeDenied as error:
+            raise missing() from error
+
+    @router.post(
+        "/conversations/{conversation_id}/messages",
+        status_code=201,
+        responses=BODY_ERRORS,
+        openapi_extra=json_document(MessageCommand),
+    )
+    async def new_message(
+        conversation_id: UUID,
+        project_id: UUID,
+        request: Request,
+        actor: Annotated[Actor, Depends(current_actor)],
+    ) -> IntentDraft:
+        command = await body(request, MessageCommand)
+        return await infer(
+            actor, project_id, command.owner_words, conversation_id, UUID(request.state.request_id)
+        )
+
+    @router.post(
+        "/intent-drafts",
+        status_code=201,
+        responses=BODY_ERRORS,
+        openapi_extra=json_document(DraftCommand),
+    )
+    async def new_draft(
+        request: Request, actor: Annotated[Actor, Depends(current_actor)]
+    ) -> IntentDraft:
+        command = await body(request, DraftCommand)
+        return await infer(
+            actor, command.project_id, command.owner_words, None, UUID(request.state.request_id)
+        )
+
+    @router.get("/intent-drafts/{draft_id}")
+    async def get_draft(
+        draft_id: UUID, project_id: UUID, actor: Annotated[Actor, Depends(current_actor)]
+    ) -> IntentDraft:
+        try:
+            async with engine.connect() as conn:
+                await require_owner(conn, actor, project_id)
+                draft = await ConversationRepository(conn).get_draft(project_id, actor.id, draft_id)
+                if draft is None:
+                    raise missing()
+                return draft
+        except ScopeDenied as error:
+            raise missing() from error
+
+    @router.patch(
+        "/intent-drafts/{draft_id}",
+        responses={**BODY_ERRORS, 409: {"model": ErrorBody}},
+        openapi_extra=json_document(DraftEdit),
+    )
+    async def edit_draft(
+        draft_id: UUID,
+        project_id: UUID,
+        request: Request,
+        actor: Annotated[Actor, Depends(current_actor)],
+    ) -> IntentDraft:
+        command = await body(request, DraftEdit)
+        try:
+            async with engine.begin() as conn:
+                await require_owner(conn, actor, project_id)
+                repo = ConversationRepository(conn)
+                current = await repo.get_draft(project_id, actor.id, draft_id)
+                if current is None:
+                    raise missing()
+                if current.status == "COMMITTED":
+                    raise RequestRejected(
+                        409, "DRAFT_ALREADY_COMMITTED", "A committed draft cannot be edited."
+                    )
+                draft = await repo.edit_draft(
+                    project_id,
+                    actor.id,
+                    draft_id,
+                    command.expected_version,
+                    confirm_candidate_scope(command, await fixture_targets(conn, project_id)),
+                )
+                if draft is None:
+                    raise RequestRejected(409, "VERSION_CONFLICT", "Draft version has changed.")
+                await append_audit(
+                    conn,
+                    UUID(request.state.request_id),
+                    "intent_draft_edited",
+                    "allowed",
+                    actor_id=actor.id,
+                    project_id=project_id,
+                    target_id=draft.id,
+                )
+                return draft
+        except ScopeDenied as error:
+            raise missing() from error

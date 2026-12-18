@@ -1,0 +1,69 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P09-T08",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_13.03",
+    "R5_1.07",
+    "R6_1.01",
+    "F03"
+  ],
+  "test_nodeids": [
+    "tests/p09/test_feed_boundary.py::test_feed_authenticates_exact_response_nonce_status_and_bytes",
+    "tests/p09/test_feed_boundary.py::test_feed_rejects_unauthenticated_ambiguous_and_out_of_scope_requests",
+    "tests/p09/test_feed_boundary.py::test_feed_validation_rolls_back_unsendable_page_and_shaped_ack",
+    "tests/p09/test_learning_delivery.py::test_feed_pages_only_authorized_contiguous_events_and_narrow_exact_ack",
+    "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p09/test_learning_delivery.py::test_feed_pages_only_authorized_contiguous_events_and_narrow_exact_ack",
+      "values": {
+        "bounded_two_page_sequences": [
+          1,
+          2
+        ],
+        "unserved_ack_requests_denied": 2,
+        "duplicate_ack_mutated_offset": false
+      }
+    },
+    {
+      "test": "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment",
+      "values": {
+        "feed_direct_sql_denials": 9,
+        "target_streams_authorized": 1,
+        "foreign_streams_returned": 0
+      }
+    }
+  ]
+}

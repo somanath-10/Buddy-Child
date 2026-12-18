@@ -10,26 +10,27 @@
 | Chaos | Deterministically inject crashes and timeouts at before/after transaction, start, dispatch, ACK, cursor, approval; verify state and effects |
 | Evaluation | Frozen test cases for structured output, plan validity, decision quality, regression tests; offline learner metrics |
 | Load | Reproducible fixture model, queue latency, throughput, saturation, backpressure; record hardware |
-## Standard commands (to be implemented P00, expanded by phase)
-```bash
+## Standard commands
+```sh
 make bootstrap
-make dev-up
-make migrate
-make lint
-make typecheck
-make test-unit
-make test-integration
-make test-contract
-make test-regression
-make check
-# Implement test-phase to select gate tests via registered test IDs.
+make lint typecheck check-package
+make test-gate GATE=P00-T01
 make test-phase PHASE=P00
-# Later targets: make test-security, test-chaos, test-e2e, test-load,
-# learner-eval, workflow-replay, backup-test (document exact invocation).
+make test-regression THROUGH=P00
+make check THROUGH=P00
 ```
-Commands are a contract for Codex to implement; not runnable from the documentation ZIP. Use named test markers and IDs so phase selection can be explicit; all prior tests are regression suite. Avoid tests dependent on wall-clock sleep; use fake clocks/time-skipping timers where valid.
+
+Replace P00 with the intended phase after preparing its fixtures. Use the registered
+gate IDs for chaos, browser/native, load, and restore checks; do not assume there are
+separate Make targets for those suites. The Makefile also exposes marker suites with
+`test-unit`, `test-integration`, `test-contract`, and `test-security`. Portable CI uses
+`make ci-portable` through P11, not a full release. Bare `make check` selects the P13
+regression by default. The [release workflow](P13-Local-Release.md) additionally binds
+the exact prepared images to an independent scan and same-run records.
+
+Avoid tests dependent on wall-clock sleep; use fake clocks or time-skipping timers where valid.
 ## V2 required checkpoint catalog
-Read V2-Test-Checkpoint-Catalog.md: 159 test IDs, preconditions, E01–E12 end-to-end walkthroughs and gate command contract. Use traceability/gates.json for exact gate selection; test-gate must fail on missing/zero tests. Source requirements and audit fixes linked in traceability/requirements.json. Do not confuse reference semantic fixtures with application tests.
+Read the [checkpoint catalog](V2-Test-Checkpoint-Catalog.md): 159 test IDs, preconditions, E01–E12 end-to-end walkthroughs and gate command contract. Use traceability/gates.json for exact gate selection; test-gate must fail on missing/zero tests. Source requirements and audit fixes linked in traceability/requirements.json. Do not confuse reference semantic fixtures with application tests.
 ## Universal gate
 - All mandatory acceptance tests actually run and pass. Optional live tests clearly marked NOT RUN; capability stays disabled.
 - Lint, type checks, unit/integration/contract tests, migration fresh + prior baseline upgrade, security negative tests and all previous phase tests pass.

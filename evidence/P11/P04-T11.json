@@ -1,0 +1,55 @@
+{
+  "runner": "regression",
+  "selection": "P11",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:55:36.994115+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P04-T11",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_6.06",
+    "R2_8.06",
+    "K02",
+    "X01"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_one_waiting_goal_expires_without_stalling_another",
+      "values": {
+        "waiting_goal_outcome": "EXPIRED / FAILED, no tasks dispatched",
+        "other_goal_outcome": "COMPLETED, 7 independent verified tasks"
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_two_goals_have_independent_four_slot_limits",
+      "values": {
+        "peak_db_attempts_971436a7-22c1-4004-b1dc-fc9efb75c950": 4,
+        "peak_db_attempts_72bc1165-93f2-4c10-a078-eb3e01ff6a90": 4
+      }
+    }
+  ]
+}

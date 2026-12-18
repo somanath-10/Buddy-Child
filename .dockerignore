@@ -8,7 +8,27 @@
 !migrations/
 !migrations/buddy/
 !migrations/buddy/**
+!migrations/child_ai/
+!migrations/child_ai/**
 **/__pycache__
 !infrastructure/
 !infrastructure/compose/
 !infrastructure/compose/uv-requirements.txt
+!infrastructure/proxy/
+!infrastructure/proxy/Dockerfile
+!infrastructure/proxy/nginx.conf
+!infrastructure/proxy/local.conf
+!infrastructure/proxy/gateway.locations
+!infrastructure/proxy/rate-limit.conf
+
+# Later exclusions take precedence over the source and migration allowlists.
+**/.DS_Store
+**/._*
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key
+**/*.token
+**/.secrets
+**/tokens

@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "owner_words": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Owner Words",
+      "type": "string"
+    },
+    "project_id": {
+      "format": "uuid",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "conversation_id": {
+      "format": "uuid",
+      "title": "Conversation Id",
+      "type": "string"
+    },
+    "actor_id": {
+      "format": "uuid",
+      "title": "Actor Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 2
+    }
+  },
+  "required": [
+    "owner_words",
+    "project_id",
+    "id",
+    "conversation_id",
+    "actor_id",
+    "schema_version"
+  ],
+  "title": "ConversationMessage",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

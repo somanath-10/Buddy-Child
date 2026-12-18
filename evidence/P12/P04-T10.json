@@ -1,0 +1,57 @@
+{
+  "runner": "regression",
+  "selection": "P12",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T13:18:27.441577+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P04-T10",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_8.06",
+    "R2_9.02",
+    "R2_9.03",
+    "F10"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_relay.py::test_lost_start_and_signal_ack_with_dropped_hints",
+      "values": {
+        "reconciled_run_id": "01a2841f-6802-7bdf-98d3-4b74db262b36",
+        "workflow_id": "goal:cb0d3ca6-bfc2-4e56-91ed-c7a2aceedd2e",
+        "start_events": 1,
+        "signal_events": 1
+      }
+    },
+    {
+      "test": "tests/p04/test_relay_redrive.py::test_lost_final_start_and_cancel_ack_reconcile_same_run",
+      "values": {
+        "manual_redrive_run_id": "01a2841f-792e-7717-82b4-61cad36c5468",
+        "signal_events": 1
+      }
+    }
+  ]
+}

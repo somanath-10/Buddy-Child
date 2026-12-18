@@ -1,0 +1,215 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P13-T11",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_5.03",
+    "R7_1.01",
+    "R7_4.01",
+    "X01"
+  ],
+  "test_nodeids": [
+    "tests/p13/test_load.py::test_p13_t04_temporal_pressure_admission_cap_and_exact_retry",
+    "tests/p13/test_pressure_safety.py::test_p13_t11_exact_fenced_targets_at_pressure",
+    "tests/p13/test_pressure_safety.py::test_p13_t11_p0_while_progress_coalesces_and_p1_waits"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p13/test_load.py::test_p13_t04_temporal_pressure_admission_cap_and_exact_retry",
+      "values": {
+        "temporal_pressure": {
+          "1": {
+            "manifest_workflows": 1,
+            "queued_before_worker": 1,
+            "admission": {
+              "requests": 1,
+              "statuses": {
+                "202": 1
+              },
+              "requests_per_second": 107.21,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 9.26,
+              "p95_ms": 9.26,
+              "p99_ms": 9.26
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 195.81,
+              "p95_ms": 195.81,
+              "p99_ms": 195.81
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 121.91,
+              "p95_ms": 121.91,
+              "p99_ms": 121.91
+            },
+            "workflow_throughput_per_second": 5.11,
+            "relay_admission_seconds": 0.029,
+            "workflow_errors": 0,
+            "offline_observer": null,
+            "db_connections_peak_sampled": 3,
+            "db_active_peak_sampled": 0,
+            "harness_cpu_seconds": 0.059,
+            "harness_pid_high_water_rss_MiB": 214.88
+          },
+          "5": {
+            "manifest_workflows": 5,
+            "queued_before_worker": 5,
+            "admission": {
+              "requests": 5,
+              "statuses": {
+                "202": 5
+              },
+              "requests_per_second": 143.73,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 26.28,
+              "p95_ms": 34.27,
+              "p99_ms": 34.27
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 573.94,
+              "p95_ms": 580.52,
+              "p99_ms": 580.52
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 248.38,
+              "p95_ms": 263.2,
+              "p99_ms": 263.2
+            },
+            "workflow_throughput_per_second": 8.61,
+            "relay_admission_seconds": 0.056,
+            "workflow_errors": 0,
+            "offline_observer": null,
+            "db_connections_peak_sampled": 8,
+            "db_active_peak_sampled": 2,
+            "harness_cpu_seconds": 0.252,
+            "harness_pid_high_water_rss_MiB": 214.88
+          },
+          "20": {
+            "manifest_workflows": 20,
+            "queued_before_worker": 20,
+            "admission": {
+              "requests": 20,
+              "statuses": {
+                "202": 20
+              },
+              "requests_per_second": 180.09,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 66.28,
+              "p95_ms": 105.5,
+              "p99_ms": 108.92
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 2538.25,
+              "p95_ms": 2993.41,
+              "p99_ms": 3009.86
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 1170.4,
+              "p95_ms": 1794.48,
+              "p99_ms": 1851.5
+            },
+            "workflow_throughput_per_second": 6.64,
+            "relay_admission_seconds": 0.298,
+            "workflow_errors": 0,
+            "offline_observer": null,
+            "db_connections_peak_sampled": 8,
+            "db_active_peak_sampled": 2,
+            "harness_cpu_seconds": 1.132,
+            "harness_pid_high_water_rss_MiB": 214.88
+          },
+          "50": {
+            "manifest_workflows": 50,
+            "queued_before_worker": 50,
+            "admission": {
+              "requests": 50,
+              "statuses": {
+                "202": 50
+              },
+              "requests_per_second": 126.13,
+              "unexpected_error_fraction": 0.0,
+              "p50_ms": 300.48,
+              "p95_ms": 384.61,
+              "p99_ms": 392.89
+            },
+            "settled_workflow_latency": {
+              "p50_ms": 11319.82,
+              "p95_ms": 11650.37,
+              "p99_ms": 11657.8
+            },
+            "commit_to_first_attempt_latency": {
+              "p50_ms": 5450.8,
+              "p95_ms": 8771.79,
+              "p99_ms": 8813.03
+            },
+            "workflow_throughput_per_second": 4.29,
+            "relay_admission_seconds": 1.117,
+            "workflow_errors": 0,
+            "offline_observer": {
+              "retained_intents": 4,
+              "dropped_intents": 96
+            },
+            "db_connections_peak_sampled": 8,
+            "db_active_peak_sampled": 2,
+            "harness_cpu_seconds": 2.719,
+            "harness_pid_high_water_rss_MiB": 214.88
+          }
+        },
+        "outstanding_project_cap": 50,
+        "saturated_exact_replay_stable": true,
+        "sandbox_workloads_separate": true
+      }
+    },
+    {
+      "test": "tests/p13/test_pressure_safety.py::test_p13_t11_exact_fenced_targets_at_pressure",
+      "values": {
+        "concurrent_contention_elapsed_ms": 213.01,
+        "same_target_unauthorized_contenders": 1,
+        "same_action_redeliveries": 8,
+        "independent_synthetic_targets": 2,
+        "fake_effects_per_exact_action": 1,
+        "duplicate_or_unauthorized_fake_effects": 0
+      }
+    },
+    {
+      "test": "tests/p13/test_pressure_safety.py::test_p13_t11_p0_while_progress_coalesces_and_p1_waits",
+      "values": {
+        "in_app_progress_events": 480,
+        "coalesced_progress_notices": 12,
+        "dedicated_p0_target_ms": 1000,
+        "p0_dispatch_under_pressure_ms": 6.69,
+        "cold_notifier_pool_readiness_ms": 16.41,
+        "p0_dispatched_before_p1_release": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "runner": "regression",
+  "selection": "P09",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:13:24.826394+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P08-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_12.03",
+    "R4_3.03",
+    "R5_1.06"
+  ],
+  "collected": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p08/test_executor.py::test_lost_branch_and_pr_replies_two_workers_exact_read_only",
+      "values": {
+        "lost_ack_effects": 2,
+        "exact_readbacks": 2,
+        "workers": 2
+      }
+    },
+    {
+      "test": "tests/p08/test_git_provider.py::test_p08_exact_readback_after_lost_acks_and_concurrent_duplicates",
+      "values": {
+        "lost_acknowledgements": 2,
+        "logical_effects": 2
+      }
+    },
+    {
+      "test": "tests/p08/test_github_workflow.py::test_two_exact_grants_and_recovered_receipts",
+      "values": {
+        "github.publish_branch_hash": "6bbb85e69d350455156881d561afdf79972ac6d1f0608d25bbe5283e905ec947",
+        "github.publish_branch_receipt": "ce53fe2736222f86b640702407d10fb702671f3e3f1975cfcdc171b5d96855e0",
+        "github.create_pull_request_hash": "8720893acec847495688939d88241923d68c0944c17ec7dcd532755d3e322c44",
+        "github.create_pull_request_receipt": "8733d7ad1534cf9aa0dfe0522be3ed8529119b18f0095988e2e4273796ee1ea3",
+        "history_events_replayed": 113,
+        "sealed_commit": "300ff5b01625425a54e0c2bc7d1571aa7ba884b2",
+        "independent_grants": 2,
+        "writes_after_two_lost_acks": 2
+      }
+    }
+  ]
+}

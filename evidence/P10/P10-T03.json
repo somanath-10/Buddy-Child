@@ -1,0 +1,56 @@
+{
+  "runner": "regression",
+  "selection": "P10",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T12:42:24.364815+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P10-T03",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R6_2.03",
+    "R6_3.02"
+  ],
+  "collected": 2,
+  "executed": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p10/test_snapshots.py::test_p10_corrupt_model_never_publishes",
+      "values": {
+        "corrupted_counts_rejected": true,
+        "prior_version_remained_active": true
+      }
+    },
+    {
+      "test": "tests/p10/test_snapshots.py::test_p10_snapshot_replay_rollback_and_correction_fence",
+      "values": {
+        "replayed_exact_watermark": 3,
+        "deterministic_model_and_state_hashes": true,
+        "publication_rejected_before_commit": true,
+        "post_commit_visibility_receipt": true,
+        "post_tombstone_prior_model_rejected": true
+      }
+    }
+  ]
+}

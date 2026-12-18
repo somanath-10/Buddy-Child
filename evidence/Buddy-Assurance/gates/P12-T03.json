@@ -1,0 +1,46 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:51:48.004649+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "aeeb4556eb755d9ba00ec6a9c2e777b8b8210d67bd759c53fa1b5b43f1f32963",
+  "release_source_unchanged": true,
+  "id": "P12-T03",
+  "status": "FAIL",
+  "mandatory": true,
+  "requirements": [
+    "R1_1.01",
+    "R1_1.02",
+    "R2_1.01",
+    "R2_1.02",
+    "R4_2.01"
+  ],
+  "test_nodeids": [
+    "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "observations": []
+}

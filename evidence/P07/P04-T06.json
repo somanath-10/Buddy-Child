@@ -1,0 +1,123 @@
+{
+  "runner": "regression",
+  "selection": "P07",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T11:10:08.774354+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 0,
+  "id": "P04-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_8.01",
+    "R2_8.05",
+    "R2_9.03",
+    "R5_1.04",
+    "K02"
+  ],
+  "collected": 18,
+  "executed": 18,
+  "passed": 18,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_current_workflow_api.py::test_current_commit_atomically_creates_one_start_and_does_not_backfill",
+      "values": {
+        "atomic_new_goal_start_count": 1,
+        "start_backfill_count": 0
+      }
+    },
+    {
+      "test": "tests/p04/test_reconcile.py::test_rotating_reconciliation_preserves_evidence_and_only_marks_exact_unconfirmed_runs",
+      "values": {
+        "reconciliation_page_size": 2,
+        "preserved_verified_results": 1
+      }
+    },
+    {
+      "test": "tests/p04/test_relay.py::test_lost_start_and_signal_ack_with_dropped_hints",
+      "values": {
+        "reconciled_run_id": "01a283ad-ce5e-7389-83da-c195cf39f892",
+        "workflow_id": "goal:a9174697-09af-49c6-b614-6084feb86fa5",
+        "start_events": 1,
+        "signal_events": 1
+      }
+    },
+    {
+      "test": "tests/p04/test_relay_redrive.py::test_lost_final_start_and_cancel_ack_reconcile_same_run",
+      "values": {
+        "manual_redrive_run_id": "01a283ad-e262-7128-95cd-ef8d35173564",
+        "signal_events": 1
+      }
+    },
+    {
+      "test": "tests/p04/test_worker_admission.py::test_replacement_with_matching_memo_and_workflow_id_cannot_run",
+      "values": {
+        "admitted_run_id": "01a283ad-ead1-7569-a3b0-709f21da9bce",
+        "rejected_run_id": "01a283ad-eaea-7ab4-8d7c-c95bd1258f8f"
+      }
+    },
+    {
+      "test": "tests/p04/test_worker_admission.py::test_worker_waits_for_lost_relay_ack_then_uses_same_run",
+      "values": {
+        "admitted_run_id": "01a283ad-e493-72de-b225-fc8e3afe1d9f"
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_contracts.py::test_compatibility_with_prior_v1_history",
+      "values": {
+        "archived_history_events_replayed": 43
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_foreign_start_rejected_before_any_activity[missing-memo]",
+      "values": {
+        "foreign_start": "missing memo",
+        "foreign_scheduled_activities": 0
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_foreign_start_rejected_before_any_activity[wrong-memo]",
+      "values": {
+        "foreign_start": "wrong memo",
+        "foreign_scheduled_activities": 0
+      }
+    },
+    {
+      "test": "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+      "values": {
+        "workflow_id": "goal:dcb9843f-33d8-46dc-ab6f-f9cdbf847259",
+        "same_run_before_after": "01a283ad-ec17-7398-937e-4c992d719166",
+        "before_kill_after_restart": "RUNNING verify ACK pending -> COMPLETED",
+        "verify_temporal_attempts": 2,
+        "unchanged_distinct_verified_effects": 2,
+        "history_events_replayed": 45
+      }
+    },
+    {
+      "test": "tests/security/test_workflow_grants.py::test_upgrade_preserves_unenrolled_goals_and_limits_writers",
+      "values": {
+        "historical_goal_worker_visible": false,
+        "verified_runtime_logins": "gateway, worker, relay"
+      }
+    }
+  ]
+}

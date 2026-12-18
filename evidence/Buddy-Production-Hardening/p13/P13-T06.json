@@ -1,0 +1,100 @@
+{
+  "runner": "phase",
+  "selection": "P13",
+  "command": [
+    "python3",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T16:21:08.452930+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": null,
+  "release_source_unchanged": null,
+  "release_candidate_sha256": null,
+  "release_scan_snapshot_sha256": null,
+  "id": "P13-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R7_3.01",
+    "R7_4.01"
+  ],
+  "test_nodeids": [
+    "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+    "tests/p13/test_release_evidence.py::test_p13_t06_signed_fixture_has_no_release_authority",
+    "tests/p13/test_release_evidence.py::test_release_prep_inputs_copy_exact_report_and_refuse_changed_or_reused_bundle",
+    "tests/p13/test_signal_desk_launcher.py::test_launcher_retains_one_private_project_and_blocks_remote_context",
+    "tests/test_foundation.py::test_p13_t06_fresh_pinned_images_and_nondestructive_recreate"
+  ],
+  "collected": 5,
+  "executed": 5,
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+      "values": {
+        "workflow_id": "goal:fccf0e5f-1a73-4bd0-a560-809a5c0e7fad",
+        "same_run_before_after": "01a284cb-a744-7e63-9e18-e35d25e49e46",
+        "before_kill_after_restart": "RUNNING verify ACK pending -> COMPLETED",
+        "verify_temporal_attempts": 2,
+        "unchanged_distinct_verified_effects": 2,
+        "history_events_replayed": 47
+      }
+    },
+    {
+      "test": "tests/p13/test_signal_desk_launcher.py::test_launcher_retains_one_private_project_and_blocks_remote_context",
+      "values": {
+        "launcher_remote_docker_attempts": 0
+      }
+    },
+    {
+      "test": "tests/test_foundation.py::test_p13_t06_fresh_pinned_images_and_nondestructive_recreate",
+      "values": {
+        "actual_local_runtime_images": {
+          "foundation": {
+            "local_id": "sha256:840a4b0cbe3167ff85b9a9579d5e6a70abdea3bde05b3b90b392f00203eeee94",
+            "descriptor_digest": "sha256:840a4b0cbe3167ff85b9a9579d5e6a70abdea3bde05b3b90b392f00203eeee94",
+            "sbom_sha256": "521975c8ff6b9681468895c6187cc1cc1c647b35a6c0bca1dd2ea3d23a5dd9e7",
+            "components": 145
+          },
+          "learner": {
+            "local_id": "sha256:a3736719095cdb51e0d8de3899b54fe7d035d39149ba4d21f4992b0eb31a0796",
+            "descriptor_digest": "sha256:a3736719095cdb51e0d8de3899b54fe7d035d39149ba4d21f4992b0eb31a0796",
+            "sbom_sha256": "a00009ca07454630a1f4c9d4ace400a52c94ec9eab9822340ccd158de257d23e",
+            "components": 144
+          },
+          "edge": {
+            "local_id": "sha256:72ab7b9201a7357a78dd8f070cad1f20bd127f7f6508c0e63596f80eb9cbaf2b",
+            "descriptor_digest": "sha256:72ab7b9201a7357a78dd8f070cad1f20bd127f7f6508c0e63596f80eb9cbaf2b",
+            "sbom_sha256": "f0eb82a8f2aee2a8e19972fffdb40de5a1c5b78f71a93aece4f58676aa5b7f24",
+            "components": 18
+          },
+          "sandbox": {
+            "local_id": "sha256:cfadb268660b3f3a3fa2d6e2ac7559d4b0bbd5b60636272eda5653183cd74f4c",
+            "descriptor_digest": "sha256:cfadb268660b3f3a3fa2d6e2ac7559d4b0bbd5b60636272eda5653183cd74f4c",
+            "sbom_sha256": "30e999761cd90a6112763924b9ca76535a870458f5c7ff155eca1ceb2bf53319",
+            "components": 105
+          }
+        },
+        "recreated_pinned_gateway_preserved_goal": true,
+        "database_downgraded": false
+      }
+    }
+  ]
+}

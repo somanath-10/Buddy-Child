@@ -1,0 +1,43 @@
+groups:
+  - name: buddy_fleet_local
+    rules:
+      - alert: BuddyTelemetryUnavailable
+        expr: up{job=~"buddy-gateway|buddy-state"} == 0 or absent(up{job="buddy-gateway"}) or absent(up{job="buddy-state"})
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: A Buddy telemetry scrape is unavailable
+          description: Check the local telemetry target or its read-only identity. Missing data is not zero or evidence of a safe release.
+          runbook: docs/operations/P13-Fleet-Signal.md#telemetry-unavailable
+      - alert: BuddyUnresolvedAction
+        expr: buddy_monitor_action_unresolved_oldest_seconds > 30
+        for: 15s
+        labels: {severity: critical}
+        annotations:
+          summary: A protected effect remains unresolved
+          description: Inspect the fenced attempt, quarantine the exact target, and reconcile by approved read-back. Do not resend, delete, or assert cancellation.
+          runbook: docs/operations/P13-Fleet-Signal.md#unresolved-protected-effect
+      - alert: BuddyP0DeliveryDelayed
+        expr: buddy_monitor_notifier_p0_oldest_seconds > 1
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: A priority owner notification is aging
+          description: Inspect the reserved P0 lane and its fake delivery lease. Use the durable in-app question or exact approval; never treat a notification as a decision.
+          runbook: docs/operations/P13-Fleet-Signal.md#owner-decision-delay
+      - alert: BuddyLearningAckBacklog
+        expr: buddy_monitor_feed_max_ack_lag_events > 20
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: The fixture learner's delivery acknowledgements trail the committed feed
+          description: Inspect the learner's durable cursor separately. Restore or replay an approved checkpoint if needed; never forge an ACK or pause core work just for advice.
+          runbook: docs/operations/P13-Fleet-Signal.md#learning-ack-backlog
+      - alert: BuddyGoalAdmissionDelay
+        expr: buddy_monitor_goal_queue_oldest_seconds > 30
+        for: 20s
+        labels: {severity: warning}
+        annotations:
+          summary: A committed or planning fixture goal has waited over 30 seconds
+          description: Inspect relay and planner availability. Reconcile stale starts; do not issue a second goal commit.
+          runbook: docs/operations/P13-Fleet-Signal.md#goal-admission-delay

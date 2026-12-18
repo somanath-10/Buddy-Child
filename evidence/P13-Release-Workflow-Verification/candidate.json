@@ -1,0 +1,30 @@
+{
+  "local_tag_prefix": "buddy-p13-candidate-6fe0f54c11e34355b8346fe67aca9201",
+  "release_source_sha256": "98a23a41e6ec242059298617099b0e224d836e56d97043ea7e49568da7e8a6ab",
+  "runtime": {
+    "edge": {
+      "components": 71,
+      "descriptor_digest": "sha256:8f5273d623fcc4ec55453811690217abf9100f346d003d805ace634df98281a2",
+      "local_id": "sha256:8f5273d623fcc4ec55453811690217abf9100f346d003d805ace634df98281a2",
+      "sbom_sha256": "aef9bc6819d8a91b79b257550fa19ba897dbce49dec47ab9cb61240b03401792"
+    },
+    "foundation": {
+      "components": 145,
+      "descriptor_digest": "sha256:a90ff50c87b8721d7a2b3fbdcce99ff22602bf91ef29daaf650e3456f0a5faa6",
+      "local_id": "sha256:a90ff50c87b8721d7a2b3fbdcce99ff22602bf91ef29daaf650e3456f0a5faa6",
+      "sbom_sha256": "727b13f554f8147c33c1e0c73635ec8cb60001d21a0e0d9ec59c2fc2a716a86e"
+    },
+    "learner": {
+      "components": 144,
+      "descriptor_digest": "sha256:7ff606e6ed47a17b8bd5b05ba7a218c7f7e11de012d815a92592fd07822fd6fc",
+      "local_id": "sha256:7ff606e6ed47a17b8bd5b05ba7a218c7f7e11de012d815a92592fd07822fd6fc",
+      "sbom_sha256": "2a8ddc681367e35bbb7dc6022f3b861c362a9ef866be4f18244a7e26f4ff2aaa"
+    },
+    "sandbox": {
+      "components": 105,
+      "descriptor_digest": "sha256:17d84d704c20500846fb15920b6e13d43f64e2dd6c321062b40374e7734548cb",
+      "local_id": "sha256:17d84d704c20500846fb15920b6e13d43f64e2dd6c321062b40374e7734548cb",
+      "sbom_sha256": "e9e32e7b40342288509e1e51cd9012e7df9b8e989e31c201a40f40ea649bc463"
+    }
+  }
+}

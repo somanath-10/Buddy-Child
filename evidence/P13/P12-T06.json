@@ -1,0 +1,53 @@
+{
+  "runner": "regression",
+  "selection": "P13",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "--strict-config",
+    "--strict-markers",
+    "-q",
+    "-ra",
+    "--tb=short",
+    "-c",
+    "pyproject.toml",
+    "tests"
+  ],
+  "timestamp_utc": "2026-12-17T14:20:32.418759+00:00",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "fake_adapters": true,
+  "protected_writes": false,
+  "learner_l0": false,
+  "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
+  "pytest_exit": 1,
+  "release_source_sha256": "2609637163b022b491083124faff8f7ea61f9410d18d5a75b1dd827c10a5536c",
+  "release_source_unchanged": true,
+  "id": "P12-T06",
+  "status": "PASS",
+  "mandatory": true,
+  "requirements": [
+    "R2_5.02",
+    "R2_5.03",
+    "R4_2.02"
+  ],
+  "test_nodeids": [
+    "tests/p12/test_notifications.py::test_notification_lost_ack_restart_and_bounded_offline_notice"
+  ],
+  "collected": 1,
+  "executed": 1,
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "observations": [
+    {
+      "test": "tests/p12/test_notifications.py::test_notification_lost_ack_restart_and_bounded_offline_notice",
+      "values": {
+        "physical_fake_effects_after_lost_ack": 1,
+        "attempts_after_definite_outage": 3,
+        "in_app_fallback_after_exhaustion": true
+      }
+    }
+  ]
+}

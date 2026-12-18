@@ -4,11 +4,16 @@ version = "0.1.0"
 requires-python = ">=3.12.13,<3.13"
 dependencies = [
     "alembic==1.20.1",
+    "cryptography==51.0.1",
     "fastapi==0.168.1",
+    "minio==7.2.20",
+    "opentelemetry-sdk==1.46.1",
     "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "pyjwt==2.15.1",
     "sqlalchemy[asyncio]==2.0.48",
+    "temporalio==1.38.0",
     "uvicorn==0.58.0",
 ]
 
@@ -27,7 +32,7 @@ requires = ["uv_build==0.11.3"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = ["buddy", "common"]
+module-name = ["agent_runtime", "buddy", "child_ai", "common", "executor", "fixture_launcher", "integrations"]
 
 [tool.uv]
 required-version = "==0.11.3"
@@ -43,7 +48,9 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "migrations/buddy", "scripts/run_gates.py", "scripts/local_env.py"]
+files = ["src", "migrations/buddy", "scripts/run_gates.py", "scripts/local_env.py", "scripts/build_evaluation_fixture.py", "scripts/run_evaluation.py",
+    "scripts/seal_release.py", "scripts/build_inventory.py", "scripts/signal_desk_local.py",
+]
 
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers"
