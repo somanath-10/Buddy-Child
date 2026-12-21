@@ -6,6 +6,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from buddy.conversation.repository import ConversationRepository
+from buddy.conversation.service import fixture_targets
+from buddy.goals.fixture_policy import fixture_goal_error
 from buddy.goals.schemas import CommitGoal, Goal
 
 
@@ -22,6 +24,15 @@ class AdmissionFull(Exception):
 
 
 PROJECT_OUTSTANDING_CAP = 50
+# Keep the terminal-state predicate aligned with the partial admission index.
+_PROJECT_OUTSTANDING_QUERY = """
+SELECT count(*) FROM (
+    SELECT id FROM goals.goals
+    WHERE project_id=:project AND status NOT IN
+        ('COMPLETED','FAILED','PARTIAL','CANCELLED','REQUIRES_REVIEW')
+    LIMIT :cap
+) admitted
+"""
 
 
 class GoalsRepository:
@@ -36,7 +47,13 @@ class GoalsRepository:
         )
 
     async def commit(
-        self, *, command: CommitGoal, actor_id: UUID, key: str, digest: str
+        self,
+        *,
+        command: CommitGoal,
+        actor_id: UUID,
+        key: str,
+        digest: str,
+        allow_isolated_goals: bool | None = None,
     ) -> tuple[UUID, bool]:
         args = {
             "p": command.project_id,
@@ -87,6 +104,19 @@ class GoalsRepository:
             raise CommitConflict("VERSION_CONFLICT")
         if draft["status"] != "DRAFT":
             raise CommitConflict("DRAFT_NOT_READY")
+        # Historical test surfaces keep their original contract. For the current
+        # surface validate the exact locked revision after returning any committed
+        # replay, and before creating or freezing anything.
+        if allow_isolated_goals is not None:
+            error = fixture_goal_error(
+                draft["intent"],
+                draft["target"],
+                draft["criteria"],
+                targets=await fixture_targets(self.conn, command.project_id),
+                allow_isolated_goals=allow_isolated_goals,
+            )
+            if error is not None:
+                raise CommitConflict(error)
 
         # This separate project lock covers owners sharing one project. Existing
         # exact request replays return above even when admission is saturated.
@@ -95,14 +125,7 @@ class GoalsRepository:
             {"scope": f"goal-admission:{command.project_id}"},
         )
         outstanding = await self.conn.scalar(
-            text("""
-                SELECT count(*) FROM (
-                    SELECT id FROM goals.goals
-                    WHERE project_id=:project AND status NOT IN
-                        ('COMPLETED','FAILED','PARTIAL','CANCELLED','REQUIRES_REVIEW')
-                    LIMIT :cap
-                ) admitted
-            """),
+            text(_PROJECT_OUTSTANDING_QUERY),
             {"project": command.project_id, "cap": PROJECT_OUTSTANDING_CAP},
         )
         if outstanding >= PROJECT_OUTSTANDING_CAP:

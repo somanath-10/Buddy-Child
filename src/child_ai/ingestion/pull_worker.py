@@ -8,7 +8,9 @@ import random
 import re
 import secrets
 import time
-from typing import Protocol
+from collections import Counter
+from dataclasses import dataclass
+from typing import Literal, Protocol
 
 import psycopg
 
@@ -16,6 +18,7 @@ from child_ai.settings import database_parameters, port_number, required_secret
 from child_ai.store import Store
 from common.experience import MAX_EVENTS, MAX_SEQ, canonical, validate_ack, validate_page_shape
 from common.feed_auth import feed_signature
+from common.internal_tls import internal_tls_context
 from common.strict_json import decode_json
 
 _BASE = "/internal/v1/learning/streams"
@@ -33,7 +36,7 @@ class Feed(Protocol):
 
 
 class FeedClient:
-    def __init__(self, host: str, port: int, token: str) -> None:
+    def __init__(self, host: str, port: int, token: str, *, tls_ca_file: str | None = None) -> None:
         if (
             host not in {"learning-feed", "127.0.0.1"}
             or not 1 <= port <= 65535
@@ -41,6 +44,7 @@ class FeedClient:
         ):
             raise ValueError("invalid internal feed configuration")
         self._host, self._port, self._token = host, port, token
+        self._tls = internal_tls_context(tls_ca_file)
 
     def request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
         if method == "GET" and body is None:
@@ -64,7 +68,13 @@ class FeedClient:
         if body:
             headers["Content-Type"] = "application/json"
         # Fixed destination and signed responses; no environment proxies or redirects.
-        connection = http.client.HTTPConnection(self._host, self._port, timeout=3)
+        connection: http.client.HTTPConnection
+        if self._tls is None:
+            connection = http.client.HTTPConnection(self._host, self._port, timeout=3)
+        else:
+            connection = http.client.HTTPSConnection(
+                self._host, self._port, timeout=3, context=self._tls
+            )
         try:
             connection.request(method, path, body, headers)
             response = connection.getresponse()
@@ -90,6 +100,37 @@ class FeedClient:
             connection.close()
 
 
+_StreamStatus = Literal["ok", "quarantined", "checkpoint_required", "gap"]
+
+
+@dataclass(frozen=True, slots=True)
+class PollReport:
+    applied: int
+    streams_checked: int
+    quarantined: int
+    checkpoint_required: int
+    gaps: int
+    continuation: bool
+
+    @property
+    def status(self) -> str:
+        if self.quarantined or self.checkpoint_required or self.gaps:
+            return "degraded"
+        return "progress" if self.applied else "idle_in_page"
+
+    @property
+    def exit_code(self) -> int:
+        return 2 if self.status == "degraded" else 0
+
+    def summary(self) -> str:
+        return (
+            f"Learner poll applied={self.applied} scope=feed_stream_page status={self.status} "
+            f"streams_checked={self.streams_checked} quarantined={self.quarantined} "
+            f"checkpoint_required={self.checkpoint_required} gaps={self.gaps} "
+            f"continuation={str(self.continuation).lower()}"
+        )
+
+
 class PullWorker:
     def __init__(
         self, store: Store, client: Feed, consumer_id: str = "learner_fixture", limit: int = 50
@@ -111,6 +152,10 @@ class PullWorker:
             raise FeedUnavailable("learning feed unavailable") from None
 
     def poll(self) -> int:
+        return self.poll_report().applied
+
+    def poll_report(self) -> PollReport:
+        """Poll a bounded page; distinguish no work from a blocked stream."""
         path = f"{_BASE}?limit={self.limit}"
         if self._stream_after is not None:
             path += f"&after={self._stream_after}"
@@ -158,19 +203,29 @@ class PullWorker:
             raise FeedUnavailable("invalid learning stream list") from None
         self._stream_after = marker
         applied = 0
+        counts: Counter[_StreamStatus] = Counter()
         failed = False
         for stream, offset in streams:
             try:
-                applied += self._poll_stream(stream, offset)
+                count, stream_status = self._poll_stream(stream, offset)
+                applied += count
+                counts[stream_status] += 1
             except FeedUnavailable:
                 failed = True
         if failed:
             raise FeedUnavailable("learning feed request failed")
-        return applied
+        return PollReport(
+            applied,
+            len(streams),
+            counts["quarantined"],
+            counts["checkpoint_required"],
+            counts["gap"],
+            marker is not None,
+        )
 
-    def _poll_stream(self, stream: str, offset: int) -> int:
+    def _poll_stream(self, stream: str, offset: int) -> tuple[int, _StreamStatus]:
         if self.store.blocked(stream):
-            return 0
+            return 0, "quarantined"
         cursor = self.store.cursor(stream)
         try:
             status, result = self._request(
@@ -186,7 +241,7 @@ class PullWorker:
                 )
             ):
                 self.checkpoint_required.add(stream)
-                return 0
+                return 0, "checkpoint_required"
             if status != 200:
                 raise FeedUnavailable("learning feed returned conflict")
             page = validate_page_shape(result)
@@ -199,9 +254,10 @@ class PullWorker:
                 raise ValueError
         except (ValueError, RecursionError):
             self.store.reject_page(stream)
-            return 0
+            return 0, "quarantined"
         self.checkpoint_required.discard(stream)
         applied = 0
+        stream_status: _StreamStatus = "ok"
         for entry in page["events"]:
             if (
                 isinstance(entry, dict)
@@ -213,12 +269,17 @@ class PullWorker:
             state = self.store.apply(stream, entry)
             if state == "applied":
                 applied += 1
+            elif state == "gap":
+                stream_status = "gap"
+                break
             elif state != "duplicate":
                 break
         ack = self.store.ack_point(stream)
-        if ack is not None and ack[0] >= offset and not self.store.blocked(stream):
+        if self.store.blocked(stream):
+            return applied, "quarantined"
+        if ack is not None and ack[0] >= offset:
             self._ack(stream, ack)
-        return applied
+        return applied, stream_status
 
     def _ack(self, stream: str, point: tuple[int, str, str]) -> None:
         seq, key, digest = point
@@ -240,7 +301,7 @@ class PullWorker:
             raise FeedUnavailable("invalid learning feed ACK receipt") from None
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true", help="run one bounded feed poll")
     args = parser.parse_args()
@@ -248,6 +309,7 @@ def main() -> None:
         os.environ.get("CHILD_FEED_HOST", "learning-feed"),
         port_number("CHILD_FEED_PORT", 8080),
         required_secret("CHILD_FEED_TOKEN"),
+        tls_ca_file=os.environ.get("CHILD_FEED_TLS_CA_FILE"),
     )
     if os.environ.get("CHILD_DB_USER", "child_ingest") != "child_ingest":
         raise ValueError("fixed learner runtime role required")
@@ -265,11 +327,11 @@ def main() -> None:
                 )
                 while True:
                     try:
-                        applied = worker.poll()
+                        report = worker.poll_report()
                         if args.once:
-                            print(f"Learner poll applied={applied}")
-                            return
-                        delay = 1 if applied else min(30, 2 * delay)
+                            print(report.summary())
+                            return report.exit_code
+                        delay = 1 if report.applied else min(30, 2 * delay)
                     except FeedUnavailable:
                         if args.once:
                             raise
@@ -284,7 +346,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
-        main()
+        raise SystemExit(main())
     except (ValueError, RuntimeError, psycopg.Error):
         raise SystemExit("learner poll failed") from None
     except KeyboardInterrupt:

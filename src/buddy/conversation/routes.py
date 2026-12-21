@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -19,6 +20,8 @@ from buddy.conversation.schemas import (
 from buddy.conversation.service import (
     ConversationNotFound,
     ConversationService,
+    DraftRequestConflict,
+    DraftRequestPending,
     confirm_candidate_scope,
     fixture_targets,
     require_owner,
@@ -71,6 +74,28 @@ def missing() -> RequestRejected:
     return RequestRejected(404, "NOT_FOUND", "Resource not found.")
 
 
+DRAFT_KEY_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")
+DRAFT_KEY_PARAMETER = {
+    "name": "Idempotency-Key",
+    "in": "header",
+    "required": False,
+    "schema": {
+        "type": "string",
+        "maxLength": 128,
+        "pattern": "^" + DRAFT_KEY_PATTERN.pattern + "$",
+    },
+}
+
+
+def draft_key(request: Request) -> str | None:
+    keys = request.headers.getlist("idempotency-key")
+    if not keys:
+        return None
+    if len(keys) != 1 or DRAFT_KEY_PATTERN.fullmatch(keys[0]) is None:
+        raise RequestRejected(422, "INVALID_IDEMPOTENCY_KEY", "Provide one valid idempotency key.")
+    return keys[0]
+
+
 def install_conversation(
     router: APIRouter,
     engine: AsyncEngine,
@@ -80,12 +105,22 @@ def install_conversation(
     service = ConversationService(engine, model)
 
     async def infer(
-        actor: Actor, project_id: UUID, words: str, cid: UUID | None, trace_id: UUID
+        actor: Actor, project_id: UUID, words: str, cid: UUID | None, request: Request
     ) -> IntentDraft:
         if not words.strip() or "\x00" in words:
             raise RequestRejected(422, "INVALID_REQUEST", "Invalid owner text.")
         try:
-            return await service.infer_draft(actor, project_id, words, cid, trace_id)
+            return await service.infer_draft(
+                actor, project_id, words, cid, UUID(request.state.request_id), draft_key(request)
+            )
+        except DraftRequestConflict as error:
+            raise RequestRejected(
+                409, "IDEMPOTENCY_CONFLICT", "This key is already bound to a different request."
+            ) from error
+        except DraftRequestPending as error:
+            raise RequestRejected(
+                409, "DRAFT_REQUEST_PENDING", "The previous draft request has no confirmed result."
+            ) from error
         except (ScopeDenied, ConversationNotFound) as error:
             raise missing() from error
         except GatewayError as error:
@@ -125,8 +160,8 @@ def install_conversation(
     @router.post(
         "/conversations/{conversation_id}/messages",
         status_code=201,
-        responses=BODY_ERRORS,
-        openapi_extra=json_document(MessageCommand),
+        responses={**BODY_ERRORS, 409: {"model": ErrorBody}, 503: {"model": ErrorBody}},
+        openapi_extra={**json_document(MessageCommand), "parameters": [DRAFT_KEY_PARAMETER]},
     )
     async def new_message(
         conversation_id: UUID,
@@ -135,23 +170,19 @@ def install_conversation(
         actor: Annotated[Actor, Depends(current_actor)],
     ) -> IntentDraft:
         command = await body(request, MessageCommand)
-        return await infer(
-            actor, project_id, command.owner_words, conversation_id, UUID(request.state.request_id)
-        )
+        return await infer(actor, project_id, command.owner_words, conversation_id, request)
 
     @router.post(
         "/intent-drafts",
         status_code=201,
-        responses=BODY_ERRORS,
-        openapi_extra=json_document(DraftCommand),
+        responses={**BODY_ERRORS, 409: {"model": ErrorBody}, 503: {"model": ErrorBody}},
+        openapi_extra={**json_document(DraftCommand), "parameters": [DRAFT_KEY_PARAMETER]},
     )
     async def new_draft(
         request: Request, actor: Annotated[Actor, Depends(current_actor)]
     ) -> IntentDraft:
         command = await body(request, DraftCommand)
-        return await infer(
-            actor, command.project_id, command.owner_words, None, UUID(request.state.request_id)
-        )
+        return await infer(actor, command.project_id, command.owner_words, None, request)
 
     @router.get("/intent-drafts/{draft_id}")
     async def get_draft(

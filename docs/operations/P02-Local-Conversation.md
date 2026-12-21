@@ -22,3 +22,30 @@ P02 adds owner-scoped conversations, editable intent drafts, and an explicit inb
 5. Run `make test-phase PHASE=P02`, `make test-regression THROUGH=P02`, and `make check`. The model gate probes malformed output, timeout, rate-limit fallback, trusted route denial, and concurrent reservations with fake providers. None of these tests needs an API key.
 
 The store retains original owner text and provenance independently from generated fields. Audit records contain identifiers and outcome categories, not raw messages or credentials. Usage rows record bounded integer amounts in a single currency; unknown provider outcomes retain the reservation. Destructive schema downgrade is disabled. Stop only a disposable demo with Compose `down` without `--volumes` to retain evidence.
+
+## Retrying a direct draft on the current schema (0019+)
+
+For either draft-producing POST above, send one `Idempotency-Key` header. A
+random UUID per deliberate owner submission works. Preserve it while retrying
+the same submission; don't use the message text as a key. Omission retains the
+legacy behavior (a new draft attempt on each POST). Keys accept 1–128 ASCII
+letters, digits, periods, underscores, hyphens or colons, starting with a
+letter or digit. A malformed or repeated header returns HTTP 422.
+
+A key is scoped to the authenticated owner and project; its binding includes
+the conversation (or direct draft route) and the exact validated owner words.
+A completed replay returns HTTP 201 and the same draft ID in its **current**
+state, including later edits. Changing the request under that key returns
+409 `IDEMPOTENCY_CONFLICT`. A claim without a confirmed draft returns
+409 `DRAFT_REQUEST_PENDING`, including after a process interruption. Retry
+with the **same** key to check for completion. Do not mint a new key in
+response to a timeout. A terminal model failure replays its original 503
+code without another model call. If a claim never settles, it requires
+operator investigation; it is intentionally not expired or automatically
+redispatched. The table stores hashes and IDs, not owner text, raw client
+keys, provider messages, or credentials. Normal model fallback and repair
+limits within the original request are unchanged.
+
+Apply the additive migration before deploying keyed clients. For rollback,
+disable keyed submissions or revert the client/server while retaining the
+receipt table and draft data. Do not delete pending claims to restart work.

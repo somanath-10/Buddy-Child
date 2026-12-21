@@ -94,3 +94,112 @@ def test_cancel_is_scoped_idempotent_and_snapshot_survives_api_restart(
         ).fetchone() == (1,)
     record_property("durable_start_and_cancel_count", 2)
     record_property("persisted_cancel_state_after_app_restart", "CANCEL_REQUESTED")
+
+
+@pytest.mark.gate("P04-T06")
+def test_current_commit_denies_unrunnable_drafts_without_freezing_or_starting(
+    workflow_database: WorkflowTestDatabase,
+):
+    wdb = workflow_database
+    project = str(wdb.project_a)
+    options = {"project_id": project}
+    auth = workflow_auth(wdb)
+    with TestClient(create_app(wdb.settings, wdb.gateway), headers=auth) as client:
+        listed = client.get("/api/v1/goal-commit-options", params=options)
+        assert listed.status_code == 200
+        assert listed.json() == {
+            "project_id": project,
+            "intent": "review_repository",
+            "targets": ["demo", "demo-a"],
+            "criteria": [
+                "Review the scoped repository",
+                "manifest_present",
+                "artifact_hash_verified",
+            ],
+        }
+        assert (
+            client.get(
+                "/api/v1/goal-commit-options", params=options, headers=workflow_auth(wdb, "b")
+            ).status_code
+            == 404
+        )
+
+        start = client.post(
+            "/api/v1/intent-drafts",
+            json={**options, "owner_words": "Review my demo repo, do not deploy."},
+        )
+        assert start.status_code == 201
+        draft = start.json()
+        draft_url = f"/api/v1/intent-drafts/{draft['id']}"
+        for intent, target, criteria, error in (
+            ("explain", "demo", ["manifest_present"], "GOAL_INTENT_UNSUPPORTED"),
+            ("review_repository", "demo", [], "GOAL_CRITERIA_UNSUPPORTED"),
+            ("review_repository", "demo", ["custom check"], "GOAL_CRITERIA_UNSUPPORTED"),
+            (
+                "review_repository",
+                "demo",
+                ["tests_pass", "manifest_present"],
+                "GOAL_CRITERIA_UNSUPPORTED",
+            ),
+            ("review_repository", "demo", ["tests_pass"], "GOAL_RUNTIME_UNAVAILABLE"),
+        ):
+            edited = client.patch(
+                draft_url,
+                params=options,
+                json={
+                    "expected_version": draft["version"],
+                    "intent": intent,
+                    "target": target,
+                    "criteria": criteria,
+                },
+            )
+            assert edited.status_code == 200
+            draft = edited.json()
+            assert draft["status"] == "DRAFT"
+            command = {**options, "draft_id": draft["id"], "expected_version": draft["version"]}
+            blocked = client.post(
+                "/api/v1/goals", headers={"Idempotency-Key": str(uuid4())}, json=command
+            )
+            assert blocked.status_code == 409 and blocked.json()["code"] == error
+            assert client.get(draft_url, params=options).json() == draft
+
+        with connect(wdb.admin) as conn:
+            assert conn.execute("""
+                SELECT (SELECT count(*) FROM goals.goals),
+                       (SELECT count(*) FROM goals.commit_keys),
+                       (SELECT count(*) FROM workflow_bridge.command_outbox)
+                """).fetchone() == (0, 0, 0)
+
+        repaired = client.patch(
+            draft_url,
+            params=options,
+            json={
+                "expected_version": draft["version"],
+                "intent": "review_repository",
+                "target": "DEMO",
+                "criteria": ["manifest_present"],
+            },
+        )
+        assert repaired.status_code == 200
+        command = {
+            **options,
+            "draft_id": draft["id"],
+            "expected_version": repaired.json()["version"],
+        }
+        commit_headers = {"Idempotency-Key": str(uuid4())}
+        committed = client.post("/api/v1/goals", headers=commit_headers, json=command)
+        assert committed.status_code == 202
+        replay = client.post("/api/v1/goals", headers=commit_headers, json=command)
+        assert replay.status_code == 202 and replay.json() == committed.json()
+
+    with connect(wdb.admin) as conn:
+        assert conn.execute("""
+            SELECT (SELECT count(*) FROM goals.goals),
+                   (SELECT count(*) FROM goals.commit_keys),
+                   (SELECT count(*) FROM workflow_bridge.command_outbox)
+            """).fetchone() == (1, 1, 1)
+
+
+def test_isolated_goal_capability_cannot_be_enabled_on_a_regular_gateway():
+    with pytest.raises(ValueError, match="disposable test fixture"):
+        create_app(allow_isolated_goals=True)

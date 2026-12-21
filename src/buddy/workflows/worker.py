@@ -124,7 +124,9 @@ async def _serve(check: bool) -> None:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
         async with build_worker(
-            client, GoalActivities(engine, fixture=fixture, shadow=shadow), task_queue=queue
+            client,
+            GoalActivities(engine, fixture=fixture, shadow=shadow, require_plan_claims=True),
+            task_queue=queue,
         ):
             await stop.wait()
     finally:

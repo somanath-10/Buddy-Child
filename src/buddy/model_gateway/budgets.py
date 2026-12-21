@@ -1,3 +1,4 @@
+from os import getenv
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -10,14 +11,33 @@ MAX_PROVIDER_TIMEOUT_SECONDS = 30
 _RESERVATION_MAX_AGE_SECONDS = MAX_PROVIDER_TIMEOUT_SECONDS * 4
 
 
+def project_budget_from_env() -> int | None:
+    """Trusted process setting, in the ledger's integer fake-model units."""
+    raw = getenv("BUDDY_MODEL_PROJECT_BUDGET_MINOR")
+    if raw is None or raw == "":
+        return None
+    # Restrict configuration to unsigned decimal integers representable by bigint.
+    if not (raw.isascii() and raw.isdecimal() and len(raw) <= 19 and int(raw) < 2**63):
+        raise ValueError("invalid BUDDY_MODEL_PROJECT_BUDGET_MINOR")
+    return int(raw)
+
+
 class BudgetDenied(Exception):
     pass
 
 
 class UsageLedger:
-    def __init__(self, engine: AsyncEngine, budget_minor: int, concurrency: int) -> None:
+    def __init__(
+        self,
+        engine: AsyncEngine,
+        budget_minor: int,
+        concurrency: int,
+        *,
+        project_budget: int | None = None,
+    ) -> None:
         self.engine = engine
         self.budget_minor = budget_minor
+        self.project_budget = project_budget
         self.concurrency = concurrency
 
     async def reserve(
@@ -47,16 +67,30 @@ class UsageLedger:
             """)
                 )
             ).scalar_one()
-            total = (
+            # Keep the indexed, scope-only query when no project policy is configured.
+            if self.project_budget is None:
+                totals_query = """
+                    SELECT COALESCE(sum(COALESCE(settled_minor, reserved_minor)),0), 0
+                    FROM model_gateway.model_usage WHERE project_id = :project AND scope_id = :scope
+                """
+            else:
+                totals_query = """
+                    SELECT COALESCE(sum(COALESCE(settled_minor, reserved_minor))
+                                      FILTER (WHERE scope_id = :scope),0),
+                           COALESCE(sum(COALESCE(settled_minor, reserved_minor)),0)
+                    FROM model_gateway.model_usage WHERE project_id = :project
+                """
+            scope_total, project_total = (
                 await conn.execute(
-                    text("""
-                SELECT COALESCE(sum(COALESCE(settled_minor, reserved_minor)),0)
-                FROM model_gateway.model_usage WHERE project_id = :project AND scope_id = :scope
-            """),
+                    text(totals_query),
                     {"project": project_id, "scope": scope_id},
                 )
-            ).scalar_one()
-            admitted = active < self.concurrency and total + reserved <= self.budget_minor
+            ).one()
+            admitted = (
+                active < self.concurrency
+                and scope_total + reserved <= self.budget_minor
+                and (self.project_budget is None or project_total + reserved <= self.project_budget)
+            )
             if admitted:
                 await conn.execute(
                     text("""

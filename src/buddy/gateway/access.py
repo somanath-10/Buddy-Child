@@ -61,6 +61,7 @@ def install_access(
     *,
     fixture_surface: FixtureSurface,
     artifact_store: "BlobStore | None" = None,
+    allow_isolated_goals: bool = False,
 ) -> None:
     router = APIRouter(
         prefix="/api/v1",
@@ -305,6 +306,7 @@ def install_access(
                 model,
                 start_workflow=fixture_surface
                 in ("p04", "p05", "p06", "p07", "p09", "p11", "current"),
+                allow_isolated_goals=allow_isolated_goals if fixture_surface == "current" else None,
             )
         if fixture_surface in ("p04", "p05", "p06", "p07", "p09", "p11", "current"):
             from buddy.gateway.workflow_routes import install_workflow_routes

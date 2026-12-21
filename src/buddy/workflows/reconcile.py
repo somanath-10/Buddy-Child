@@ -91,7 +91,14 @@ class FinalizationReconciler:
             or await desc.memo_value(START_COMMAND_MEMO, None) != str(command)
         ):
             return None
-        if desc.status in (WorkflowExecutionStatus.FAILED, WorkflowExecutionStatus.TIMED_OUT):
+        if desc.status in (
+            WorkflowExecutionStatus.FAILED,
+            WorkflowExecutionStatus.TIMED_OUT,
+            # External closure bypasses the application's normal cancel and
+            # finalization path. Review the exact run; never replay its work.
+            WorkflowExecutionStatus.CANCELED,
+            WorkflowExecutionStatus.TERMINATED,
+        ):
             return desc.status.name
         if (
             desc.status == WorkflowExecutionStatus.COMPLETED

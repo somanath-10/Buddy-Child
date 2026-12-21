@@ -21,6 +21,7 @@ from common.advice_auth import (
     parse_utc_time,
 )
 from common.experience import canonical
+from common.internal_tls import internal_tls_context
 from common.strict_json import decode_json
 
 _MAX_HEAD = 4096
@@ -42,7 +43,7 @@ class AdviceReply:
 
 
 class AdviceClient:
-    def __init__(self, host: str, port: int, token: str) -> None:
+    def __init__(self, host: str, port: int, token: str, *, tls_ca_file: str | None = None) -> None:
         if (
             host not in {"child-advice", "127.0.0.1"}
             or type(port) is not int
@@ -51,6 +52,7 @@ class AdviceClient:
         ):
             raise ValueError("invalid private advice endpoint")
         self._host, self._port, self._token = host, port, token
+        self._tls = internal_tls_context(tls_ca_file)
 
     async def rank(self, request: dict[str, Any]) -> AdviceReply:
         nonce = token_hex(16)
@@ -77,7 +79,7 @@ class AdviceClient:
         try:
             async with asyncio.timeout(ADVICE_TIMEOUT):
                 reader, writer = await asyncio.open_connection(
-                    self._host, self._port, limit=_MAX_HEAD
+                    self._host, self._port, limit=_MAX_HEAD, ssl=self._tls
                 )
                 try:
                     writer.write(head + payload)

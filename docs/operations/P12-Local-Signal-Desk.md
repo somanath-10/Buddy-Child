@@ -50,6 +50,36 @@ fixture, pass `--api-port` and `--web-port` to `up` with a new private `--state-
 that state directory for later commands. An occupied preview port fails rather than
 silently changing the origin.
 
+## What is ready right now?
+
+Run `python3 scripts/signal_desk_local.py readiness` with the same Docker settings
+and private state directory as `up`. It reads the named Compose project's most recent
+healthcheck results and prints JSON. It doesn't start services, generate tokens, query
+owner data or run a workflow.
+
+- **Edge liveness** reports the edge's HTTP liveness check. **Gateway DB readiness**
+  combines the API's database check with PostgreSQL's own readiness check. Neither proves that goals can be processed.
+- **Goal orchestration** combines API, database, Temporal, relay and workflow worker checks,
+  including the worker's check for task-queue pollers. **Fake execution** also requires
+  the fixture executor check. These are dependency checks, not delivery receipts.
+- **Learning pull**, **shadow observation** and **fake notifications** are independent.
+  A running child pull or advice process has no healthcheck, so its capability is
+  `unchecked`, not healthy. For a verified learner round trip use the P09 gates.
+
+Each service shows its process state separately from its last healthcheck.
+`checks_passed` means all listed dependencies were running with healthy checks;
+`degraded` means a service was absent, not running or unhealthy; `unchecked` means
+evidence was inconclusive (for example, a check is still starting). An empty project
+is not healthy. Exit 0 means a snapshot was obtained, **not** that all checks passed;
+an unavailable inventory exits 2. Inspect `capability_checks` for each result.
+For an automated dependency check, pass a repeatable `--require-capability` flag,
+for example `readiness --require-capability gateway_db_readiness --require-capability goal_orchestration`.
+The same JSON is emitted; exit 1 means at least one named check was degraded or
+unchecked, and exit 2 still means the inventory could not be observed.
+Other capabilities do not affect the strict check.
+No probe measures queue lag or runs an owner-to-receipt or learner transaction;
+`end_to_end` stays `not_run`. Use the walkthrough and phase gates for those claims.
+
 ## Exercise the owner flows
 
 1. Sign in, switch to an allowed project, and inspect inbox provenance. Treat source text as
@@ -99,7 +129,12 @@ python scripts/run_gates.py regression P12
 The fixture tests do not require Apple Simulator, a personal phone, or live audio.
 iOS compatibility is not verified by the Android gate.
 
-The [P12 OpenAPI snapshot](P12-OpenAPI.json) lists the actual scoped routes. For acceptance,
-exercise these flows at both desktop and narrow phone widths, via keyboard, in reduced
+The [P12 OpenAPI snapshot](P12-OpenAPI.json) is historical. Export the current scoped
+fixture API from the installed checkout with `uv run --locked python -m buddy.gateway.openapi`.
+This prints the schema without opening a port or connecting to a database. For example,
+the two current draft POSTs document the optional `Idempotency-Key` header and HTTP 409;
+the historical snapshot predates those changes.
+
+For acceptance, exercise these flows at both desktop and narrow phone widths, via keyboard, in reduced
 motion, and on the native Android fixture; use an explicit limitation entry if a platform
 could not be tested.

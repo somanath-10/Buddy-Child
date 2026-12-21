@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from run_gates import MAX_SCAN_BYTES, RELEASE_FAMILIES, ROOT, read_manifest, select, source_sha256
 
 _SCAN_TEST = (
@@ -22,6 +24,7 @@ _ANDROID_TEST = (
 )
 
 _MAX_RECORD = 1_048_576
+_FIXTURE_SEAL_DOMAIN = b"buddy/p13/local-evidence/v1\x00"
 
 
 def _object(path: Path, limit: int = _MAX_RECORD) -> tuple[dict[str, Any], bytes]:
@@ -255,22 +258,58 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
     }
 
 
+def _seal_bytes(result: dict[str, object]) -> bytes:
+    return (json.dumps(result, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _verify_fixture_signature(
+    directory: Path, result: dict[str, object], public_key_hex: str, signature_hex: str
+) -> None:
+    if not re.fullmatch(r"[0-9a-f]{64}", public_key_hex) or not re.fullmatch(
+        r"[0-9a-f]{128}", signature_hex
+    ):
+        raise ValueError("fixture public key or signature has invalid encoding")
+    _, raw = _object(directory / "release-evidence.json")
+    if raw != _seal_bytes(result):
+        raise ValueError("signed manifest differs from the freshly reconstructed P13 evidence")
+    key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(public_key_hex))
+    try:
+        key.verify(bytes.fromhex(signature_hex), _FIXTURE_SEAL_DOMAIN + raw)
+    except InvalidSignature:
+        raise ValueError("fixture provenance signature did not verify") from None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--historical-p12", action="store_true")
+    parser.add_argument("--fixture-signature-hex", help="detached Ed25519 fixture signature")
+    parser.add_argument("--trusted-fixture-key-hex", help="independently supplied public key")
     args = parser.parse_args()
+    signed = args.fixture_signature_hex is not None or args.trusted_fixture_key_hex is not None
+    if signed and (
+        args.fixture_signature_hex is None
+        or args.trusted_fixture_key_hex is None
+        or args.historical_p12
+        or args.output is not None
+    ):
+        parser.error("fixture verification needs both public inputs and a read-only P13 bundle")
     phase = "P12" if args.historical_p12 else "P13"
     try:
         result = verify(args.directory, phase, historical=args.historical_p12)
         if not args.historical_p12 and result["source_sha256"] != source_sha256(ROOT):
             raise ValueError("release inputs changed during sealing")
+        if signed:
+            _verify_fixture_signature(
+                args.directory, result, args.trusted_fixture_key_hex, args.fixture_signature_hex
+            )
+            print("Fixture key verified for these exact evidence bytes; not owner signoff")
         if args.output:
             if args.output.is_symlink() or args.output.name.startswith("P"):
                 raise ValueError("invalid release evidence destination")
-            with args.output.open("x", encoding="utf-8") as out:
-                out.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
+            with args.output.open("xb") as out:
+                out.write(_seal_bytes(result))
         print(
             f"{phase} verified local regressions: {result['mandatory_gates']}; deployment not authorized"
         )

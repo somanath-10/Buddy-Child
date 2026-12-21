@@ -6,7 +6,9 @@ from uuid import UUID, uuid4
 
 import pytest
 from _reconcile_run import FixtureRun
-from conftest import connect, create_workflow_goal
+from alembic import command as migrations
+from alembic.config import Config
+from conftest import ROOT, connect, create_workflow_goal
 from psycopg.errors import InsufficientPrivilege
 from sqlalchemy.ext.asyncio import create_async_engine
 from temporalio.client import Client, WorkflowFailureError
@@ -194,6 +196,78 @@ def test_timed_out_exact_start_is_quarantined_once(
                 await FinalizationReconciler(bridge, client, queue).poll()
                 assert snapshot(db, goal) == after
         finally:
+            await bridge.dispose()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.gate("P04-T12")
+@pytest.mark.security
+@pytest.mark.parametrize("reason", ["CANCELED", "TERMINATED"])
+def test_external_closure_quarantines_only_the_exact_start_without_retry(
+    workflow_database, workflow_goal, temporal_address, reason
+):
+    db, goal = workflow_database, workflow_goal
+    config = Config(str(ROOT / "alembic.ini"))
+    migrations.upgrade(config, "0022_external_workflow_closure")
+
+    async def scenario():
+        client = await Client.connect(temporal_address)
+        queue = f"reconcile-external-{uuid4()}"
+        bridge = create_async_engine(db.relay.url(), hide_parameters=True)
+        engine = create_async_engine(db.worker.url(), hide_parameters=True)
+        try:
+            async with (
+                asyncio.timeout(30),
+                Worker(client, task_queue=queue, workflows=[FixtureRun]),
+            ):
+                relay = Relay(bridge, client, queue)
+                assert await relay.deliver_one() == "DELIVERED"
+                activities = GoalActivities(engine)
+                await activities.load_plan(str(goal))
+                assert (await activities.run_task(TaskRequest(str(goal), 1, "inspect"))).verified
+                before = snapshot(db, goal)
+                assert before[0] == "RUNNING" and before[2:] == (1, 1)
+
+                run_id = (await client.get_workflow_handle(workflow_id(goal)).describe()).run_id
+                handle = client.get_workflow_handle(workflow_id(goal), run_id=run_id)
+                if reason == "CANCELED":
+                    await handle.cancel()
+                else:
+                    await handle.terminate(reason="external fixture closure")
+                with pytest.raises(WorkflowFailureError):
+                    await handle.result(follow_runs=False)
+                assert (await handle.describe()).status.name == reason
+
+                await FinalizationReconciler(bridge, client, "different-queue").poll()
+                assert snapshot(db, goal) == before
+                for identity in (db.gateway, db.worker):
+                    with connect(identity, autocommit=True) as conn:
+                        with pytest.raises(InsufficientPrivilege):
+                            conn.execute(
+                                "SELECT workflow_bridge.require_review(%s,%s,%s,%s)",
+                                (goal, run_id, UUID(start_command_id(str(goal))), reason),
+                            )
+
+                # Concurrent relays and subsequent polls must preserve one audit receipt
+                # and never create a task or redrive a Temporal command.
+                await asyncio.gather(
+                    FinalizationReconciler(bridge, client, queue).poll(),
+                    FinalizationReconciler(bridge, client, queue).poll(),
+                )
+                after = ("REQUIRES_REVIEW", before[1] + 1, 1, 1)
+                assert snapshot(db, goal) == after
+                await FinalizationReconciler(bridge, client, queue).poll()
+                assert snapshot(db, goal) == after
+                assert await relay.deliver_one() is None
+                assert (await handle.describe()).status.name == reason
+                with connect(db.admin) as conn:
+                    assert conn.execute(
+                        "SELECT target_id, result FROM audit.audit_events "
+                        "WHERE event='goal_finalization_unconfirmed'"
+                    ).fetchall() == [(goal, "quarantined")]
+        finally:
+            await engine.dispose()
             await bridge.dispose()
 
     asyncio.run(scenario())

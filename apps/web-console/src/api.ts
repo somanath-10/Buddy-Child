@@ -2,6 +2,7 @@
 export type Project = { id: string; name: string };
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Intent = "review_repository" | "explain" | "clarify";
+export type GoalCommitOptions = { project_id: string; intent: "review_repository"; targets: string[]; criteria: string[] };
 export type DraftFields = {
   intent: Intent; target: string | null; criteria: string[]; constraints: { deploy: false };
   ambiguities: string[]; confidence: number | null;
@@ -47,10 +48,8 @@ export type Question = {
   state: "OPEN" | "ANSWERED" | "DECLINED" | "EXPIRED" | "CANCELLED";
   version: number; decision_digest: string;
 };
-export type QuestionAnswer =
-  | { response_kind: "choice"; choice_id: string }
-  | { response_kind: "answer"; answer_ref: string }
-  | { response_kind: "decline" };
+export type QuestionReply = { kind: "decline" } | { kind: "reaffirm" } | { kind: "choice"; choice: string };
+type AnswerReceipt = { question_id: string; answer_id: string; state: "ANSWERED" | "DECLINED" };
 export type ActionState = "NEEDS_APPROVAL" | "APPROVED" | "DENIED" | "REVOKED" | "EXPIRED" | "INVALIDATED" | "ALLOWED_INTERNAL";
 type GitTarget = { installation_id: string; repository_id: string; base_sha: string };
 export type ActionPayload =
@@ -67,6 +66,10 @@ export type ActionPreview = {
 };
 export type ActionSummary = { action_id: string; action_hash: string; state: ActionState; version: number; plan_revision: number };
 export type ActionDecision = "approve" | "decline" | "revoke";
+const DECISION_STATES = { approve: "APPROVED", decline: "DENIED", revoke: "REVOKED" } as const;
+type DecisionReceipt = {
+  approval_id: string; action_id: string; state: (typeof DECISION_STATES)[ActionDecision]; version: number;
+};
 export type ActionReceipt = {
   action_id: string; action_hash: string;
   state: "NOT_STARTED" | "RESERVED" | "EXECUTING" | "SUCCEEDED" | "FAILED_DEFINITE" | "UNKNOWN" | "RECONCILING" | "MANUAL_REVIEW";
@@ -134,6 +137,138 @@ function freshKey() {
 function plainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+// This is only a client-side integrity check. The server authorizes, pins policy,
+// and revalidates the current action before committing any owner decision.
+const ACTION_STATES = new Set<unknown>(["NEEDS_APPROVAL", "APPROVED", "DENIED", "REVOKED", "EXPIRED", "INVALIDATED", "ALLOWED_INTERNAL"]);
+const EXECUTION_STATES = new Set<unknown>(["NOT_STARTED", "RESERVED", "EXECUTING", "SUCCEEDED", "FAILED_DEFINITE", "UNKNOWN", "RECONCILING", "MANUAL_REVIEW"]);
+const ACTION_REF = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$/;
+const GIT_SHA = /^[0-9a-f]{40}$/;
+const GIT_BRANCH = /^buddy\/[0-9a-f]{32}\/r[1-3]$/;
+const matches = (value: unknown, pattern: RegExp): value is string => typeof value === "string" && pattern.test(value);
+const sameId = (value: unknown, expected: string) => matches(value, UUID) && value.toLowerCase() === expected.toLowerCase();
+const integerBetween = (value: unknown, max: number) =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max;
+
+function zonedTimestamp(value: unknown): boolean {
+  if (!matches(value, /^(?!0000)\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/)
+    || !Number.isFinite(Date.parse(value))) return false;
+  // Some JS engines normalize invalid calendar dates such as February 31.
+  const date = value.slice(0, 10);
+  return new Date(date + "T00:00:00Z").toISOString().startsWith(date);
+}
+
+function validGoalCommitOptions(value: unknown, project: string): value is GoalCommitOptions {
+  return plainObject(value) && Object.keys(value).length === 4 && sameId(value.project_id, project)
+    && value.intent === "review_repository" && Array.isArray(value.targets) && value.targets.length <= 100
+    && value.targets.every(target => matches(target, /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/))
+    && Array.isArray(value.criteria) && value.criteria.length <= 32
+    && value.criteria.every(criterion => typeof criterion === "string" && criterion.length > 0 && criterion.length <= 480);
+}
+
+export function goalCommitIssue(options: GoalCommitOptions, draft: Pick<Draft, "intent" | "target" | "criteria">): string | null {
+  if (draft.intent !== options.intent) return "The local runner supports repository review only.";
+  if (!draft.target || !options.targets.some(target => target.toLowerCase() === draft.target?.toLowerCase())) {
+    return options.targets.length ? "Choose a configured repository: " + options.targets.slice(0, 8).join(", ") + "."
+      : "No repositories are configured for this project.";
+  }
+  if (!draft.criteria.length || draft.criteria.some(criterion => !options.criteria.includes(criterion))
+    || (draft.criteria.includes("tests_pass") && draft.criteria.length !== 1)) {
+    return "Use a supported criterion: " + options.criteria.slice(0, 8).join(", ") + ". Use tests_pass by itself if offered.";
+  }
+  return null;
+}
+
+const QUESTION_STATES = new Set<unknown>(["OPEN", "ANSWERED", "DECLINED", "EXPIRED", "CANCELLED"]);
+
+function validQuestion(value: unknown, project: string, id?: string, goal?: string): value is Question {
+  if (!plainObject(value) || Object.keys(value).length !== 13 || value.schema_version !== 2
+    || !matches(value.question_id, UUID) || (id !== undefined && !sameId(value.question_id, id))
+    || !sameId(value.project_id, project) || !matches(value.goal_id, UUID)
+    || (goal !== undefined && !sameId(value.goal_id, goal))
+    || (value.task_id !== null && !matches(value.task_id, ACTION_REF))
+    || !integerBetween(value.plan_revision, 3) || !matches(value.question_text_ref, ACTION_REF)
+    || !Array.isArray(value.choice_ids) || value.choice_ids.length > 10
+    || !value.choice_ids.every(choice => matches(choice, ACTION_REF))
+    || new Set(value.choice_ids).size !== value.choice_ids.length
+    || !zonedTimestamp(value.expires_at) || !QUESTION_STATES.has(value.state)
+    || !integerBetween(value.version, 10000) || !matches(value.decision_digest, DIGEST)) return false;
+  return value.kind === "clarification" ? value.choice_ids.length === 0
+    : (value.kind === "choice" || value.kind === "evidence_review") && value.choice_ids.length > 0;
+}
+
+function sameQuestion(shown: Question, current: Question): boolean {
+  return shown.question_id === current.question_id && shown.project_id === current.project_id
+    && shown.goal_id === current.goal_id && shown.task_id === current.task_id
+    && shown.plan_revision === current.plan_revision && shown.kind === current.kind
+    && shown.question_text_ref === current.question_text_ref && shown.expires_at === current.expires_at
+    && shown.version === current.version && shown.decision_digest === current.decision_digest
+    && shown.choice_ids.length === current.choice_ids.length
+    && shown.choice_ids.every((choice, index) => choice === current.choice_ids[index]);
+}
+
+function confirmedQuestionReceipt(value: unknown, id: string, expected: AnswerReceipt["state"]): value is AnswerReceipt {
+  return plainObject(value) && Object.keys(value).length === 3 && sameId(value.question_id, id)
+    && matches(value.answer_id, UUID) && value.state === expected;
+}
+
+function validActionPayload(value: unknown): boolean {
+  if (!plainObject(value)) return false;
+  const count = Object.keys(value).length;
+  if (value.operation === "fake_publish") {
+    return count === 3 && matches(value.target_id, ACTION_REF) && matches(value.artifact_sha256, DIGEST);
+  }
+  if (!matches(value.installation_id, ACTION_REF) || !matches(value.repository_id, ACTION_REF)
+    || !matches(value.base_sha, GIT_SHA)) return false;
+  if (value.operation === "github.publish_branch") {
+    return count === 7 && matches(value.commit_sha, GIT_SHA) && matches(value.branch, GIT_BRANCH)
+      && matches(value.artifact_sha256, DIGEST);
+  }
+  return value.operation === "github.create_pull_request" && count === 9
+    && matches(value.head_branch, GIT_BRANCH) && matches(value.head_sha, GIT_SHA)
+    && value.base_branch === "main" && matches(value.title, /^[A-Za-z0-9 :;._-]{1,200}$/)
+    && matches(value.body, /^[A-Za-z0-9 :;._-]{0,512}$/);
+}
+
+function validActionPreview(value: unknown, project: string, id: string): value is ActionPreview {
+  if (!plainObject(value) || Object.keys(value).length !== 8 || !plainObject(value.action)) return false;
+  const action = value.action;
+  return Object.keys(action).length === 8 && action.schema_version === 2 && sameId(action.action_id, id)
+    && sameId(action.project_id, project) && matches(action.actor_scope_id, UUID)
+    && matches(action.goal_id, UUID) && matches(action.task_id, ACTION_REF) && integerBetween(action.plan_revision, 3)
+    && validActionPayload(action.payload) && matches(value.action_hash, DIGEST) && ACTION_STATES.has(value.state)
+    && integerBetween(value.version, 10000) && (value.policy_version === null || integerBetween(value.policy_version, 10000))
+    && zonedTimestamp(value.expires_at) && matches(value.reason, /^[a-z][a-z0-9_]{0,99}$/)
+    && (value.outcome === "NEEDS_APPROVAL" || value.outcome === "DENY" || value.outcome === "ALLOW");
+}
+
+async function matchesActionHash(preview: ActionPreview): Promise<boolean> {
+  // The pinned server encoding in buddy.policy.canonical is compact JSON with
+  // sorted ASCII property names. The validated shape has only ASCII strings and small integers.
+  const canonical = JSON.stringify(preview.action, (_, value: unknown) => plainObject(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+    : value);
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("") === preview.action_hash;
+  } catch {
+    return false;
+  }
+}
+
+function validExecutionReceipt(value: unknown, id: string): value is ActionReceipt {
+  if (!plainObject(value) || Object.keys(value).length !== 6 || !sameId(value.action_id, id)
+    || !matches(value.action_hash, DIGEST) || !EXECUTION_STATES.has(value.state)) return false;
+  if (value.state === "NOT_STARTED") {
+    return value.receipt_digest === null && value.attempt_no === null && value.updated_at === null;
+  }
+  return integerBetween(value.attempt_no, 3) && zonedTimestamp(value.updated_at)
+    && (value.state === "SUCCEEDED" ? matches(value.receipt_digest, DIGEST) : value.receipt_digest === null);
+}
+
+function isDecisionReceipt(value: unknown, id: string, approvalId: string, state: DecisionReceipt["state"], version: number): value is DecisionReceipt {
+  return plainObject(value) && Object.keys(value).length === 4 && sameId(value.action_id, id)
+    && sameId(value.approval_id, approvalId) && value.state === state && value.version === version;
+}
 async function boundedBytes(response: Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const length = response.headers.get("Content-Length");
   if (length && (Number(length) > limit || !/^\d{1,10}$/.test(length))) {
@@ -164,13 +299,14 @@ function readJson(raw: Uint8Array): unknown {
   try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
   catch { throw new ApiError(502, "INVALID_RESPONSE"); }
 }
-type RequestOptions = { method?: "POST" | "PATCH"; body?: object; key?: string; signal?: AbortSignal };
+type RequestOptions = { method?: "POST" | "PATCH"; body?: object; key?: string; signal?: AbortSignal; status?: number };
 
 export class OwnerApi {
   #token: string | null;
   readonly #session = new AbortController();
+  #readRetryAfter = 0;
 
-  constructor(token: string) {
+  constructor(token: string, private readonly onIdentityDenied?: (session: OwnerApi) => void) {
     // A short-lived owner bearer is one credential; no issuer or service secret is accepted.
     if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) || token.length > 4096) {
       throw new ApiError(400, "INVALID_OWNER_TOKEN");
@@ -183,8 +319,18 @@ export class OwnerApi {
     this.#session.abort();
   }
 
+  #expireSession(signal?: AbortSignal) {
+    if (this.#token === null || signal?.aborted) return;
+    this.endSession();
+    this.onIdentityDenied?.(this);
+  }
+
   async #response(path: string, options: RequestOptions): Promise<Response> {
     if (this.#token === null) throw new ApiError(401, "OWNER_SESSION_ENDED");
+    const method = options.method ?? "GET";
+    if (method === "GET" && performance.now() < this.#readRetryAfter) {
+      throw new ApiError(429, "READ_COOLDOWN");
+    }
     const headers: Record<string, string> = { Authorization: "Bearer " + this.#token, Accept: "application/json, application/octet-stream" };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (options.key !== undefined) headers["Idempotency-Key"] = options.key;
@@ -195,7 +341,7 @@ export class OwnerApi {
       if (options.signal) signals.push(options.signal);
       const signal = AbortSignal.any(signals);
       response = await fetch("/api/v1" + path, {
-        method: options.method ?? "GET", headers, body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal, cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
       });
     } catch (error) {
@@ -204,11 +350,27 @@ export class OwnerApi {
       throw new ApiError(0, "NETWORK_UNCERTAIN");
     }
     if (!response.ok) {
+      if (response.status === 401) {
+        this.#expireSession(options.signal);
+        // The status is enough; do not wait for or trust an error body.
+        void response.body?.cancel().catch(() => {});
+        throw new ApiError(401, "IDENTITY_DENIED");
+      }
+      if (response.status === 429 && method === "GET") {
+        const retry = response.headers.get("Retry-After");
+        // Both fixture gateways use delta-seconds. Bound unreadable or
+        // unsupported values, and never shorten a current cool-down.
+        const seconds = retry && /^[0-9]{1,4}$/.test(retry)
+          ? Math.max(1, Math.min(120, Number(retry))) : 60;
+        this.#readRetryAfter = Math.max(this.#readRetryAfter, performance.now() + seconds * 1000);
+      }
       let code = "REQUEST_FAILED";
       try {
         const obj = readJson(await boundedBytes(response, 4096));
         if (plainObject(obj) && typeof obj.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(obj.code)) code = obj.code;
       } catch { /* Never reflect a response body into the interface. */ }
+      const mime = response.headers.get("Content-Type")?.split(";", 1)[0].trim().toLowerCase();
+      if (response.status === 403 && code === "IDENTITY_DENIED" && mime === "application/json") this.#expireSession(options.signal);
       throw new ApiError(response.status, code);
     }
     return response;
@@ -216,8 +378,16 @@ export class OwnerApi {
 
   async #json<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const response = await this.#response(path, options);
+    if (options.status !== undefined && response.status !== options.status) {
+      void response.body?.cancel().catch(() => {});
+      throw new ApiError(502, "INVALID_RESPONSE");
+    }
     if (response.status === 204) return undefined as T;
-    if (!response.headers.get("Content-Type")?.startsWith("application/json")) throw new ApiError(502, "INVALID_RESPONSE");
+    const mime = response.headers.get("Content-Type")?.split(";", 1)[0].trim().toLowerCase();
+    if (mime !== "application/json") {
+      void response.body?.cancel().catch(() => {});
+      throw new ApiError(502, "INVALID_RESPONSE");
+    }
     try {
       return readJson(await boundedBytes(response, JSON_LIMIT)) as T;
     } catch (error) {
@@ -248,8 +418,8 @@ export class OwnerApi {
       method: "POST", key, body: { decision, expected_version: suggestion.version },
     });
   }
-  createDraft(project: string, ownerWords: string) {
-    return this.#json<Draft>("/intent-drafts", { method: "POST", body: { project_id: segment(project), owner_words: ownerWords } });
+  createDraft(project: string, ownerWords: string, key: string) {
+    return this.#json<Draft>("/intent-drafts", { method: "POST", key, body: { project_id: segment(project), owner_words: ownerWords } });
   }
   draft(project: string, id: string, signal?: AbortSignal) {
     return this.#json<Draft>(scoped("/intent-drafts/" + segment(id), project), { signal });
@@ -263,6 +433,11 @@ export class OwnerApi {
     return this.#json<{ goal_id: string }>("/goals", {
       method: "POST", key, body: { project_id: segment(project), draft_id: segment(draft.id), expected_version: draft.version },
     });
+  }
+  async goalCommitOptions(project: string, signal?: AbortSignal): Promise<GoalCommitOptions> {
+    const value = await this.#json<unknown>(scoped("/goal-commit-options", project), { signal });
+    if (!validGoalCommitOptions(value, project)) throw new ApiError(502, "INVALID_RESPONSE");
+    return value;
   }
   goals(project: string, cursor?: string, signal?: AbortSignal) {
     return this.#json<Page<Goal>>(scoped("/goals", project, page(cursor)), { signal });
@@ -284,45 +459,97 @@ export class OwnerApi {
       method: "POST", body: { expected_version: version },
     });
   }
-  questions(project: string, goal: string, signal?: AbortSignal) {
-    return this.#json<{ items: Question[] }>(scoped("/goals/" + segment(goal) + "/questions", project), { signal });
+  async questions(project: string, goal: string, signal?: AbortSignal): Promise<{ items: Question[] }> {
+    const value = await this.#json<unknown>(scoped("/goals/" + segment(goal) + "/questions", project), { signal });
+    if (!plainObject(value) || Object.keys(value).length !== 1 || !Array.isArray(value.items) || value.items.length > 3
+      || !value.items.every(item => validQuestion(item, project, undefined, goal))
+      || new Set(value.items.map(item => item.question_id.toLowerCase())).size !== value.items.length) {
+      throw new ApiError(502, "QUESTION_PREVIEW_UNVERIFIED");
+    }
+    return { items: value.items };
   }
-  question(project: string, id: string, signal?: AbortSignal) {
-    return this.#json<Question>(scoped("/questions/" + segment(id), project), { signal });
+  async question(project: string, id: string, signal?: AbortSignal): Promise<Question> {
+    const value = await this.#json<unknown>(scoped("/questions/" + segment(id), project), { signal });
+    if (!validQuestion(value, project, id)) throw new ApiError(502, "QUESTION_PREVIEW_UNVERIFIED");
+    return value;
   }
-  answer(project: string, question: Question, answer: QuestionAnswer, key: string) {
-    if (question.project_id !== project || !DIGEST.test(question.decision_digest)) throw new ApiError(409, "QUESTION_SCOPE_CHANGED");
-    return this.#json<{ question_id: string; state: "ANSWERED" | "DECLINED"; version: number }>(
-      scoped("/questions/" + segment(question.question_id) + "/answer", project), {
-        method: "POST", key, body: { schema_version: 2, decision_digest: question.decision_digest, expected_version: question.version, ...answer },
-      },
-    );
+  async answer(project: string, id: string, shown: Question, reply: QuestionReply, key: string): Promise<AnswerReceipt> {
+    const changed = () => new ApiError(409, "QUESTION_SCOPE_CHANGED");
+    if (!validQuestion(shown, project, id) || shown.state !== "OPEN") throw changed();
+    const current = await this.question(project, id);
+    if (current.state !== "OPEN" || !sameQuestion(shown, current)) throw changed();
+
+    let answer: object;
+    if (reply.kind === "decline") answer = { response_kind: "decline" };
+    else if (reply.kind === "reaffirm" && current.kind === "clarification") {
+      const goal = await this.goal(project, current.goal_id);
+      if (!plainObject(goal) || !sameId(goal.id, current.goal_id) || !sameId(goal.project_id, project)
+        || !matches(goal.draft_id, UUID)) throw changed();
+      answer = { response_kind: "answer", answer_ref: "draft:" + goal.draft_id };
+    } else if (reply.kind === "choice" && current.choice_ids.includes(reply.choice)) {
+      answer = { response_kind: "choice", choice_id: reply.choice };
+    } else throw changed();
+    if (Date.parse(current.expires_at) <= Date.now()) throw new ApiError(410, "QUESTION_EXPIRED");
+
+    let receipt: unknown;
+    try {
+      receipt = await this.#json<unknown>(scoped("/questions/" + segment(id) + "/answer", project), {
+        method: "POST", key, status: 202,
+        body: { schema_version: 2, decision_digest: current.decision_digest, expected_version: current.version, ...answer },
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 502 && ["INVALID_RESPONSE", "RESPONSE_TOO_LARGE"].includes(error.code)) {
+        throw new ApiError(502, "QUESTION_ANSWER_UNCONFIRMED");
+      }
+      throw error;
+    }
+    if (!confirmedQuestionReceipt(receipt, id, reply.kind === "decline" ? "DECLINED" : "ANSWERED")) {
+      throw new ApiError(502, "QUESTION_ANSWER_UNCONFIRMED");
+    }
+    return receipt;
   }
   actions(project: string, goal: string, signal?: AbortSignal) {
     return this.#json<{ items: ActionSummary[] }>(scoped("/goals/" + segment(goal) + "/actions", project), { signal });
   }
-  action(project: string, id: string, signal?: AbortSignal) {
-    return this.#json<ActionPreview>(scoped("/actions/" + segment(id), project), { signal });
+  async action(project: string, id: string, signal?: AbortSignal): Promise<ActionPreview> {
+    const preview = await this.#json<unknown>(scoped("/actions/" + segment(id), project), { signal });
+    if (!validActionPreview(preview, project, id) || !await matchesActionHash(preview)) {
+      throw new ApiError(502, "ACTION_PREVIEW_UNVERIFIED");
+    }
+    return preview;
   }
-  actionReceipt(project: string, id: string, signal?: AbortSignal) {
-    return this.#json<ActionReceipt>(scoped("/actions/" + segment(id) + "/receipt", project), { signal });
+  async actionReceipt(project: string, id: string, signal?: AbortSignal): Promise<ActionReceipt> {
+    const receipt = await this.#json<unknown>(scoped("/actions/" + segment(id) + "/receipt", project), { signal });
+    if (!validExecutionReceipt(receipt, id)) throw new ApiError(502, "ACTION_RECEIPT_UNVERIFIED");
+    return receipt;
   }
-  decideAction(project: string, preview: ActionPreview, decision: ActionDecision, key: string, approvalId: string) {
-    const action = preview.action;
-    if (action.project_id !== project || action.schema_version !== 2 || !DIGEST.test(preview.action_hash)
-      || preview.policy_version === null || preview.outcome !== "NEEDS_APPROVAL") {
+  async decideAction(project: string, preview: ActionPreview, decision: ActionDecision, key: string, approvalId: string): Promise<DecisionReceipt> {
+    const actionId = preview?.action?.action_id;
+    if (typeof actionId !== "string" || !validActionPreview(preview, project, actionId) || !await matchesActionHash(preview)
+      || !Object.hasOwn(DECISION_STATES, decision) || preview.policy_version === null || preview.outcome !== "NEEDS_APPROVAL"
+      || preview.version >= 10000) {
       throw new ApiError(409, "ACTION_SCOPE_CHANGED");
     }
     const port = decision === "revoke" ? "/revoke" : "/approval";
-    return this.#json<{ approval_id: string; action_id: string; state: ActionState; version: number }>(
-      scoped("/actions/" + segment(action.action_id) + port, project), {
+    let receipt: unknown;
+    try {
+      receipt = await this.#json<unknown>(scoped("/actions/" + segment(actionId) + port, project), {
         method: "POST", key, body: {
-          schema_version: 2, approval_id: segment(approvalId), action_id: action.action_id, action_hash: preview.action_hash,
-          project_id: project, actor_scope_id: action.actor_scope_id, policy_version: preview.policy_version,
+          schema_version: 2, approval_id: segment(approvalId), action_id: actionId, action_hash: preview.action_hash,
+          project_id: project, actor_scope_id: preview.action.actor_scope_id, policy_version: preview.policy_version,
           expected_version: preview.version, expires_at: preview.expires_at, decision,
         },
-      },
-    );
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 502 && ["INVALID_RESPONSE", "RESPONSE_TOO_LARGE"].includes(error.code)) {
+        throw new ApiError(502, "ACTION_DECISION_UNCONFIRMED");
+      }
+      throw error;
+    }
+    if (!isDecisionReceipt(receipt, actionId, approvalId, DECISION_STATES[decision], preview.version + 1)) {
+      throw new ApiError(502, "ACTION_DECISION_UNCONFIRMED");
+    }
+    return receipt;
   }
   artifacts(project: string, goal: string, signal?: AbortSignal) {
     return this.#json<string[]>(scoped("/goals/" + segment(goal) + "/artifacts", project), { signal });

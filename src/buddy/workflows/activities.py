@@ -15,7 +15,8 @@ from buddy.goals.workflow import TERMINAL, GoalState, locked_goal
 from buddy.identity.repository import ScopeDenied
 from buddy.owner_decisions.repository import create_question, refresh_question
 from buddy.owner_decisions.schemas import Question
-from buddy.plans.service import Planner
+from buddy.plans.generation import GenerationClaim, generation_digest, plan_claims_available
+from buddy.plans.service import Planner, planning_prompt
 from buddy.plans.validation import PlanContext, PlanRejected, ValidatedPlan, validate_plan
 from buddy.policy.service import ActionConflict, ActionView
 from buddy.shadow_observer.producer import ShadowProducer
@@ -41,6 +42,7 @@ from buddy.workflows.publication import (
 )
 from buddy.workflows.runtime import RuntimeDispatch
 from common.runtime_fixture import RunTaskSpec
+from common.strict_json import decode_json
 from integrations.github.reconcile import GitReadback
 
 
@@ -257,6 +259,7 @@ class GoalActivities:
         artifacts: ArtifactService | None = None,
         github: GitReadback | None = None,
         shadow: ShadowProducer | None = None,
+        require_plan_claims: bool = False,
     ):
         if artifacts is not None and artifacts.engine is not engine:
             raise ValueError("WRONG_ARTIFACT_ENGINE")
@@ -275,6 +278,9 @@ class GoalActivities:
         self.fixture = fixture or FixtureBehavior()
         self.shadow = shadow
         self.planner = Planner(engine, capture_shadow=shadow is not None)
+        # The service entrypoint requires claims. The exception is in-process
+        # historical phase fixtures before migration 0021.
+        self.require_plan_claims = require_plan_claims
 
     def _backend_mode(self) -> str:
         if self.artifacts is None:
@@ -393,18 +399,54 @@ class GoalActivities:
             # choosing a strategy. A host/guest clock skew cannot manufacture
             # a later cutoff or drop otherwise valid observations.
             shadow_as_of = state.planning_db_as_of if self.shadow is not None else None
+            context_digest = provenance.digest if provenance else None
+            claim = None
+            receipt = None
+            claims_available = await plan_claims_available(state.conn)
+            if self.require_plan_claims and not claims_available:
+                raise PlanRejected("PLAN_GENERATION_SCHEMA_REQUIRED")
+            if claims_available:
+                claim = GenerationClaim(
+                    project, context, generation_digest(planning_prompt(context, context_digest))
+                )
+                receipt = await claim.acquire(state.conn, shadow_as_of)
 
         # No open transaction or row lock across a planner call.
         try:
-            proposed = await self.planner.generate(
-                project_id=project,
-                goal_id=context.goal_id,
-                revision=context.revision,
-                target_ref=context.target_ref,
-                required_predicates=context.required_predicates,
-                context_digest=provenance.digest if provenance else None,
-                shadow_as_of=shadow_as_of,
-            )
+            if receipt is None:
+                try:
+                    proposed = await self.planner.generate(
+                        project_id=project,
+                        goal_id=context.goal_id,
+                        revision=context.revision,
+                        target_ref=context.target_ref,
+                        required_predicates=context.required_predicates,
+                        context_digest=context_digest,
+                        shadow_as_of=shadow_as_of,
+                    )
+                except PlanRejected as error:
+                    if claim is not None:
+                        await claim.settle(self.engine, failure_code=error.code)
+                    raise
+                if claim is not None:
+                    await claim.settle(self.engine, canonical_plan=proposed.canonical)
+            else:
+                if receipt.failure_code is not None:
+                    raise PlanRejected(receipt.failure_code)
+                if receipt.canonical_plan is None:
+                    # Allow bounded Activity reads while another worker is in
+                    # flight; an unknown claim never permits another model call.
+                    raise ApplicationError("PLAN_GENERATION_UNCONFIRMED", type="TRANSIENT")
+                try:
+                    stored = decode_json(receipt.canonical_plan.encode())
+                except (ValueError, RecursionError):
+                    raise PlanRejected("PLAN_GENERATION_RECEIPT_INVALID") from None
+                proposed = validate_plan(
+                    stored,
+                    context,
+                    capture_shadow=self.shadow is not None and receipt.shadow_as_of is not None,
+                    shadow_as_of=receipt.shadow_as_of,
+                )
             validated = _fixture_plan(proposed, context, self.fixture)
         except PlanRejected as error:
             raise ApplicationError(error.code, type="INVALID", non_retryable=True) from None

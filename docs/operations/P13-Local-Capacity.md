@@ -23,6 +23,15 @@ six expected HTTP 429 responses in a ten-request burst. These rejections are bac
 not successful traffic or service errors. Short-window capacity flattened as concurrency
 increased; the data are insufficient to isolate one bottleneck or predict sustained peak.
 
+These direct tests raise the gateway peer and actor limits to isolate request handling.
+In default local Compose, the gateway ignores forwarded headers and sees the edge as
+the immediate peer. Routed API requests therefore share its pre-authentication
+120-request-per-minute bucket, before the separate 60-request-per-minute per-actor
+limit. The edge also limits each of its immediate peers. Do not extrapolate the
+direct-loopback rates to sustained traffic through Compose or turn on arbitrary
+forwarded-header trust to bypass the limit. Multi-replica limits and tenant fairness
+require a separate approved deployment design and measurement.
+
 ## PostgreSQL admission and actual Temporal workflow pressure
 
 Each table row committed through the same scoped gateway, started genuine Temporal
@@ -40,9 +49,19 @@ and relay delay. Each batch ran independently, not all sizes at once.
 
 While 50 goals were already outstanding in one project, a new commit got HTTP 429 and
 kept its draft editable. An exact retry returned the original goal ID. A settled goal
-freed capacity. This is per-project local admission, not a multi-host quota. With the
-shadow consumer deliberately stopped, the noncritical queue retained four and dropped
-96 diagnostic intents; the 50 core workflows still completed.
+freed capacity. The admission limit is scoped to a project and enforced in PostgreSQL;
+it is not a cross-project or cross-database quota. With the shadow consumer deliberately
+stopped, the noncritical queue retained four and dropped 96 diagnostic intents; the 50 core
+workflows still completed.
+
+Migration 0020 adds a partial index by project over rows that count toward admission.
+It does not change the 50-goal cap, status rules or exact-retry behavior. A test against
+disposable PostgreSQL verified that the gateway-role admission query naturally used
+the index with 4,000 synthetic rows (six counted across two projects) and still
+returned the same per-project count before the migration, after it, and after
+rolling back the index. This is a query-plan check, not a measured throughput gain.
+Apply in a reviewed migration window: building the index can block goal writes
+while it scans the existing table; rollback removes only the index.
 
 ## Separate fixture protection measurements
 
@@ -69,6 +88,32 @@ Python harness and gateway, not individual guest services. RSS is the harness PI
 cumulative high-water mark. No performance baseline from a production system or prior
 release was measured; these experiments do not support a 10,000-user or production claim.
 
+## Optional local aggregate model budget
+
+Set `BUDDY_MODEL_PROJECT_BUDGET_MINOR` to a nonnegative integer in the local
+Compose environment to cap each project's cumulative model usage across *all*
+draft, goal and task scopes and both fake profiles. The same value must be set
+on every trusted model-calling process (API, workflow worker, and any standalone
+fixture launcher); restart them consistently after a policy change. Unset or empty
+preserves the scope-only budget used for the original measurements. Zero denies
+all model dispatch. Invalid values stop gateway construction instead of silently
+disabling the cap.
+
+This is a project-lifetime limit over retained ledger history, not a time-window
+quota. It uses the existing synthetic accounting units, not a suggested dollar
+budget. Before each dispatch, the same PostgreSQL transaction checks the global
+in-flight count, the scope's spend, and (if configured) the project's spend.
+A known result uses its settled amount; pending or unknown billing counts the
+whole reservation, once. Reaching the exact limit is allowed; exceeding any
+limit returns `MODEL_BUDGET_DENIED` before the provider is called. A fresh
+scope, worker restart or fallback does not reset project spend. Different
+projects have separate totals and still share the existing in-flight cap. No
+schema migration is required. When enabled, the aggregate scans that project's
+indexed ledger history during admission. This is a local correctness check, not a
+demonstrated high-volume quota service. To restore scope-only behavior, unset the setting
+on all model callers and restart; retain the ledger. Real actor/provider or
+rolling-window quotas and live billing policy remain unspecified.
+
 ## Reproduce
 
 Run the required fixture checks on the approved disposable loopback stack:
@@ -78,5 +123,24 @@ make test-gate GATE=P13-T04
 make test-gate GATE=P13-T11
 ```
 
+For the project-budget contract, run:
+
+```sh
+uv run --locked pytest -q --require-no-skips tests/p02/test_project_budget.py tests/p13/test_budget_failure_contract.py
+```
+
+These exercise authenticated draft routes, separate API/worker database roles,
+competing scopes, an uncertain provider outcome, exact-limit behavior, both fake
+profiles and the legacy setting. They do not exercise a real provider or billing account.
+
 T04 and T11 record actual run measurements with their gate evidence. Re-run the full
 regression after edits; results vary with machine resources and concurrent test pressure.
+
+### Browser read backpressure
+
+For a 429 on a read, the web console respects the fixture's delta-seconds
+`Retry-After` for automatic and manual reads in that owner session. It uses
+a monotonic deadline with a 60-second default for a missing or unsupported
+header and bounds header values to 1–120 seconds. The console does not
+automatically replay any mutation. This reduces unnecessary local polling;
+it does not change or distribute the gateway's admission limits.

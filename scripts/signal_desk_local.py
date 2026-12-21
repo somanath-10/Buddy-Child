@@ -9,6 +9,7 @@ import stat
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TypedDict
 from uuid import uuid4
 
 from local_env import LOCAL_KEYS, create
@@ -175,13 +176,114 @@ def clean_env(desk: Desk) -> dict[str, str]:
     return env
 
 
+# These are dependency healthchecks, not proof that a goal or learner transaction finished.
+_CAPABILITIES = {
+    "edge_liveness": ("edge",),
+    "gateway_db_readiness": ("api", "db"),
+    "goal_orchestration": ("api", "db", "temporal", "relay", "worker"),
+    "fake_execution": ("api", "db", "temporal", "relay", "worker", "executor"),
+    "fake_notifications": ("db", "notifier"),
+    "learning_pull": ("db", "learning-feed", "child-db", "child-pull"),
+    "shadow_observation": ("db", "child-db", "child-advice", "shadow-observer"),
+}
+_PS_FIELDS = "{{.Project}}|{{.Service}}|{{.State}}|{{.Health}}"
+_STATES = {"created", "running", "restarting", "removing", "paused", "exited", "dead"}
+
+
+class ReadinessSnapshot(TypedDict):
+    inventory: str
+    services: dict[str, dict[str, str]]
+    capability_checks: dict[str, str]
+    end_to_end: str
+
+
+def capability_snapshot(desk: Desk, output: str | None) -> ReadinessSnapshot:
+    expected = {service for services in _CAPABILITIES.values() for service in services}
+    rows: dict[str, list[tuple[str, str]]] = {}
+    if output is not None:
+        for line in output.splitlines():
+            fields = line.split("|")
+            if len(fields) != 4 or fields[0] != desk.project:
+                # Fail closed on unsupported formats or inconsistent project identity.
+                output = None
+                break
+            _, service, process, health = fields
+            if service in expected:
+                rows.setdefault(service, []).append((process, health))
+
+    processes: dict[str, dict[str, str]] = {}
+    for service in sorted(expected):
+        matches = rows.get(service, [])
+        if output is None or len(matches) > 1:
+            process, health = "unknown", "unknown"
+        elif not matches:
+            process, health = "absent", "unknown"
+        else:
+            process, health = matches[0]
+            process = process if process in _STATES else "unknown"
+            health = health if health in {"starting", "healthy", "unhealthy"} else "unchecked"
+        processes[service] = {"process": process, "healthcheck": health}
+
+    def summarize(services: tuple[str, ...]) -> str:
+        dependencies = [processes[service] for service in services]
+        if any(
+            item["process"] not in {"running", "unknown"} or item["healthcheck"] == "unhealthy"
+            for item in dependencies
+        ):
+            return "degraded"
+        if all(item == {"process": "running", "healthcheck": "healthy"} for item in dependencies):
+            return "checks_passed"
+        return "unchecked"
+
+    return {
+        "inventory": "unavailable" if output is None else "observed",
+        "services": processes,
+        "capability_checks": {name: summarize(deps) for name, deps in _CAPABILITIES.items()},
+        "end_to_end": "not_run",
+    }
+
+
+def report_readiness(
+    desk: Desk, compose: list[str], env: dict[str, str], *, required: list[str]
+) -> None:
+    try:
+        # Only allowlisted columns; never include commands, labels, ports or environment values.
+        output = subprocess.check_output(
+            [*compose, "ps", "--all", "--format", _PS_FIELDS],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        output = None
+    report = capability_snapshot(desk, output)
+    print(json.dumps(report, sort_keys=True))
+    if report["inventory"] == "unavailable":
+        raise SystemExit(2)
+    if any(report["capability_checks"][name] != "checks_passed" for name in required):
+        raise SystemExit(1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("up", "preview", "token", "status", "stop"))
+    parser.add_argument(
+        "command", choices=("up", "preview", "token", "status", "readiness", "stop")
+    )
     parser.add_argument("--state-dir", type=Path, default=DEFAULT)
     parser.add_argument("--api-port", type=int, default=8021)
     parser.add_argument("--web-port", type=int, default=4173)
+    parser.add_argument(
+        "--require-capability",
+        action="append",
+        choices=sorted(_CAPABILITIES),
+        default=[],
+        help="readiness only; exit 1 unless the named dependency checks passed (repeatable)",
+    )
     args = parser.parse_args()
+    if args.require_capability and args.command != "readiness":
+        parser.error("--require-capability is only available with readiness")
     directory = args.state_dir.expanduser().absolute()
     desk = state(
         directory, start=args.command == "up", api_port=args.api_port, web_port=args.web_port
@@ -231,6 +333,9 @@ def main() -> None:
         "--profile",
         "shadow",
     ]
+    if args.command == "readiness":
+        report_readiness(desk, compose, env, required=args.require_capability)
+        return
     if args.command == "up":
         prepare_credentials(credentials, desk, env)
         cmd = ["up", "--build", "--wait", "--wait-timeout", "120"]

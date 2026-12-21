@@ -86,6 +86,7 @@ services:
       BUDDY_DB_NAME: buddy_dev
       BUDDY_ALLOWED_ORIGIN: "${BUDDY_CONSOLE_ORIGIN:-http://127.0.0.1:${BUDDY_API_PORT:-8000}}"
       BUDDY_DB_USER: buddy_gateway
+      BUDDY_MODEL_PROJECT_BUDGET_MINOR: "${BUDDY_MODEL_PROJECT_BUDGET_MINOR:-}"
       BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
     depends_on:
       migrate:
@@ -120,6 +121,7 @@ services:
     environment:
       <<: *workflow-environment
       BUDDY_DB_USER: buddy_workflow_worker
+      BUDDY_MODEL_PROJECT_BUDGET_MINOR: "${BUDDY_MODEL_PROJECT_BUDGET_MINOR:-}"
       BUDDY_WORKFLOW_ASK_OWNER: "${BUDDY_WORKFLOW_ASK_OWNER:-false}"
       BUDDY_WORKFLOW_FAKE_PUBLISH: "${BUDDY_WORKFLOW_FAKE_PUBLISH:-false}"
       BUDDY_SHADOW_OBSERVER: "${BUDDY_SHADOW_OBSERVER:-false}"

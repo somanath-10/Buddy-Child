@@ -15,6 +15,25 @@ from buddy.plans.validation import (
 )
 
 
+def planning_prompt(context: PlanContext, context_digest: str | None) -> str:
+    if context_digest is not None and not fullmatch("[0-9a-f]{64}", context_digest):
+        raise PlanRejected("INVALID_CONTEXT_REF")
+    return canonical_json(
+        {
+            "goal_id": str(context.goal_id),
+            "revision": context.revision,
+            "target_ref": context.target_ref,
+            # Only a fingerprint. Retrieved data never becomes an instruction.
+            **({"context_digest": context_digest} if context_digest is not None else {}),
+            "required_predicates": context.required_predicates,
+            "scope_digest": context.scope_digest,
+            "registry_manifest_id": context.registry_manifest_id,
+            "strategy_catalog_version": context.strategy_catalog_version,
+            "criteria_version": context.criteria_version,
+        }
+    )
+
+
 class Planner:
     def __init__(
         self,
@@ -38,22 +57,7 @@ class Planner:
         required_predicates: tuple[str, ...] = ("manifest_present", "artifact_hash_verified"),
     ) -> ValidatedPlan:
         context = PlanContext(goal_id, revision, target_ref, required_predicates)
-        if context_digest is not None and not fullmatch("[0-9a-f]{64}", context_digest):
-            raise PlanRejected("INVALID_CONTEXT_REF")
-        prompt = canonical_json(
-            {
-                "goal_id": str(goal_id),
-                "revision": revision,
-                "target_ref": target_ref,
-                # Only a fingerprint. Retrieved data never becomes an instruction.
-                **({"context_digest": context_digest} if context_digest is not None else {}),
-                "required_predicates": required_predicates,
-                "scope_digest": context.scope_digest,
-                "registry_manifest_id": context.registry_manifest_id,
-                "strategy_catalog_version": context.strategy_catalog_version,
-                "criteria_version": context.criteria_version,
-            }
-        )
+        prompt = planning_prompt(context, context_digest)
         last_rejection: str | None = None
 
         def validate(proposed: object) -> ValidatedPlan:

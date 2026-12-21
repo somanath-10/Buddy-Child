@@ -150,3 +150,21 @@ def test_bad_envelopes_are_not_silently_accepted(verified):
         validate_pull({"schema_version": 2, "stream_id": _STREAM, "after_seq": 0, "limit": 101})
     with pytest.raises(ValueError):
         validate_page({**page([row]), "has_more": True})
+
+
+@pytest.mark.parametrize("literal", [b"1e309", b"-1e309", b"Infinity", b"-Infinity", b"NaN"])
+def test_strict_json_rejects_nonfinite_numbers_before_schema_validation(literal):
+    raw = b'{"events":[{"duration_ms":' + literal + b"}]}"
+    with pytest.raises(ValueError, match="^non-finite JSON number$"):
+        decode_json(raw)
+
+
+def test_strict_json_preserves_finite_wire_numbers_and_text():
+    raw = b'[1.7976931348623157e308,-1.7976931348623157e308,1.25e-2,12,"1e309"]'
+    assert decode_json(raw) == [
+        1.7976931348623157e308,
+        -1.7976931348623157e308,
+        0.0125,
+        12,
+        "1e309",
+    ]

@@ -16,7 +16,7 @@ from temporalio.exceptions import ApplicationError
 from buddy.audit.repository import append_audit
 from buddy.context.service import PlanningContext, planning_context
 from buddy.conversation.service import fixture_targets, require_owner
-from buddy.goals.fixture_policy import FIXTURE_CRITERIA
+from buddy.goals.fixture_policy import FIXTURE_CRITERIA, fixture_goal_error
 from buddy.goals.schemas import Goal, GoalPlan
 from buddy.identity.repository import ScopeDenied
 from buddy.memory.repository import MemoryConflict
@@ -176,13 +176,15 @@ class GoalState:
         g = self.goal
         await require_owner(self.conn, Actor(g.actor_id), g.project_id)
         if (
-            g.intent != "review_repository"
-            or not g.target
-            or g.target.casefold() not in await fixture_targets(self.conn, g.project_id)
-            or g.constraints.deploy is not False
-            or not g.criteria
-            or ("tests_pass" in g.criteria and g.criteria != ["tests_pass"])
-            or any(c not in FIXTURE_CRITERIA for c in g.criteria)
+            g.constraints.deploy is not False
+            or fixture_goal_error(
+                g.intent,
+                g.target,
+                g.criteria,
+                targets=await fixture_targets(self.conn, g.project_id),
+                allow_isolated_goals=True,
+            )
+            is not None
         ):
             raise PlanRejected("PLAN_SCOPE_UNAVAILABLE")
         criteria = tuple(dict.fromkeys(p for c in g.criteria for p in FIXTURE_CRITERIA[c]))

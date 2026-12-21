@@ -54,6 +54,7 @@ async def serve(*, once: bool, check: bool) -> int:
                 os.getenv("BUDDY_ADVICE_HOST", "child-advice"),
                 int(os.getenv("BUDDY_ADVICE_PORT", "8080")),
                 os.environ["BUDDY_ADVICE_TOKEN"],
+                tls_ca_file=os.environ.get("BUDDY_ADVICE_TLS_CA_FILE"),
             ),
         )
         if once:

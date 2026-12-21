@@ -14,7 +14,15 @@ from buddy.gateway.errors import ErrorBody
 from buddy.gateway.limits import RequestRejected
 from buddy.goals.fixture_policy import FIXTURE_CRITERIA
 from buddy.goals.repository import AdmissionFull, CommitConflict, DraftNotFound, GoalsRepository
-from buddy.goals.schemas import CommitGoal, Goal, GoalPlan, GoalReceipt, GoalsPage, GoalTasksPage
+from buddy.goals.schemas import (
+    CommitGoal,
+    Goal,
+    GoalCommitOptions,
+    GoalPlan,
+    GoalReceipt,
+    GoalsPage,
+    GoalTasksPage,
+)
 from buddy.identity.repository import ScopeDenied
 from buddy.model_gateway.service import ModelGateway
 from buddy.module_events.progress import publish_goal_progress
@@ -46,8 +54,33 @@ def install_goals(
     model: ModelGateway,
     *,
     start_workflow: bool,
+    allow_isolated_goals: bool | None = None,
 ) -> None:
     planner = Planner(engine, gateway=model)
+
+    if allow_isolated_goals is not None:
+
+        @router.get("/goal-commit-options", responses={422: {"model": ErrorBody}})
+        async def commit_options(
+            project_id: UUID,
+            actor: Annotated[Actor, Depends(current_actor)],
+        ) -> GoalCommitOptions:
+            try:
+                async with engine.connect() as conn:
+                    await require_owner(conn, actor, project_id)
+                    targets = sorted(await fixture_targets(conn, project_id))
+            except ScopeDenied as error:
+                raise missing() from error
+            return GoalCommitOptions(
+                project_id=project_id,
+                intent="review_repository",
+                targets=targets,
+                criteria=[
+                    criterion
+                    for criterion in FIXTURE_CRITERIA
+                    if allow_isolated_goals or criterion != "tests_pass"
+                ],
+            )
 
     @router.post(
         "/goals",
@@ -79,7 +112,11 @@ def install_goals(
             async with engine.begin() as conn:
                 await require_owner(conn, actor, command.project_id)
                 goal_id, created = await GoalsRepository(conn).commit(
-                    command=command, actor_id=actor.id, key=keys[0], digest=digest
+                    command=command,
+                    actor_id=actor.id,
+                    key=keys[0],
+                    digest=digest,
+                    allow_isolated_goals=allow_isolated_goals,
                 )
                 if created:
                     if start_workflow:
@@ -106,9 +143,14 @@ def install_goals(
                 429, "GOAL_ADMISSION_FULL", "This project's outstanding goal limit was reached."
             ) from error
         except CommitConflict as error:
-            raise RequestRejected(
-                409, str(error), "Goal commit conflicts with current state."
-            ) from error
+            code = str(error)
+            message = {
+                "GOAL_INTENT_UNSUPPORTED": "Only repository review can run in this fixture.",
+                "GOAL_TARGET_UNAVAILABLE": "Choose a repository mapped to this project.",
+                "GOAL_CRITERIA_UNSUPPORTED": "Choose supported acceptance criteria.",
+                "GOAL_RUNTIME_UNAVAILABLE": "This fixture cannot run the selected acceptance tests.",
+            }.get(code, "Goal commit conflicts with current state.")
+            raise RequestRejected(409, code, message) from error
 
     @router.get("/goals")
     async def list_goals(

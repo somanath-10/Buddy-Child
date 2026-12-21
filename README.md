@@ -25,8 +25,7 @@ or higher-trust learner activation. See the [phase ledger](PHASE-LEDGER.md) and
 
 Use uv 0.11.3, Docker Engine 28 or later with Docker Compose, and curl.
 uv selects the Python version from [.python-version](.python-version). Use an isolated
-local engine for tests. For the web and mobile packages use Node.js 22 or later and their
-checked-in npm locks. These commands exercise the backend health routes only:
+local engine for tests. These commands exercise the backend health routes only:
 
 ```sh
 make bootstrap
@@ -49,6 +48,21 @@ the equivalent foundation regression plus preflight. Bare `make` / `make check`
 default through P13 and require the release fixtures; neither replaces
 the exact-image release workflow. The [test strategy](docs/operations/Test-Strategy.md)
 explains which checks need which services.
+
+## Check the web and mobile clients
+
+Use Node.js **22.18 or later** for both clients, including the mobile Node tests.
+CI pins Node.js 22.24.0 and installs each client's checked-in npm lock. Keep lifecycle
+scripts enabled for the mobile package so its pinned Metro compatibility patch is applied.
+
+```sh
+(cd apps/web-console && npm ci --no-audit --no-fund && npm test && npm run build)
+(cd apps/mobile-app && npm ci --no-audit --no-fund && npm test && npm run typecheck && npm run build:android)
+```
+
+These commands typecheck and exercise client code, build the web console, and bundle the
+Android JavaScript offline after installation. They do not start Buddy, exercise the
+native app on an emulator, or replace the P12/P13 end-to-end and release checks.
 
 ## Implementation sequence (strict dependency chain)
 

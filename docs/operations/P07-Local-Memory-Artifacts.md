@@ -15,3 +15,25 @@ P07 adds versioned local facts and instructions, scoped lexical context, control
 The normal application does not implicitly connect to object storage. Tests inject the verified local backend explicitly. Retention preserves evidence needed by open approvals, unresolved actions or audit records. Expired fact text is excluded from context; the bounded owner cleanup clears retained text at its deadline and keeps version metadata and audit history. The fixture does not install a recurring cleanup daemon. Stop only disposable services; protect genuine records and versioned keys in any reviewed backup or restore.
 
 The staged-object sweep uses a 15-minute grace for the bounded local backend. A very late object write cannot attach to or become downloadable from a tombstoned record. A production backend still needs a lifecycle sweep for any bytes that arrive after that grace. The Linux CI fixture build is pinned to this [MinIO release's source](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z).
+
+## Preview artifact cleanup without changing anything
+
+Trusted worker code can call `await buddy.artifact_service.retention.preview(engine, scope,
+mode="fixture_simulated", limit=50)` in the disposable fixture. Use the current authenticated
+owner scope and the backend mode configured for that fixture. No object-store client or
+storage credentials are needed. The report is not exposed as a public endpoint.
+
+The report counts only stale staged uploads (the existing 15-minute grace), expired ready
+artifacts, and already-deleting rows in the first eligible page. Held artifacts and those
+with evidence links are excluded. It returns no IDs, keys, digests or content. The page
+size must be 1–100; `has_more` means more candidates were visible, **not** that the
+counts describe the entire project. The read-only transaction neither claims rows nor
+advances a cursor. Repeating it on unchanged data returns the same page. It is a snapshot
+of eligibility, not authorization to purge: a hold, concurrent cleanup or change in
+ownership can alter what a later sweep can do.
+
+To reproduce with synthetic fixtures only, run
+`.venv/bin/pytest --require-no-skips -q tests/p07/test_artifacts.py` with the isolated
+local test Docker engine configured. This preview adds no schedule, deletion policy,
+endpoint or migration. Inbox and conversation physical retention, backup retention,
+hold release authority and production retention windows still need owner approval.

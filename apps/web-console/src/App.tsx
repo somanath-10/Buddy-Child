@@ -52,12 +52,16 @@ function Circuit() {
   </div>;
 }
 
-function SignIn({ onConnected }: { onConnected: (session: Session) => void }) {
+function SignIn({ onConnected, onIdentityDenied, expired }: {
+  onConnected: (session: Session) => void; onIdentityDenied: (api: OwnerApi) => void; expired: boolean;
+}) {
   const [token, setToken] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(expired ? "Your owner session ended. Sign in again." : "");
   const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => { if (expired) input.current?.focus(); }, [expired]);
 
   async function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,7 +72,7 @@ function SignIn({ onConnected }: { onConnected: (session: Session) => void }) {
     setError("");
     setPending(true);
     try {
-      const api = new OwnerApi(bearer);
+      const api = new OwnerApi(bearer, onIdentityDenied);
       await api.me(controller.signal);
       const page = await api.projects(undefined, controller.signal);
       if (!controller.signal.aborted) {
@@ -77,7 +81,7 @@ function SignIn({ onConnected }: { onConnected: (session: Session) => void }) {
       }
     } catch (err) {
       if (!controller.signal.aborted) {
-        setError(err instanceof ApiError && (err.status === 401 || err.code === "INVALID_OWNER_TOKEN")
+        setError(err instanceof ApiError && (err.status === 401 || err.code === "IDENTITY_DENIED" || err.code === "INVALID_OWNER_TOKEN")
           ? "Token not accepted. Generate a new local owner token and try again."
           : "Could not connect to the local gateway. Check that it is running and try again.");
       }
@@ -105,7 +109,7 @@ function SignIn({ onConnected }: { onConnected: (session: Session) => void }) {
         <p>Enter a short-lived owner token from your local Buddy setup. It stays in this tab’s memory.</p>
         <form onSubmit={connect} aria-busy={pending}>
           <label htmlFor="owner-token">Owner access token</label>
-          <input id="owner-token" type="password" autoComplete="off" spellCheck={false} required maxLength={4096}
+          <input id="owner-token" ref={input} type="password" autoComplete="off" spellCheck={false} required maxLength={4096}
             value={token} onChange={event => setToken(event.target.value)} aria-describedby={error ? "signin-error" : "token-hint"} />
           {error && <p className="notice notice-risk" id="signin-error" role="alert">{error}</p>}
           <button type="submit" className="btn btn-primary entrance-action" disabled={pending || !token.trim()}>
@@ -161,6 +165,25 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
       read.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let pending = false;
+    async function verifySession() {
+      if (pending || document.visibilityState !== "visible" || !navigator.onLine) return;
+      pending = true;
+      try { await session.api.me(controller.signal); }
+      catch { /* OwnerApi expires definitive identity denials; transient failures do not end the session. */ }
+      finally { pending = false; }
+    }
+    document.addEventListener("visibilitychange", verifySession);
+    window.addEventListener("online", verifySession);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", verifySession);
+      window.removeEventListener("online", verifySession);
+    };
+  }, [session.api]);
 
   useEffect(() => {
     document.title = title[route.page] + " · Buddy Signal Desk";
@@ -252,13 +275,20 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
+  const [{ session, expired }, setConnection] = useState<{ session: Session | null; expired: boolean }>({ session: null, expired: false });
+  useEffect(() => {
+    if (expired) {
+      history.replaceState(null, "", "#desk");
+      document.title = "Buddy · Signal Desk";
+    }
+  }, [expired]);
   return session
     ? <Shell session={session} onSignOut={() => {
       session.api.endSession();
       history.replaceState(null, "", "#desk");
-      setSession(null);
+      setConnection({ session: null, expired: false });
       document.title = "Buddy · Signal Desk";
     }} />
-    : <SignIn onConnected={setSession} />;
+    : <SignIn expired={expired} onConnected={active => setConnection({ session: active, expired: false })}
+      onIdentityDenied={api => setConnection(old => old.session?.api === api ? { session: null, expired: true } : old)} />;
 }

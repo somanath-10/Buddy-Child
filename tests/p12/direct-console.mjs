@@ -60,9 +60,35 @@ try {
   await route(local, "draft");
   await signIn(local, cfg.token);
   await local.getByLabel("Owner request", { exact: true }).fill("Fix it");
+  let originalDraft;
+  let draftKey;
+  let sends = 0;
+  const draftRoute = "**/api/v1/intent-drafts";
+  const observeDraft = async (intercept) => {
+    sends++;
+    const key = await intercept.request().headerValue("idempotency-key");
+    if (sends === 1) {
+      draftKey = key;
+      const first = await intercept.fetch();
+      assert.equal(first.status(), 201);
+      originalDraft = (await first.json()).id;
+      await intercept.abort("failed");
+    } else {
+      assert.equal(key, draftKey);
+      await intercept.continue();
+    }
+  };
+  await local.route(draftRoute, observeDraft);
+  await button(local, "Create draft").click();
+  await local.getByRole("alert").getByText(/No response was confirmed/).waitFor();
+  assert.ok(draftKey);
+  assert.equal(sends, 1, "a lost draft response must not auto-retry");
   await button(local, "Create draft").click();
   await local.waitForURL(/#draft\/[0-9a-f-]+$/);
   const id = new URL(local.url()).hash.split("/").at(-1);
+  assert.equal(sends, 2);
+  assert.equal(id, originalDraft);
+  await local.unroute(draftRoute, observeDraft);
   const review = local.getByTestId("draft-review");
   await review.locator('[data-state="CLARIFY"]').waitFor();
   await local.getByText("Clarification needed", { exact: true }).waitFor();

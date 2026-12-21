@@ -6,6 +6,13 @@ requested. Choose **Type a request** or edit the simulated read-back to prepare 
 Only the separate **Commit goal explicitly** button commits. A protected action has a different screen, exact fingerprint and operation preview,
 current expiry/policy checks, a separate confirmation, and an authoritative server receipt.
 
+## Project pages, drafts and owner questions
+
+- Use **Switch project** for paged project selection. **Previous** and **Next** on Goals and Signals navigate 20 entries at a time using the server's cursor. Returning from a detail or refreshing rechecks the current page; switching projects clears old goals, notices, questions and draft state. On an empty later page, Previous still works. A failed fetch leaves the last verified page available to retry.
+- **Edit saved draft** changes intent, target and acceptance criteria in the same versioned draft. Save checks the expected version; it neither re-runs inference nor commits. Cancel edits keeps the saved version; discard closes the form locally. After a conflict or an uncertain write, reload the saved draft before attempting changes again.
+- From a goal, open **Owner questions**, or use **Review referenced question** in an owner-question signal. Choice and evidence reviews only offer the question's registered choices. A clarification reaffirms the goal's committed draft, not new instructions. Decline is also a response. Confirming a response rechecks the current question and submits only its answer; reading a notice, answering a question, committing a goal and approving an action are separate operations. The gateway bounds each goal to three questions and six actions rather than paging those collections.
+- Host regressions cover four-page forward/back and refresh behavior under inserts/deletes, repeated IDs, stale project reads, request and receipt binding, expiry, and draft edits. A bundle and host tests do **not** establish native accessibility or on-device behavior. On a disposable device additionally check page controls and focus with TalkBack, a project change during refresh, edit/cancel/discard and separate commit, and each question/approval confirmation. Never use a real owner session for these checks.
+
 ## Install dependencies and check without an emulator
 
 Use Node.js 22.18 or later. Keep npm lifecycle scripts enabled for this checkout: the
@@ -26,7 +33,8 @@ EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 ./node_modules/.bin/expo export \
   --platform android --max-workers 2 --output-dir "$(mktemp -d /tmp/buddy-android-export.XXXXXX)"
 ```
 
-The Node tests cover the foreground read fence and saved-session decisions. Neither these
+The Node tests cover bounded response parsing, scoped action/receipt checks, draft retry keys,
+foreground refresh and saved-session handling. Neither these
 checks nor the bundle exercise Android, native secure storage, or the scoped server on-device.
 
 ## Run the fixture
@@ -58,8 +66,11 @@ From the fixture stack, mint a short-lived token using
 session field; never commit, bundle, screenshot, or transmit it. The app verifies both identity and
 project membership before saving the token to native secure storage. If the local API is
 temporarily unavailable when restoring a session, choose **Retry saved session** when it returns.
-The app shows no private project data until verification succeeds. Sign out removes the saved
-token, or reports if device storage could not remove it.
+The app shows no private project data until verification succeeds. When checking an active or
+saved session, a 401 or a gateway 403 with code `IDENTITY_DENIED` clears the local view and
+removes its saved token. Other forbidden responses and temporary outages do not erase the token.
+On returning to the foreground, the app rechecks identity even on the Voice screen or when the
+owner has no projects. Manual sign-out also removes the saved token; a storage failure is reported.
 
 ## Native acceptance
 

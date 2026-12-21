@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { shouldForgetSession } from '../src/restore-session.ts';
 import { ForegroundFence, foregroundFailure } from '../src/foreground-fence.ts';
 
 test('a previous owner view cannot publish or start another refresh', () => {
@@ -27,12 +28,15 @@ test('the newest resume wins within one scope, and an explicit request supersede
 test('only a current unauthorized read requests session removal', () => {
   const fence = new ForegroundFence();
   const expiredSession = fence.start(0);
-  assert.equal(foregroundFailure(401, expiredSession()), 'expire-session');
+  const classify = (error, current) => foregroundFailure(shouldForgetSession(error, true), current);
+  assert.equal(classify({ status: 401 }, expiredSession()), 'expire-session');
+  assert.equal(classify({ status: 403, identityDenied: true }, expiredSession()), 'expire-session');
 
   const nextScope = fence.advance();
   const newSession = fence.start(nextScope);
-  assert.equal(foregroundFailure(401, expiredSession()), 'ignore');
-  assert.equal(foregroundFailure(0, newSession()), 'warn');
-  assert.equal(foregroundFailure(403, newSession()), 'warn');
-  assert.equal(foregroundFailure(undefined, newSession()), 'warn');
+  assert.equal(classify({ status: 401 }, expiredSession()), 'ignore');
+  assert.equal(classify({ status: 403, identityDenied: true }, expiredSession()), 'ignore');
+  assert.equal(classify({ status: 0 }, newSession()), 'warn');
+  assert.equal(classify({ status: 403, identityDenied: false }, newSession()), 'warn');
+  assert.equal(classify(undefined, newSession()), 'warn');
 });

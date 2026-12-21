@@ -468,7 +468,9 @@ def create_runtime_goal(database: RuntimeTestDatabase, owner: str = "a") -> UUID
 
     project = str(database.project_a if owner == "a" else database.project_b)
     headers = workflow_auth(database, owner)
-    with TestClient(create_app(database.settings, database.gateway)) as client:
+    with TestClient(
+        create_app(database.settings, database.gateway, allow_isolated_goals=True)
+    ) as client:
         response = client.post(
             "/api/v1/intent-drafts",
             headers=headers,

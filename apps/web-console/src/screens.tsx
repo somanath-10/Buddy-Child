@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { ApiError, freshKey } from "./api";
+import { ApiError, freshKey, goalCommitIssue } from "./api";
 import type {
   ActionDecision, ActionPayload, ActionPreview, Draft, DraftFields, Goal, InboxItem, Intent,
-  Notification, OwnerApi, Project, Question, QuestionAnswer, Suggestion,
+  Notification, OwnerApi, Project, Question, QuestionReply, Suggestion,
 } from "./api";
 import { routeHref, type Navigate, type OwnerRoute } from "./navigation";
 
@@ -60,7 +60,11 @@ function useMutation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   function clear() { setError(undefined); }
-  async function run<T>(scope: string, work: (attempt: Ticket) => Promise<T>, done: (value: T) => void, settled?: (error: unknown) => void) {
+  function resetTicket() { ticket.current = undefined; clear(); }
+  async function run<T>(
+    scope: string, work: (attempt: Ticket) => Promise<T>, done: (value: T) => void,
+    settled?: (error: unknown) => void, keepTicket?: (error: ApiError) => boolean,
+  ) {
     if (active.current) return;
     active.current = true;
     setBusy(true);
@@ -73,14 +77,14 @@ function useMutation() {
     } catch (err) {
       if (mounted.current) setError(err);
       // If a network result is ambiguous, only a deliberate retry of the exact same version retains the keys.
-      if (!(err instanceof ApiError) || err.status !== 0) ticket.current = undefined;
+      if (!(err instanceof ApiError) || (err.status !== 0 && !keepTicket?.(err))) ticket.current = undefined;
       if (mounted.current) settled?.(err);
     } finally {
       active.current = false;
       if (mounted.current) setBusy(false);
     }
   }
-  return { busy, error, clear, run };
+  return { busy, error, clear, resetTicket, run };
 }
 
 const statusWords: Record<string, string> = {
@@ -102,10 +106,22 @@ function errorText(error: unknown) {
     if (error.status === 401) return "The owner session expired or is invalid. Sign in again.";
     if (error.status === 403 && error.code === "ORIGIN_DENIED") return "This console origin is not allowed by the local gateway.";
     if (error.status === 403 || error.status === 404) return "This record is unavailable in the selected project.";
-    if (error.status === 409) return "The record changed or the request conflicts with current state. Refresh and review it again.";
+    if (error.code === "DRAFT_REQUEST_PENDING") return "Buddy has not confirmed this draft. Retry the same request to check its status; don’t start a duplicate.";
+    if (error.status === 409) {
+      if (error.code === "GOAL_INTENT_UNSUPPORTED") return "The local runner supports repository review only. Edit the draft before committing.";
+      if (error.code === "GOAL_TARGET_UNAVAILABLE") return "This repository target is not available to the local runner. Edit the draft to use a configured target.";
+      if (error.code === "GOAL_CRITERIA_UNSUPPORTED") return "These criteria are not supported by the local runner. Edit the draft before committing.";
+      if (error.code === "GOAL_RUNTIME_UNAVAILABLE") return "The local goal runner is unavailable. The draft was not committed.";
+      return "The record changed or the request conflicts with current state. Refresh and review it again.";
+    }
     if (error.status === 410) return "This request expired or was invalidated. No new decision was accepted.";
     if (error.status === 429) return "The local gateway is limiting requests. Wait before refreshing.";
     if (error.status === 422 || error.status === 400) return "The server did not accept that input. Check the fields.";
+    if (error.code === "QUESTION_PREVIEW_UNVERIFIED") return "The question could not be verified. No answer was sent.";
+    if (error.code === "QUESTION_ANSWER_UNCONFIRMED") return "Buddy did not confirm this exact answer. Check the current question state.";
+    if (error.code === "ACTION_PREVIEW_UNVERIFIED") return "The action preview could not be verified. No decision was sent.";
+    if (error.code === "ACTION_DECISION_UNCONFIRMED") return "The server did not confirm this exact decision. Review the current action before trying again.";
+    if (error.code === "ACTION_RECEIPT_UNVERIFIED") return "This execution receipt could not be matched to the exact action.";
     if (error.code === "ARTIFACT_PROOF_MISMATCH") return "The downloaded bytes do not match the verified artifact. No preview was shown.";
     if (error.code === "ARTIFACT_NOT_TEXT") return "These verified bytes are not plain UTF-8 text; no executable preview is offered.";
     if (error.status >= 500) return "This part of the local service is unavailable. Try refreshing.";
@@ -226,16 +242,18 @@ function NewDraft({ api, project, navigate }: Screen) {
   const mutation = useMutation();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!words.trim() || mutation.busy) return;
-    void mutation.run("create-draft", () => api.createDraft(project.id, words.trim()),
-      (draft) => navigate({ page: "draft", id: draft.id }));
+    const submitted = words.trim();
+    if (!submitted || mutation.busy) return;
+    void mutation.run("create-draft:" + project.id, ({ key }) => api.createDraft(project.id, submitted, key),
+      (draft) => navigate({ page: "draft", id: draft.id }), undefined,
+      (error) => error.code === "DRAFT_REQUEST_PENDING" || error.status >= 500);
   }
   return <div className="screen stack">
     <Heading eyebrow="Author · review · commit" title="Create a draft" summary="Write what you want Buddy to do. A draft cannot start a workflow." />
     <form className="panel stack" data-testid="draft-form" onSubmit={submit}>
       <label htmlFor="owner-request">Owner request</label>
-      <textarea id="owner-request" rows={5} required maxLength={4000} value={words}
-        onChange={(event) => setWords(event.target.value)} placeholder="Review my demo repo. Do not deploy." />
+      <textarea id="owner-request" rows={5} required maxLength={4000} value={words} disabled={mutation.busy}
+        onChange={(event) => { mutation.resetTicket(); setWords(event.target.value); }} placeholder="Review my demo repo. Do not deploy." />
       <p className="provenance">Project: {project.name}. Deployment is outside this fixture scope.</p>
       <ErrorNotice error={mutation.error} />
       <div className="actions"><button className="btn btn-primary" disabled={!words.trim() || mutation.busy}>Create draft</button>
@@ -258,6 +276,10 @@ function DraftReview({ api, project, navigate, draft, refresh }: Screen & { draf
   const [target, setTarget] = useState(draft.target ?? "");
   const [criteria, setCriteria] = useState(draft.criteria.join("\n"));
   const [confirm, setConfirm] = useState(false);
+  // This is advisory when a scoped fixture advertises options. The locked POST still authorizes the exact draft.
+  const options = useResource(project.id + ":" + draft.status, signal =>
+    draft.status === "DRAFT" ? api.goalCommitOptions(project.id, signal) : Promise.resolve(undefined));
+  const blocked = options.data && goalCommitIssue(options.data, draft);
   const dirty = intent !== draft.intent || target.trim() !== (draft.target ?? "") || criteria.trim() !== draft.criteria.join("\n");
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -271,7 +293,7 @@ function DraftReview({ api, project, navigate, draft, refresh }: Screen & { draf
     void mutation.run("edit:" + draft.version, () => api.editDraft(project.id, draft.id, draft.version, fields), refresh);
   }
   function commit() {
-    if (!confirm || dirty || draft.status !== "DRAFT") return;
+    if (!confirm || dirty || blocked || draft.status !== "DRAFT") return;
     void mutation.run("commit:" + draft.version, ({ key }) => api.commit(project.id, draft, key),
       (receipt) => navigate({ page: "goal", id: receipt.goal_id }), (error) => {
         if (error instanceof ApiError && [409, 410].includes(error.status)) { setConfirm(false); refresh(); }
@@ -300,9 +322,11 @@ function DraftReview({ api, project, navigate, draft, refresh }: Screen & { draf
     </form>
     <section className="panel stack"><h2>Commit to a goal</h2>
       <p>Commit starts authorized local work, not any external publish. Protected actions still need separate review.</p>
-      {!confirm ? <div className="actions"><button className="btn btn-primary" data-testid="commit-goal" disabled={dirty || mutation.busy || draft.status !== "DRAFT"} onClick={() => setConfirm(true)}>Commit goal</button></div> :
+      {blocked && <div className="notice" role="status">{blocked} The draft remains editable.
+        <div className="actions"><button className="btn" disabled={options.loading} onClick={options.refresh}>Refresh runner options</button></div></div>}
+      {!confirm ? <div className="actions"><button className="btn btn-primary" data-testid="commit-goal" disabled={dirty || !!blocked || mutation.busy || draft.status !== "DRAFT"} onClick={() => setConfirm(true)}>Commit goal</button></div> :
         <div className="notice"><p>Start the saved version {draft.version} in {project.name}?</p>
-          <div className="actions"><button className="btn btn-primary" disabled={mutation.busy} onClick={commit}>Confirm commit</button>
+          <div className="actions"><button className="btn btn-primary" disabled={dirty || !!blocked || mutation.busy} onClick={commit}>Confirm commit</button>
             <button className="btn" disabled={mutation.busy} onClick={() => setConfirm(false)}>Back to review</button></div></div>}
       <ErrorNotice error={mutation.error} refresh={refresh} />
     </section>
@@ -553,25 +577,16 @@ function QuestionScreen({ api, project, navigate, id }: Screen & { id: string })
   const expired = useDeadline(question?.expires_at);
   function decide(decline: boolean) {
     if (!question || question.state !== "OPEN" || expired || (!decline && question.kind !== "clarification" && !question.choice_ids.includes(choice))) return;
-    void mutation.run("question:" + question.question_id + ":" + question.version + ":" + (decline ? "decline" : choice), async ({ key }) => {
-      const latest = await api.question(project.id, id);
-      if (latest.state !== "OPEN" || latest.version !== question.version || latest.decision_digest !== question.decision_digest ||
-        latest.expires_at !== question.expires_at || latest.project_id !== project.id || Date.parse(latest.expires_at) <= Date.now()) {
-        throw new ApiError(409, "QUESTION_SCOPE_CHANGED");
-      }
-      let answer: QuestionAnswer;
-      if (decline) answer = { response_kind: "decline" };
-      else if (latest.kind === "clarification") {
-        const goal = await api.goal(project.id, latest.goal_id);
-        answer = { response_kind: "answer", answer_ref: "draft:" + goal.draft_id };
-      } else {
-        answer = { response_kind: "choice", choice_id: choice };
-      }
-      return api.answer(project.id, latest, answer, key);
-    }, (receipt) => {
+    const reply: QuestionReply = decline ? { kind: "decline" }
+      : question.kind === "clarification" ? { kind: "reaffirm" } : { kind: "choice", choice };
+    const scope = "question:" + question.question_id + ":" + question.version + ":" + JSON.stringify(reply);
+    setNotice("");
+    void mutation.run(scope, ({ key }) => api.answer(project.id, id, question, reply, key), receipt => {
       setNotice(receipt.state === "ANSWERED" ? "Answer recorded. It does not approve a protected action." : "Question declined.");
       info.refresh();
-    }, (error) => { if (error instanceof ApiError && [409, 410].includes(error.status)) info.refresh(); });
+    }, error => {
+      if (error instanceof ApiError && ([409, 410].includes(error.status) || error.code === "QUESTION_ANSWER_UNCONFIRMED")) info.refresh();
+    }, error => error.code === "QUESTION_ANSWER_UNCONFIRMED");
   }
   return <div className="screen stack" data-testid="question-review">
     <Heading eyebrow="Owner question · not approval" title={question ? questionTitle(question) : "Owner question"}
@@ -631,7 +646,10 @@ function samePreview(a: ActionPreview, b: ActionPreview) {
 function ApprovalScreen({ api, project, navigate, id }: Screen & { id: string }) {
   const info = useResource(project.id + id, (signal) => api.action(project.id, id, signal));
   const receipt = useResource(project.id + id, (signal) => api.actionReceipt(project.id, id, signal), 7000);
-  const preview = info.data;
+  const preview = info.error ? undefined : info.data;
+  const receiptMismatch = preview && receipt.data && receipt.data.action_hash !== preview.action_hash;
+  const execution = preview && !receipt.error && !receiptMismatch ? receipt.data : undefined;
+  const receiptError = receipt.error || (receiptMismatch ? new ApiError(502, "ACTION_RECEIPT_UNVERIFIED") : undefined);
   const expired = useDeadline(preview?.expires_at);
   const mutation = useMutation();
   const [deciding, setDeciding] = useState<ActionDecision>();
@@ -650,10 +668,13 @@ function ApprovalScreen({ api, project, navigate, id }: Screen & { id: string })
     }, (decisionReceipt) => {
       setNotice("Owner decision: " + human(decisionReceipt.state) + ". This does not prove that an external effect occurred.");
       refresh();
-    }, (error) => { if (error instanceof ApiError && [409, 410].includes(error.status)) refresh(); });
+    }, (error) => {
+      if (error instanceof ApiError && ([0, 409, 410].includes(error.status)
+        || error.code === "ACTION_PREVIEW_UNVERIFIED" || error.code === "ACTION_DECISION_UNCONFIRMED")) refresh();
+    }, (error) => error.code === "ACTION_DECISION_UNCONFIRMED");
   }
   const selectable = preview && !expired && preview.state === "NEEDS_APPROVAL" && preview.outcome === "NEEDS_APPROVAL";
-  const revocable = preview && !expired && preview.state === "APPROVED" && receipt.data && receipt.data.state !== "SUCCEEDED";
+  const revocable = preview && !expired && preview.state === "APPROVED" && execution && execution.state !== "SUCCEEDED";
   return <div className="screen stack" data-testid="action-review">
     <Heading eyebrow="Protected action · exact authorization" title={preview ? ACTION_TITLE[preview.action.payload.operation] : "Approval review"}
       summary="Authorize only this immutable action. Approval does not equal execution or verified success." />
@@ -683,11 +704,11 @@ function ApprovalScreen({ api, project, navigate, id }: Screen & { id: string })
           <button className="btn" disabled={mutation.busy} onClick={() => setDeciding(undefined)}>Back to review</button></div></div>}
     </section>}
     <section className="panel stack"><h2>Execution receipt</h2>
-      <ErrorNotice error={receipt.error} refresh={receipt.refresh} />
-      {receipt.loading && !receipt.data ? <Loading /> : receipt.data && <>
-        <Status value={receipt.data.state} />
-        {receipt.data.receipt_digest && <p>Receipt digest <code>{receipt.data.receipt_digest}</code></p>}
-        {["UNKNOWN", "RECONCILING", "MANUAL_REVIEW"].includes(receipt.data.state) &&
+      <ErrorNotice error={receiptError} refresh={refresh} />
+      {receipt.loading && !execution ? <Loading /> : execution && <>
+        <Status value={execution.state} />
+        {execution.receipt_digest && <p>Receipt digest <code>{execution.receipt_digest}</code></p>}
+        {["UNKNOWN", "RECONCILING", "MANUAL_REVIEW"].includes(execution.state) &&
           <div className="notice notice-risk">The effect is unresolved. Do not infer success, failure, or rollback from this state.</div>}
       </>}
     </section>

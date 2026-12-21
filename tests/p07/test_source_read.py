@@ -303,7 +303,7 @@ def test_p07_t07_hostile_issue_acceptance_then_distinct_owner_commit(
             "expected_version": draft["version"],
             "intent": "review_repository",
             "target": "demo",
-            "criteria": ["tests_pass"],
+            "criteria": ["manifest_present"],
             "constraints": {"deploy": False},
         },
     ).json()

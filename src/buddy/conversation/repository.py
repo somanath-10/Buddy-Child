@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import JSON, bindparam, text
@@ -13,9 +14,66 @@ from buddy.conversation.schemas import (
 COLUMNS = "id, project_id, actor_id, owner_message_id, source_suggestion_id, source_ref, intent, target, criteria, constraints, ambiguities, confidence, version, status"
 
 
+@dataclass(frozen=True)
+class DraftClaim:
+    draft_id: UUID
+    request_digest: str
+    acquired: bool
+    failure_code: str | None = None
+
+
 class ConversationRepository:
     def __init__(self, connection: AsyncConnection) -> None:
         self._connection = connection
+
+    async def claim_draft_request(
+        self, project_id: UUID, actor_id: UUID, key_digest: str, request_digest: str, draft_id: UUID
+    ) -> DraftClaim:
+        params = {
+            "p": project_id,
+            "a": actor_id,
+            "key": key_digest,
+            "digest": request_digest,
+            "id": draft_id,
+        }
+        inserted = await self._connection.execute(
+            text("""
+                INSERT INTO conversation.draft_request_keys
+                    (project_id, actor_id, key_digest, request_digest, draft_id)
+                VALUES (:p, :a, :key, :digest, :id)
+                ON CONFLICT (project_id, actor_id, key_digest) DO NOTHING
+                RETURNING draft_id
+            """),
+            params,
+        )
+        if inserted.scalar_one_or_none() is not None:
+            return DraftClaim(draft_id, request_digest, True)
+        # A separate READ COMMITTED statement observes the winning insert, even after a race.
+        row = (
+            (
+                await self._connection.execute(
+                    text("""
+                SELECT draft_id, request_digest, failure_code FROM conversation.draft_request_keys
+                WHERE project_id=:p AND actor_id=:a AND key_digest=:key
+            """),
+                    params,
+                )
+            )
+            .mappings()
+            .one()
+        )
+        return DraftClaim(row["draft_id"], row["request_digest"], False, row["failure_code"])
+
+    async def record_draft_failure(
+        self, project_id: UUID, actor_id: UUID, draft_id: UUID, code: str
+    ) -> None:
+        await self._connection.execute(
+            text("""
+                UPDATE conversation.draft_request_keys SET failure_code=:code
+                WHERE project_id=:p AND actor_id=:a AND draft_id=:id AND failure_code IS NULL
+            """),
+            {"p": project_id, "a": actor_id, "id": draft_id, "code": code},
+        )
 
     async def conversation_exists(self, project_id: UUID, actor_id: UUID, cid: UUID) -> bool:
         result = await self._connection.execute(

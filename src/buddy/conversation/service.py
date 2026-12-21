@@ -1,3 +1,5 @@
+import hashlib
+import json
 import re
 from uuid import UUID, uuid4
 
@@ -8,7 +10,7 @@ from buddy.conversation.repository import ConversationRepository
 from buddy.conversation.schemas import ConversationMessage, IntentDraft, IntentProposal
 from buddy.identity.repository import IdentityRepository
 from buddy.model_gateway.routing import Caller
-from buddy.model_gateway.service import ModelGateway
+from buddy.model_gateway.service import GatewayError, ModelGateway
 from common.actor import Actor, ProjectPermission
 
 
@@ -47,6 +49,14 @@ def confirm_candidate_scope(proposal: IntentProposal, targets: frozenset[str]) -
     return proposal
 
 
+class DraftRequestConflict(Exception):
+    pass
+
+
+class DraftRequestPending(Exception):
+    pass
+
+
 class ConversationNotFound(Exception):
     pass
 
@@ -61,26 +71,56 @@ class ConversationService:
         self._model = model
 
     async def infer_draft(
-        self, actor: Actor, project_id: UUID, words: str, cid: UUID | None, trace_id: UUID
+        self,
+        actor: Actor,
+        project_id: UUID,
+        words: str,
+        cid: UUID | None,
+        trace_id: UUID,
+        key: str | None = None,
     ) -> IntentDraft:
-        async with self._engine.connect() as conn:
+        draft_id = uuid4()
+        async with self._engine.begin() as conn:
             await require_owner(conn, actor, project_id)
-            if cid is not None and not await ConversationRepository(conn).conversation_exists(
-                project_id, actor.id, cid
-            ):
+            repo = ConversationRepository(conn)
+            if cid is not None and not await repo.conversation_exists(project_id, actor.id, cid):
                 raise ConversationNotFound
+            if key is not None:
+                digest = hashlib.sha256(
+                    json.dumps([str(cid) if cid else None, words], separators=(",", ":")).encode()
+                ).hexdigest()
+                claim = await repo.claim_draft_request(
+                    project_id, actor.id, hashlib.sha256(key.encode()).hexdigest(), digest, draft_id
+                )
+                if not claim.acquired:
+                    if claim.request_digest != digest:
+                        raise DraftRequestConflict
+                    if claim.failure_code is not None:
+                        raise GatewayError(claim.failure_code)
+                    existing = await repo.get_draft(project_id, actor.id, claim.draft_id)
+                    if existing is None:
+                        raise DraftRequestPending
+                    return existing
 
-        # The model does not receive auth data or hold a database connection during inference.
-        message_id, draft_id = uuid4(), uuid4()
-        proposed = await self._model.generate(
-            purpose="intent_draft",
-            caller=Caller("conversation", "conversation", "1"),
-            project_id=project_id,
-            scope_id=draft_id,
-            policy="private",
-            owner_text=words,
-            validate=lambda value: validate_proposal(value, words),
-        )
+        # The claim commits before inference; no auth data or DB connection goes to the model.
+        message_id = uuid4()
+        try:
+            proposed = await self._model.generate(
+                purpose="intent_draft",
+                caller=Caller("conversation", "conversation", "1"),
+                project_id=project_id,
+                scope_id=draft_id,
+                policy="private",
+                owner_text=words,
+                validate=lambda value: validate_proposal(value, words),
+            )
+        except GatewayError as error:
+            if key is not None:
+                async with self._engine.begin() as conn:
+                    await ConversationRepository(conn).record_draft_failure(
+                        project_id, actor.id, draft_id, error.code
+                    )
+            raise
 
         async with self._engine.begin() as conn:
             await require_owner(conn, actor, project_id)

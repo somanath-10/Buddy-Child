@@ -52,10 +52,69 @@ def test_p13_t12_prior_real_gates_and_source_traceability(tmp_path, record_prope
     record_property("audit_fix_mappings", len(audits))
 
 
+def _check_detached_fixture_cli(dataset, accepted, module, monkeypatch, capsys):
+    # Construct the independent test signer's wire bytes without using the verifier's helper.
+    prefix = b"buddy/p13/local-evidence/v1\x00"
+    signer = Ed25519PrivateKey.generate()
+    public = signer.public_key().public_bytes_raw().hex()
+    artifact = dataset / "release-evidence.json"
+    raw = (json.dumps(accepted, indent=2, sort_keys=True) + "\n").encode()
+    signature = signer.sign(prefix + raw).hex()
+    with monkeypatch.context() as cmd:
+
+        def check(key, proof):
+            cmd.setattr(
+                sys,
+                "argv",
+                [
+                    "seal_release.py",
+                    str(dataset),
+                    "--trusted-fixture-key-hex",
+                    key,
+                    "--fixture-signature-hex",
+                    proof,
+                ],
+            )
+            code = module.main()
+            return code, capsys.readouterr().out
+
+        # Ensure the verification entry point consumes the same bytes the normal CLI emits.
+        cmd.setattr(sys, "argv", ["seal_release.py", str(dataset), "--output", str(artifact)])
+        assert module.main() == 0 and artifact.read_bytes() == raw
+        capsys.readouterr()
+        code, summary = check(public, signature)
+        assert code == 0 and "not owner signoff" in summary
+        for key, proof in (
+            (Ed25519PrivateKey.generate().public_key().public_bytes_raw().hex(), signature),
+            (public, signer.sign(b"some-other-fixture\x00" + raw).hex()),
+            (public, signer.sign(prefix + raw + b" ").hex()),
+            (public, "abc"),
+            ("", signature),
+        ):
+            assert check(key, proof)[0] == 1
+            assert artifact.read_bytes() == raw
+
+        # Even a valid signature from the supplied key cannot authorize a different action.
+        for other in (
+            raw + b" ",
+            raw.replace(b'"deploy_authorized": false', b'"deploy_authorized": true'),
+        ):
+            artifact.write_bytes(other)
+            code, summary = check(public, signer.sign(prefix + other).hex())
+            assert code == 1 and "differs from the freshly reconstructed P13 evidence" in summary
+        artifact.write_bytes(raw)
+        gate = dataset / "P00-T01.json"
+        original = gate.read_bytes()
+        gate.write_bytes(original + b" ")
+        assert check(public, signature)[0] == 1
+        gate.write_bytes(original)
+        assert check(public, signature)[0] == 0
+
+
 @pytest.mark.gate("P13-T12")
 @pytest.mark.security
 def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
-    tmp_path, monkeypatch, record_property
+    tmp_path, monkeypatch, record_property, capsys
 ):
     dataset = tmp_path / "synthetic-seal-negative-inputs"
     dataset.mkdir()
@@ -179,6 +238,7 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
     assert accepted["runtime_inventory_sha256"] == {
         family: row["sbom_sha256"] for family, row in claims.items()
     }
+    _check_detached_fixture_cli(dataset, accepted, module, monkeypatch, capsys)
     scan_gate = dataset / "P13-T01.json"
     scan_record = scan_gate.read_text()
     scan_result = json.loads(scan_record)

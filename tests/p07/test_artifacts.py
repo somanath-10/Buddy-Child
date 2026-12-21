@@ -20,6 +20,7 @@ from buddy.artifact_service import (
     ArtifactDenied,
     ArtifactService,
     ArtifactUnavailable,
+    retention,
 )
 from buddy.gateway.app import create_app
 from buddy.workflows.activities import FixtureBehavior, GoalActivities
@@ -169,6 +170,61 @@ def age(db, *ids):
 
 
 @pytest.mark.gate("P07-T06")
+def test_retention_preview_is_bounded_scoped_repeatable_and_read_only(artifact_database):
+    db = artifact_database
+    owner, other = scope_of(db), scope_of(db, "b")
+    store = FixtureBlobStore()
+    query, _ = catalog(owner)
+
+    def snapshot():
+        with connect(db.admin) as conn:
+            return (
+                conn.execute(
+                    "SELECT id,state,updated_at FROM artifacts.artifacts ORDER BY id"
+                ).fetchall(),
+                conn.execute("SELECT count(*) FROM audit.audit_events").fetchone(),
+                dict(store.objects),
+            )
+
+    async def run():
+        async with worker(db, store) as service:
+
+            async def preview(scope=owner, *, mode=store.mode, limit=50):
+                return await retention.preview(service.engine, scope, mode=mode, limit=limit)
+
+            zero = retention.CleanupPreview(0, 0, 0, False)
+            staged = await service.stage(
+                owner, PATCH_BYTES, media_type="text/x-diff", expected_sha256=PATCH_DIGEST
+            )
+            ready = await service.register_catalog(owner, query)
+            held = await service.register_catalog(owner, query)
+            pending = await service.register_catalog(owner, query)
+            await service.hold(owner, held, "audit")
+            assert await preview() == zero
+            age(db, staged.artifact_id, ready, held, pending)
+            with connect(db.worker) as conn:
+                conn.execute(
+                    "UPDATE artifacts.artifacts SET state='deleting' WHERE id=%s", (pending,)
+                )
+            before = snapshot()
+            assert await preview() == retention.CleanupPreview(1, 1, 1, False)
+            assert await preview(limit=3) == await preview()
+            short = await preview(limit=1)
+            assert short.has_more and short.stale_staged + short.expired_ready + short.deleting == 1
+            assert await preview(other) == await preview(mode="managed_key") == zero
+            with pytest.raises(ArtifactDenied):
+                await preview(ProjectScope(owner.project_id, other.actor))
+            with pytest.raises(ArtifactDenied):
+                await preview(mode="not-a-backend")
+            for bad_limit in (0, 101, True):
+                with pytest.raises(ArtifactDenied):
+                    await preview(limit=bad_limit)
+            assert snapshot() == before
+
+    asyncio.run(run())
+
+
+@pytest.mark.gate("P07-T06")
 @pytest.mark.gate("P07-T11")
 @pytest.mark.chaos
 def test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume(
@@ -313,6 +369,9 @@ def test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold(
             open_refs = await service.goal_refs(owner, open_goal)
             assert len(open_refs) == 2
             age(db, *open_refs)
+            assert await retention.preview(
+                service.engine, owner, mode=store.mode
+            ) == retention.CleanupPreview(0, 0, 0, False)
             assert await service.cleanup(owner) == 0
             assert len(store.objects) == 2
             goal, action = await propose()

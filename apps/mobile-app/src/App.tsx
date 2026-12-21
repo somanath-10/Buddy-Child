@@ -1,3 +1,4 @@
+import { fetch as streamFetch } from 'expo/fetch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Platform,
@@ -5,8 +6,10 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Action, ApiError, available, Buddy, Decision, Draft, Goal, Notice, Project, Receipt } from './api';
+import { Action, actionReviewLabel, ApiError, available, Buddy, Decision, Draft, DraftEdit, Goal, GoalCommitOptions, goalCommitIssue, Intent, Notice, openQuestion, Project, Question, Receipt, Reply } from './api';
+import { emptyPage, readPage, type PageView, type Turn } from './pagination';
 import { readSession, removeSession, saveSession } from './auth';
+import { DraftAttempt } from './draft-attempt';
 import { ForegroundFence, foregroundFailure } from './foreground-fence';
 import { checkSavedSession, shouldForgetSession } from './restore-session';
 
@@ -21,9 +24,9 @@ const C = {
 
 type Screen = 'Voice' | 'Goals' | 'Signals';
 type VoiceStage = 'idle' | 'sample' | 'review' | 'type';
-type Session = { api: Buddy; projects: Project[] };
+type Session = { api: Buddy; projects: PageView<Project> };
 
-function statusOf(error: unknown) { return error instanceof ApiError ? error.status : undefined; }
+function apiFailure(error: unknown) { return error instanceof ApiError ? error : undefined; }
 
 export default function App() {
   return <SafeAreaProvider><StatusBar barStyle="light-content" backgroundColor={C.ink} />
@@ -38,16 +41,21 @@ function Desk() {
   const [session, setSession] = useState<Session | null>(null);
   const [token, setToken] = useState('');
   const [project, setProject] = useState<Project | null>(null);
+  const [choosingProject, setChoosingProject] = useState(false);
   const [activeGoal, setActiveGoal] = useState<Goal | null>(null);
-  const [goals, setGoals] = useState<Goal[]>([]);
+  const [goals, setGoals] = useState(emptyPage<Goal>);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questionId, setQuestionId] = useState<string | null>(null);
   const [actions, setActions] = useState<{ action_id: string; state: string }[]>([]);
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [notices, setNotices] = useState(emptyPage<Notice>);
   const [action, setAction] = useState<Action | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [confirmed, setConfirmed] = useState<Decision | null>(null);
   const [stage, setStage] = useState<VoiceStage>('idle');
   const [transcript, setTranscript] = useState('');
+  const [draftAttempt] = useState(() => new DraftAttempt());
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [options, setOptions] = useState<GoalCommitOptions | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [foregroundFence] = useState(() => new ForegroundFence());
@@ -63,7 +71,7 @@ function Desk() {
   const scroll = useRef<ScrollView>(null);
 
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); },
-    [screen, activeGoal?.id, action?.action.action_id]);
+    [screen, activeGoal?.id, action?.action.action_id, questionId, goals.cursor, notices.cursor]);
 
 
   useEffect(() => {
@@ -100,28 +108,31 @@ function Desk() {
   }
 
   const activate = useCallback((value: Session) => {
+    draftAttempt.clear();
     setSession(value);
-    setProject(value.projects[0] ?? null);
+    setProject(value.projects.items[0] ?? null);
     setToken('');
     setLastSync(new Date());
     setProblem('');
     setCanRetryRestore(false);
-  }, []);
+  }, [draftAttempt]);
 
   const start = useCallback(async (bearer: string, remember: boolean) => {
-    const api = new Buddy(bearer);
+    const api = new Buddy(bearer, streamFetch);
     await api.me();
-    const projects = (await api.projects()).items;
+    const projects = await readPage(emptyPage<Project>(), 'refresh', api.projects, p => p.id);
     if (remember) await saveSession(bearer);
     return { api, projects };
   }, []);
 
   const resetScope = useCallback(() => {
+    draftAttempt.clear();
     invalidateForeground();
-    setActiveGoal(null); setGoals([]); setNotices([]); setActions([]);
+    setChoosingProject(false); setProblem('');
+    setActiveGoal(null); setGoals(emptyPage()); setNotices(emptyPage()); setActions([]); setQuestions([]); setQuestionId(null);
     setAction(null); setReceipt(null); setConfirmed(null); setConfirmCancel(false);
-    setDraft(null); setStage('idle'); setTranscript(''); setSucceeded('');
-  }, [invalidateForeground]);
+    setDraft(null); setOptions(null); setStage('idle'); setTranscript(''); setSucceeded('');
+  }, [draftAttempt, invalidateForeground]);
 
   const forget = useCallback(() => {
     setSession(null); setProject(null); setToken(''); setLastSync(null); setScreen('Voice');
@@ -132,7 +143,7 @@ function Desk() {
 
   const caught = useCallback(async (e: unknown, checkedSavedOrActive: boolean) => {
     const message = e instanceof ApiError ? e.message : 'The local request could not be completed.';
-    if (shouldForgetSession(statusOf(e), checkedSavedOrActive)) {
+    if (shouldForgetSession(apiFailure(e), checkedSavedOrActive)) {
       try { await forget(); }
       catch {
         setProblem(message + ' Buddy could not remove the saved session from this device.');
@@ -142,6 +153,21 @@ function Desk() {
     setProblem(message);
   }, [forget]);
 
+  const projectId = project?.id;
+  const ownerApi = session?.api;
+  const draftStatus = draft?.status;
+  useEffect(() => {
+    if (!ownerApi || !projectId || draftStatus !== 'DRAFT') return;
+    let current = true;
+    void ownerApi.goalCommitOptions(projectId).then(result => {
+      if (current) setOptions(result);
+    }).catch(error => {
+      if (current && shouldForgetSession(apiFailure(error), true)) void caught(error, true);
+    });
+    return () => { current = false; };
+  }, [caught, draftStatus, ownerApi, projectId]);
+
+  const blockCommit = draft && options?.project_id === projectId ? options && goalCommitIssue(options, draft) : null;
   const withOperation = useCallback(async (body: () => Promise<void>) => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setProblem(''); setSucceeded('');
@@ -157,7 +183,7 @@ function Desk() {
   }
 
   const restore = useCallback(async (isCurrent: () => boolean = () => true) => {
-    const result = await checkSavedSession(readSession, bearer => start(bearer, false), statusOf);
+    const result = await checkSavedSession(readSession, bearer => start(bearer, false), apiFailure);
     if (!isCurrent()) return;
     setCanRetryRestore(result.status === 'retry');
     if (result.status === 'ready') activate(result.value);
@@ -173,36 +199,39 @@ function Desk() {
     return () => { active = false; };
   }, [restore]);
 
-  const refresh = useCallback(async (now: Screen, goalId?: string, canPublish: () => boolean = () => true) => {
+  const refresh = useCallback(async (now: Screen, goalId?: string, canPublish: () => boolean = () => true, turn: Turn = 'refresh') => {
     if (!session || !project) return;
     if (now === 'Goals' && goalId) {
-      const [item, variants] = await Promise.all([
-        session.api.goal(project.id, goalId), session.api.actions(project.id, goalId),
+      const [item, variants, decisions] = await Promise.all([
+        session.api.goal(project.id, goalId), session.api.actions(project.id, goalId), session.api.questions(project.id, goalId),
       ]);
       if (!canPublish()) return;
-      setActiveGoal(item); setActions(variants.items);
+      setActiveGoal(item); setActions(variants.items); setQuestions(decisions.items);
     } else if (now === 'Goals') {
-      const { items } = await session.api.goals(project.id);
+      const page = await readPage(goals, turn, cursor => session.api.goals(project.id, cursor), g => g.id);
       if (!canPublish()) return;
-      setGoals(items);
+      setGoals(page);
     } else if (now === 'Signals') {
-      const { items } = await session.api.notices(project.id);
+      const page = await readPage(notices, turn, cursor => session.api.notices(project.id, cursor), n => n.notification_id);
       if (!canPublish()) return;
-      setNotices(items);
+      setNotices(page);
     }
     setLastSync(new Date());
-  }, [session, project]);
+  }, [session, project, goals, notices]);
 
   useEffect(() => {
-    if (!session || !project || screen === 'Voice') return;
+    if (!session) return;
     let listening = true;
     const resume = AppState.addEventListener('change', state => {
       if (state !== 'active' || !listening || lock.current) return;
       const currentRead = foregroundFence.start(scopeVersion);
       if (!currentRead) return;
       const canPublish = () => listening && !lock.current && currentRead();
-      void refresh(screen, activeGoal?.id, canPublish).catch(error => {
-        const failure = foregroundFailure(statusOf(error), canPublish());
+      // Voice (and owners with no projects) still need an identity check on resume.
+      const read = screen === 'Voice' || !project
+        ? session.api.me() : refresh(screen, activeGoal?.id, canPublish);
+      void read.catch(error => {
+        const failure = foregroundFailure(shouldForgetSession(apiFailure(error), true), canPublish());
         if (failure === 'expire-session') void withOperation(() => caught(error, true));
         else if (failure === 'warn') setProblem('Could not refresh from local Buddy.');
       });
@@ -214,12 +243,29 @@ function Desk() {
     if (lock.current) return;
     invalidateForeground();
     setScreen(next); setAction(null); setReceipt(null); setConfirmed(null); setConfirmCancel(false);
-    if (next !== 'Goals') setActiveGoal(null);
+    setActiveGoal(null); setQuestionId(null);
     flash();
     if (next !== 'Voice') void run(() => refresh(next));
   }
 
+  async function openReview(api: Buddy, projectId: string, id: string, goalId: string) {
+    setAction(null); setReceipt(null); setConfirmed(null);
+    const reviewed = await api.review(projectId, id, goalId);
+    setAction(reviewed.action); setReceipt(reviewed.receipt);
+  }
+
+  const question = questions.find(q => q.question_id === questionId);
+  async function pageProjects(turn: Turn) {
+    if (!session) return;
+    const page = await readPage(session.projects, turn, session.api.projects, p => p.id);
+    setSession({ ...session, projects: page }); // Deliberately keep the selected project.
+  }
+  function pageList(list: 'Goals' | 'Signals', turn: Turn) {
+    return run(() => refresh(list, undefined, undefined, turn));
+  }
+
   function restartVoice() {
+    draftAttempt.clear();
     setStage('idle'); setTranscript(''); setDraft(null); setProblem(''); setSucceeded(''); flash();
   }
 
@@ -285,13 +331,17 @@ function Desk() {
               <Text style={s.scopeName}>{project?.name ?? 'No projects available'}</Text></View>
             <Button label="Sign out" onPress={() => void run(forget, false)} disabled={busy} compact />
           </View>
-          {session.projects.length > 1 && <View style={s.wrap}>{session.projects.map(item =>
+          {(session.projects.items.some(item => item.id !== project?.id) || session.projects.history.length > 0 || !!session.projects.next) &&
+            <Button label={choosingProject ? 'Close project list' : 'Switch project'} disabled={busy}
+              expanded={choosingProject} compact onPress={() => setChoosingProject(!choosingProject)} />}
+          {choosingProject && <View style={s.wrap}>{session.projects.items.map(item =>
             <Button key={item.id} label={item.name} disabled={busy || item.id === project?.id} compact
               onPress={() => {
                 if (lock.current) return;
                 setProject(item); resetScope(); setScreen('Voice');
               }} />
           )}</View>}
+          {choosingProject && <Pager name="projects" view={session.projects} busy={busy} onTurn={turn => void run(() => pageProjects(turn))} />}
           {project && screen === 'Voice' && <Card>
             <View style={s.voiceLead}>
               <Text style={[s.overline, s.voiceOverline]}>01  /  NEW REQUEST</Text>
@@ -315,7 +365,7 @@ function Desk() {
               <FocusInput accessibilityLabel={stage === 'type' ? 'Typed request' : 'Read-back transcript'}
                 testID={stage === 'type' ? 'typed-request' : 'transcript'} value={transcript}
                 placeholder={stage === 'type' ? 'Describe the task, target, and constraints' : undefined}
-                onChangeText={text => { setTranscript(text); setDraft(null); setProblem(''); setSucceeded(''); }} multiline
+                onChangeText={text => { draftAttempt.clear(); setTranscript(text); setDraft(null); setProblem(''); setSucceeded(''); }} multiline
                 accessibilityHint="Edit these words before preparing a draft. Editing never commits a goal."
                 editable={!busy} maxLength={4000} autoCapitalize="sentences" />
               {draft && draft.status === 'CLARIFY' && <View style={s.warning} accessibilityLiveRegion="polite">
@@ -323,30 +373,50 @@ function Desk() {
                 <Text style={s.warningText}>{draft.ambiguities.join(' ') || 'Specify the task and target, then prepare it again.'}</Text>
               </View>}
               {stage === 'review' && transcript !== EDITED_SAMPLE && <Button label="Use clearer fixture wording" disabled={busy}
-                onPress={() => { setTranscript(EDITED_SAMPLE); setDraft(null); setSucceeded(''); }} />}
+                onPress={() => { draftAttempt.clear(); setTranscript(EDITED_SAMPLE); setDraft(null); setSucceeded(''); }} />}
               <Button label="Prepare draft only" disabled={busy || !transcript.trim()}
-                onPress={() => void run(async () => { setDraft(await session.api.intent(project.id, transcript.trim())); flash(); })} primary />
+                onPress={() => void run(async () => {
+                  // One key per deliberate attempt. A lost/pending response never starts a second inference.
+                  setDraft(await draftAttempt.send(() => globalThis.expo.uuidv4(),
+                    key => session.api.intent(project.id, transcript.trim(), key)));
+                  flash();
+                })} primary />
               <Button label={stage === 'type' ? 'Discard request' : 'Discard transcript'} onPress={restartVoice} disabled={busy} />
             </>}
-            {draft && draft.status !== 'CLARIFY' && <View style={s.inset} accessibilityLiveRegion="polite">
+            {draft && draft.status !== 'COMMITTED' && <DraftEditor key={draft.id + ':' + draft.version} draft={draft} busy={busy}
+              save={fields => void run(async () => {
+                const updated = await session.api.editDraft(project.id, draft, fields);
+                setDraft(updated); setSucceeded('Draft edits saved. No goal was committed.');
+              })} reload={() => void run(async () => { setDraft(await session.api.draft(project.id, draft.id)); })}
+              renderCommit={editing => !editing && draft.status === 'DRAFT' && <>
+                {blockCommit && <View style={s.warning} accessibilityLiveRegion="polite">
+                  <Text style={s.warningText}>{blockCommit} The draft remains editable.</Text>
+                  <Button label="Refresh runner options" disabled={busy}
+                    onPress={() => void run(async () => { setOptions(await session.api.goalCommitOptions(project.id)); }, false)} compact />
+                </View>}
+                <Button label="Commit goal explicitly" disabled={busy || !!blockCommit}
+                  onPress={() => {
+                    if (blockCommit) return;
+                    void run(async () => {
+                      const result = await session.api.commit(project.id, draft);
+                      setDraft(null); setStage('idle'); setTranscript(''); setScreen('Goals');
+                      setSucceeded('Goal committed by Buddy.');
+                      await refresh('Goals', result.goal_id); flash();
+                    });
+                  }} primary />
+              </>} />}
+            {draft && draft.status === 'COMMITTED' && <View style={s.inset} accessibilityLiveRegion="polite">
               <Text style={s.overline}>OWNER REVIEW  /  DRAFT V{draft.version}</Text>
-              <Text style={s.detailTitle}>Draft ready to review</Text>
+              <Text style={s.detailTitle}>Draft already committed</Text>
               <Text style={s.body}>Intent: {draft.intent} · Target: {draft.target ?? 'None'}</Text>
               <Text style={s.body}>{draft.criteria.join(' · ')}</Text>
-              <Text style={s.muted}>Deployment is not allowed. Nothing runs until you commit it explicitly.</Text>
-              {draft.status === 'DRAFT' && <Button label="Commit goal explicitly" disabled={busy}
-                onPress={() => void run(async () => {
-                  const result = await session.api.commit(project.id, draft);
-                  setDraft(null); setStage('idle'); setTranscript(''); setScreen('Goals');
-                  setSucceeded('Goal committed by Buddy.');
-                  await refresh('Goals', result.goal_id); flash();
-                })} primary />}
+              <Text style={s.muted}>This saved draft can no longer be edited.</Text>
             </View>}
             <Text style={s.voiceBoundary}>Preparing a draft never commits a goal or grants an approval.</Text>
           </Card>}
           {project && screen === 'Goals' && <Card>
             <Text style={s.overline}>02  /  AUTHORITATIVE STATE</Text>
-            <Heading>{action ? 'Exact action review' : activeGoal ? 'Goal detail' : 'Goals'}</Heading>
+            <Heading>{action ? 'Exact action review' : question ? 'Owner question' : activeGoal ? 'Goal detail' : 'Goals'}</Heading>
             {action && <>
               <Button label="Back to goal" compact disabled={busy} onPress={() => { setAction(null); setConfirmed(null); }} />
               <View style={s.warning}>
@@ -372,28 +442,30 @@ function Desk() {
                 <View style={s.warning}><Text style={s.warningText}>Confirm {confirmed} for this exact action only.</Text></View>
                 <Button label={'Confirm ' + confirmed} primary disabled={busy || !available(action, confirmed)}
                   onPress={() => void run(async () => {
-                    try {
-                      const result = await session.api.decide(project.id, action, confirmed);
-                      setSucceeded('Server decision: ' + result.state + '. Execution remains separate.');
-                    } finally {
-                      setConfirmed(null);
-                      setAction(await session.api.action(project.id, action.action.action_id));
-                      setReceipt(await session.api.receipt(project.id, action.action.action_id));
-                    }
+                    setConfirmed(null); setAction(null); setReceipt(null);
+                    const result = await session.api.decide(project.id, action, confirmed);
+                    setSucceeded('Server decision: ' + result.state + '. Execution remains separate.');
+                    await openReview(session.api, project.id, action.action.action_id, action.action.goal_id);
                   })} />
                 <Button label="Cancel decision" disabled={busy} onPress={() => setConfirmed(null)} />
               </> : (['approve', 'decline', 'revoke'] as const).filter(choice => available(action, choice)).map(choice =>
                 <Button label={'Review ' + choice + ' decision'} key={choice} disabled={busy}
                   onPress={() => setConfirmed(choice)} primary={choice === 'approve'} />)}
               <Button label="Refresh action" disabled={busy} onPress={() => void run(async () => {
-                setConfirmed(null);
-                setAction(await session.api.action(project.id, action.action.action_id));
-                setReceipt(await session.api.receipt(project.id, action.action.action_id));
+                await openReview(session.api, project.id, action.action.action_id, action.action.goal_id);
               })} />
             </>}
-            {activeGoal && !action && <>
+            {activeGoal && !action && question && <QuestionReview key={question.question_id + ':' + question.version}
+              q={question} goal={activeGoal} busy={busy} onBack={() => setQuestionId(null)}
+              onRefresh={() => void run(() => refresh('Goals', activeGoal.id))}
+              onReply={(shownGoal, shownQuestion, reply, key) => void run(async () => {
+                const result = await session.api.answer(project.id, shownGoal, shownQuestion, reply, key);
+                setSucceeded(result.state === 'ANSWERED' ? 'Answer recorded. No action was approved.' : 'Question declined.');
+                await refresh('Goals', activeGoal.id);
+              })} />}
+            {activeGoal && !action && !question && <>
               <Button label="Back to all goals" disabled={busy} compact onPress={() => {
-                setActiveGoal(null); setConfirmCancel(false); void run(() => refresh('Goals'));
+                setActiveGoal(null); setQuestionId(null); setConfirmCancel(false); void run(() => refresh('Goals'));
               }} />
               <View style={s.goalSummary}>
                 <Text style={s.detailTitle}>{activeGoal.target ?? activeGoal.intent}</Text>
@@ -406,12 +478,16 @@ function Desk() {
               <Field name="Goal ID" value={activeGoal.id} />
               <Text style={s.muted}>{activeGoal.criteria.join(' · ')}</Text>
               <Button label="Refresh goal" disabled={busy} onPress={() => void run(() => refresh('Goals', activeGoal.id))} />
-              {actions.map(a => <Button key={a.action_id} label={'Review exact action · ' + a.state} disabled={busy}
+              {actions.map((a, index) => <Button key={a.action_id}
+                label={actionReviewLabel(a, actions.filter(entry => entry.state === a.state).length, index)} disabled={busy}
                 onPress={() => void run(async () => {
-                  setAction(await session.api.action(project.id, a.action_id));
-                  setReceipt(await session.api.receipt(project.id, a.action_id)); flash();
+                  await openReview(session.api, project.id, a.action_id, activeGoal.id); flash();
                 })} />)}
               {!actions.length && <Text style={s.muted}>No protected actions for this goal.</Text>}
+              <Text style={s.label}>Owner questions</Text>
+              {questions.length === 0 && <Text style={s.muted}>No questions for this goal.</Text>}
+              {questions.map(q => <Button key={q.question_id} label={'Review question · ' + humanStatus(q.question_text_ref) + ' · ' + q.state}
+                disabled={busy} onPress={() => { setQuestionId(q.question_id); setConfirmCancel(false); flash(); }} />)}
               {!TERMINAL.has(activeGoal.status) && (confirmCancel
                 ? <><Text style={s.warningText}>Cancellation does not undo external effects.</Text>
                   <Button label="Confirm cancellation" disabled={busy} onPress={() => void run(async () => {
@@ -425,9 +501,10 @@ function Desk() {
             {!activeGoal && !action && <>
               <Text style={s.body}>Statuses come from the authenticated Buddy API.</Text>
               <Button label="Refresh goals" disabled={busy} onPress={() => void run(() => refresh('Goals'))} />
-              {goals.length === 0 && <EmptyState label="No goals in this project yet." helper="When you commit a draft, its server status appears here." />}
-              {goals.map(g => <GoalRow key={g.id} goal={g}
+              {goals.loaded && goals.items.length === 0 && <EmptyState label={goals.cursor ? "No goals on this page." : "No goals in this project yet."} helper="When you commit a draft, its server status appears here." />}
+              {goals.items.map(g => <GoalRow key={g.id} goal={g}
                 disabled={busy} onPress={() => void run(() => refresh('Goals', g.id))} />)}
+              <Pager name="goals" view={goals} busy={busy} onTurn={turn => void pageList('Goals', turn)} />
             </>}
           </Card>}
           {project && screen === 'Signals' && <Card>
@@ -435,8 +512,8 @@ function Desk() {
             <Heading>Signals</Heading>
             <Text style={s.body}>Notices only point to authenticated review. Reading one never answers a question or approves an action.</Text>
             <Button label="Refresh signals" disabled={busy} onPress={() => void run(() => refresh('Signals'))} />
-            {notices.length === 0 && <EmptyState label="No in-app notices yet." helper="Review requests and delivery updates appear here." />}
-            {notices.map(n => <View key={n.notification_id} style={[s.inset, n.priority === 'P0' && s.warning]}>
+            {notices.loaded && notices.items.length === 0 && <EmptyState label={notices.cursor ? "No notices on this page." : "No in-app notices yet."} helper="Review requests and delivery updates appear here." />}
+            {notices.items.map(n => <View key={n.notification_id} style={[s.inset, n.priority === 'P0' && s.warning]}>
               <Text style={s.overline}>{n.priority === 'P0' ? 'PRIORITY REVIEW' : 'DELIVERY UPDATE'} · {n.priority}</Text>
               <Text style={s.detailTitle}>{humanStatus(n.template_id)}</Text>
               <Text style={s.body}>{n.read_at ? 'Read' : 'Unread'} · Goal {humanStatus(n.goal_status)}</Text>
@@ -446,11 +523,23 @@ function Desk() {
               <Button label="Open referenced goal" disabled={busy} onPress={() => void run(async () => {
                 await refresh('Goals', n.goal_id); setScreen('Goals'); flash();
               })} compact />
+              {n.subject_kind === 'action_approval' && <Button label="Review referenced action" disabled={busy}
+                onPress={() => void run(async () => {
+                  const review = await session.api.reviewNotice(project.id, n);
+                  await refresh('Goals', n.goal_id);
+                  setQuestionId(null); setConfirmed(null); setConfirmCancel(false);
+                  setAction(review.action); setReceipt(review.receipt); setScreen('Goals'); flash();
+                })} compact />}
+              {n.subject_kind === 'owner_question' && <Button label="Review referenced question" disabled={busy}
+                onPress={() => void run(async () => {
+                  await refresh('Goals', n.goal_id); setQuestionId(n.subject_ref); setScreen('Goals'); flash();
+                })} compact />}
               {!n.read_at && <Button label="Mark notice as read" disabled={busy}
                 onPress={() => void run(async () => {
                   await session.api.read(project.id, n.notification_id); await refresh('Signals');
                 })} compact />}
             </View>)}
+            <Pager name="signals" view={notices} busy={busy} onTurn={turn => void pageList('Signals', turn)} />
           </Card>}
           {lastSync && <Text style={s.footer}>Last verified local response: {lastSync.toLocaleTimeString()}</Text>}
         </>}
@@ -458,6 +547,97 @@ function Desk() {
     </ScrollView>
     </KeyboardAvoidingView>
   </>;
+}
+
+function Pager<T>({ view, name, busy, onTurn }: {
+  view: PageView<T>; name: string; busy: boolean; onTurn: (turn: Turn) => void;
+}) {
+  if (!view.next && !view.history.length) return null;
+  return <View style={s.inset}>
+    <Text style={s.label} accessibilityLiveRegion="polite">{humanStatus(name)} · Page {view.history.length + 1}</Text>
+    <View style={s.wrap}>
+      <Button label={'Previous ' + name} disabled={busy || !view.history.length} onPress={() => onTurn('previous')} compact />
+      <Button label={'Next ' + name} disabled={busy || !view.next} onPress={() => onTurn('next')} compact />
+    </View>
+  </View>;
+}
+
+function DraftEditor({ draft, busy, save, reload, renderCommit }: {
+  draft: Draft; busy: boolean; save: (fields: DraftEdit) => void; reload: () => void;
+  renderCommit: (editing: boolean) => React.ReactNode;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [intent, setIntent] = useState(draft.intent);
+  const [target, setTarget] = useState(draft.target ?? '');
+  const [criteria, setCriteria] = useState(draft.criteria.join('\n'));
+  const checks = criteria.split('\n').map(c => c.trim()).filter(Boolean);
+  const normalized = intent === 'clarify' ? null : target.trim() || null;
+  const changed = intent !== draft.intent || normalized !== draft.target || JSON.stringify(checks) !== JSON.stringify(draft.criteria);
+  const valid = (!normalized || /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/.test(normalized))
+    && checks.length <= 8 && checks.every(c => [...c].length <= 240);
+  function edit() {
+    setIntent(draft.intent); setTarget(draft.target ?? ''); setCriteria(draft.criteria.join('\n')); setEditing(true);
+  }
+  return <View style={s.inset}>
+    <Text style={s.overline}>OWNER REVIEW  /  DRAFT V{draft.version}</Text>
+    <Text style={s.detailTitle}>{draft.status === 'DRAFT' ? 'Draft ready to review' : 'Resolve the saved draft'}</Text>
+    <Text style={s.body}>Intent: {humanStatus(draft.intent)} · Target: {draft.target ?? 'None'}</Text>
+    {draft.criteria.map((c, i) => <Text key={i} style={s.muted}>• {c}</Text>)}
+    <Text style={s.muted}>Deployment is not allowed. Saving edits does not start a goal.</Text>
+    {editing ? <>
+      <Text style={s.label}>Intent: {humanStatus(intent)}</Text>
+      <View style={s.wrap}>{(['review_repository', 'explain', 'clarify'] as const).map((i: Intent) =>
+        <Button key={i} label={humanStatus(i)} disabled={busy || i === intent} onPress={() => setIntent(i)} compact />)}</View>
+      {intent !== 'clarify' && <>
+        <Text style={s.label}>Repository target</Text>
+        <FocusInput accessibilityLabel="Repository target" value={target} editable={!busy} autoCapitalize="none" maxLength={80} onChangeText={setTarget} />
+      </>}
+      <Text style={s.label}>Acceptance criteria (one per line)</Text>
+      <FocusInput accessibilityLabel="Acceptance criteria" value={criteria} onChangeText={setCriteria} multiline editable={!busy} maxLength={4000} />
+      {!valid && <Text style={s.warningText}>Use a valid target name and up to eight criteria of 240 characters each.</Text>}
+      <Button label="Save draft edits" disabled={busy || !valid || !changed} onPress={() => save({ intent, target: normalized, criteria: checks })} primary />
+      <Button label="Cancel edits" disabled={busy} onPress={() => setEditing(false)} />
+    </> : <Button label="Edit saved draft" disabled={busy} onPress={edit} />}
+    <Button label="Reload saved draft" disabled={busy} onPress={reload} />
+    {renderCommit(editing)}
+  </View>;
+}
+
+function QuestionReview({ q, goal, busy, onReply, onBack, onRefresh }: {
+  q: Question; goal: Goal; busy: boolean; onReply: (goal: Goal, shown: Question, reply: Reply, key: string) => void;
+  onBack: () => void; onRefresh: () => void;
+}) {
+  const [selected, setSelected] = useState<{ goal: Goal; shown: Question; reply: Reply; key: string } | null>(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (q.state !== 'OPEN') return;
+    const remaining = Date.parse(q.expires_at) - now;
+    if (remaining <= 0) return;
+    const timeout = setTimeout(() => setNow(Date.now()), Math.min(remaining + 1, 2_000_000_000));
+    return () => clearTimeout(timeout);
+  }, [q.expires_at, q.state, now]);
+  const open = openQuestion(q);
+  const choose = (reply: Reply) => setSelected({ goal, shown: q, reply, key: 'native-q:' + globalThis.expo.uuidv4() });
+  return <View style={s.inset}>
+    <Button label="Back to goal" disabled={busy} onPress={onBack} compact />
+    <Text style={s.detailTitle}>{humanStatus(q.question_text_ref)}</Text>
+    <StatusTag value={!open && q.state === 'OPEN' ? 'EXPIRED' : q.state} />
+    <Text style={s.body}>An answer resolves this question within the committed goal. It cannot approve a protected action.</Text>
+    <Field name="Decision digest" value={q.decision_digest} /><Field name="Expires" value={q.expires_at} />
+    {q.kind === 'clarification' && <Field name="Committed draft" value={goal.draft_id} />}
+    {open && (selected ? <>
+      <Text style={s.label}>{selected.reply.kind === 'choice' ? humanStatus(selected.reply.choice) :
+        selected.reply.kind === 'reaffirm' ? 'Reaffirm the committed draft' : 'Decline this question'}?</Text>
+      <Button label="Confirm question response" disabled={busy} primary onPress={() => onReply(selected.goal, selected.shown, selected.reply, selected.key)} />
+      <Button label="Change response" disabled={busy} onPress={() => setSelected(null)} />
+    </> : <>
+      {q.kind === 'clarification' ? <Button label="Reaffirm committed draft" disabled={busy}
+        onPress={() => choose({ kind: 'reaffirm' })} /> : q.choice_ids.map(choice =>
+          <Button key={choice} label={humanStatus(choice)} disabled={busy} onPress={() => choose({ kind: 'choice', choice })} />)}
+      <Button label="Decline question" disabled={busy} onPress={() => choose({ kind: 'decline' })} />
+    </>)}
+    <Button label="Refresh question" disabled={busy} onPress={onRefresh} />
+  </View>;
 }
 
 function humanStatus(value: string) {
@@ -561,12 +741,12 @@ function Field({ name, value }: { name: string; value: string }) {
     <Text selectable textBreakStrategy="simple" style={s.code}>{value}</Text></View>;
 }
 
-function Button({ label, onPress, disabled, primary, compact, testID }: {
+function Button({ label, onPress, disabled, primary, compact, testID, expanded }: {
   label: string; onPress: () => void; disabled?: boolean; primary?: boolean;
-  compact?: boolean; testID?: string;
+  compact?: boolean; testID?: string; expanded?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }}
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, expanded }}
     onPress={onPress} disabled={disabled} testID={testID}
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ pressed }) => [s.button, primary && s.primary, compact && s.compact,

@@ -1,5 +1,6 @@
 """Local-only launcher safety and scoped startup configuration."""
 
+import json
 import subprocess
 import sys
 from importlib.util import module_from_spec, spec_from_file_location
@@ -152,3 +153,141 @@ def test_empty_project_repairs_missing_keys_without_touching_unrelated_settings(
     entry.prepare_credentials(path, desk, {})
     assert path.stat().st_mtime_ns == before
     assert len(calls) == 1
+
+
+@pytest.mark.gate("P13-T06")
+@pytest.mark.unit
+def test_readiness_separates_observed_liveness_from_missing_and_unchecked_capabilities():
+    entry = launcher()
+    desk = entry.Desk("buddy-signal-desk-0123456789", 8021, 4173)
+    samples = {
+        "db": ("running", "healthy"),
+        "edge": ("running", "healthy"),
+        "api": ("running", "healthy"),
+        "temporal": ("running", "healthy"),
+        "relay": ("running", "healthy"),
+        "worker": ("running", "healthy"),
+        "executor": ("running", "starting"),
+        "learning-feed": ("running", "healthy"),
+        "child-db": ("running", "healthy"),
+        "child-pull": ("running", ""),
+    }
+
+    def render():
+        return "\n".join(
+            f"{desk.project}|{service}|{process}|{health}"
+            for service, (process, health) in samples.items()
+        )
+
+    report = entry.capability_snapshot(desk, render())
+    caps = report["capability_checks"]
+    assert caps["edge_liveness"] == caps["gateway_db_readiness"] == "checks_passed"
+    assert caps["goal_orchestration"] == "checks_passed" and report["end_to_end"] == "not_run"
+    assert caps["fake_execution"] == caps["learning_pull"] == "unchecked"
+    assert report["services"]["child-pull"] == {"process": "running", "healthcheck": "unchecked"}
+    assert caps["fake_notifications"] == "degraded"
+    for sample in (("exited", "healthy"), ("running", "unhealthy")):
+        samples["worker"] = sample
+        caps = entry.capability_snapshot(desk, render())["capability_checks"]
+        assert caps["goal_orchestration"] == "degraded"
+        assert caps["gateway_db_readiness"] == "checks_passed"
+    del samples["db"]
+    caps = entry.capability_snapshot(desk, render())["capability_checks"]
+    assert caps["edge_liveness"] == "checks_passed" and caps["gateway_db_readiness"] == "degraded"
+
+
+@pytest.mark.gate("P13-T06")
+@pytest.mark.unit
+def test_readiness_cli_is_scoped_read_only_and_never_passes_through_docker_output(
+    tmp_path, monkeypatch, capsys
+):
+    entry = launcher()
+    directory = tmp_path / "disposable-desk"
+    desk = entry.state(directory, start=True, api_port=8123, web_port=4123)
+    credentials = directory / ".env"
+    credentials.touch(mode=0o600)
+    monkeypatch.setenv("DOCKER_HOST", "unix:///tmp/disposable-test.sock")
+    monkeypatch.setattr(sys, "argv", ["launcher", "readiness", "--state-dir", str(directory)])
+    marker = "synthetic-sensitive-marker"
+    samples = iter(
+        [
+            f"{desk.project}|edge|running|healthy\n{desk.project}|{marker}|running|healthy",
+            f"{desk.project}|edge|running|healthy\n{desk.project}|edge|running|healthy",
+            f"another-project|edge|running|healthy\n{marker}",
+            subprocess.TimeoutExpired([marker], 10),
+        ]
+    )
+
+    def observations(command, **kwargs):
+        assert command[-4:] == ["ps", "--all", "--format", entry._PS_FIELDS]
+        assert command[command.index("-p") + 1] == desk.project
+        assert kwargs["stderr"] == subprocess.DEVNULL and kwargs["timeout"] == 10
+        result = next(samples)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(subprocess, "check_output", observations)
+    for inventory, liveness in (
+        ("observed", "checks_passed"),
+        ("observed", "unchecked"),
+        ("unavailable", "unchecked"),
+        ("unavailable", "unchecked"),
+    ):
+        if inventory == "unavailable":
+            with pytest.raises(SystemExit, match="2"):
+                entry.main()
+        else:
+            entry.main()
+        captured = capsys.readouterr()
+        assert marker not in captured.out + captured.err
+        outcome = json.loads(captured.out)
+        assert outcome["inventory"] == inventory
+        assert outcome["capability_checks"]["edge_liveness"] == liveness
+    assert credentials.read_bytes() == b""
+
+
+@pytest.mark.gate("P13-T06")
+@pytest.mark.unit
+def test_readiness_can_require_named_checks_without_changing_default(tmp_path, monkeypatch, capsys):
+    entry = launcher()
+    directory = tmp_path / "disposable-desk"
+    desk = entry.state(directory, start=True, api_port=8123, web_port=4123)
+    (directory / ".env").touch(mode=0o600)
+    monkeypatch.setenv("DOCKER_HOST", "unix:///tmp/disposable-test.sock")
+    calls = []
+
+    def inventory(command, **_):
+        calls.append(command)
+        prefix = f"{desk.project}|"
+        return "\n".join(
+            prefix + row for row in ("edge|running|healthy", "db|running|healthy", "api|running|")
+        )
+
+    monkeypatch.setattr(subprocess, "check_output", inventory)
+
+    def args(*flags):
+        monkeypatch.setattr(
+            sys, "argv", ["launcher", "readiness", "--state-dir", str(directory), *flags]
+        )
+
+    args()
+    entry.main()
+    report = capsys.readouterr().out
+    args("--require-capability", "edge_liveness")
+    entry.main()
+    assert capsys.readouterr().out == report
+
+    for required in ("gateway_db_readiness", "fake_notifications"):
+        args("--require-capability", "edge_liveness", "--require-capability", required)
+        with pytest.raises(SystemExit, match="1"):
+            entry.main()
+        assert capsys.readouterr().out == report
+
+    args("--require-capability", "not-a-capability")
+    with pytest.raises(SystemExit, match="2"):
+        entry.main()
+    monkeypatch.setattr(sys, "argv", ["launcher", "up", "--require-capability", "edge_liveness"])
+    with pytest.raises(SystemExit, match="2"):
+        entry.main()
+    assert len(calls) == 4

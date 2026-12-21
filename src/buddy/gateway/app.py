@@ -35,6 +35,7 @@ def create_app(
     database: DatabaseSettings | None = None,
     *,
     fixture_surface: FixtureSurface = "current",
+    allow_isolated_goals: bool = False,
     artifact_store: "BlobStore | None" = None,
     telemetry: FleetTelemetry | None = None,
 ) -> FastAPI:
@@ -52,6 +53,8 @@ def create_app(
         "current",
     ) or (fixture_surface != "current" and settings.env != "test"):
         raise ValueError("historical fixture surfaces are test-only")
+    if allow_isolated_goals and (settings.env != "test" or fixture_surface != "current"):
+        raise ValueError("isolated goals require the current disposable test fixture")
     if telemetry is None and os.getenv("BUDDY_LOCAL_OBSERVABILITY") == "1":
         telemetry = FleetTelemetry()
     db = database or DatabaseSettings()
@@ -183,5 +186,6 @@ def create_app(
             settings.fixture_ingress_key.get_secret_value(),
             fixture_surface=fixture_surface,
             artifact_store=artifact_store,
+            allow_isolated_goals=allow_isolated_goals,
         )
     return app

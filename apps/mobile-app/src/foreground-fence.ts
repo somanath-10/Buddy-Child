@@ -14,7 +14,7 @@ export class ForegroundFence {
   }
 }
 
-export function foregroundFailure(status: number | undefined, current: boolean) {
+export function foregroundFailure(sessionDenied: boolean, current: boolean) {
   if (!current) return 'ignore';
-  return status === 401 ? 'expire-session' : 'warn';
+  return sessionDenied ? 'expire-session' : 'warn';
 }

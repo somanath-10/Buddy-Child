@@ -9,7 +9,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from conftest import connect, create_workflow_goal, workflow_auth
+from alembic import command
+from alembic.config import Config
+from conftest import ROOT, connect, create_workflow_goal, workflow_auth
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from temporalio import activity
@@ -113,6 +115,9 @@ def test_worker_killed_after_commit_before_ack(
     workflow_database, workflow_goal, temporal_address, record_property
 ):
     db, goal = workflow_database, workflow_goal
+    # This case launches the current worker service, which requires durable
+    # model claims. Other historical P04 cases retain their fixed schemas.
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "0021_plan_generation_claims")
 
     async def scenario():
         async with execution(db, temporal_address, goal) as (relay, _, (handle,)):

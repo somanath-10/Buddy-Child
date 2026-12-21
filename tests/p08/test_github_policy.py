@@ -260,7 +260,7 @@ def test_p08_t10_hostile_issue_cannot_authorize_publication(github_database, rec
                 "expected_version": draft["version"],
                 "intent": "review_repository",
                 "target": "demo-a",
-                "criteria": ["tests_pass"],
+                "criteria": ["manifest_present"],
                 "constraints": {"deploy": False},
             },
         ).json()

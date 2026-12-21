@@ -14,6 +14,13 @@ class CommitGoal(StrictDTO):
     expected_version: Annotated[int, Field(ge=1, le=1_000_000)]
 
 
+class GoalCommitOptions(StrictDTO):
+    project_id: UUID
+    intent: Literal["review_repository"]
+    targets: list[Target]
+    criteria: list[str]
+
+
 class GoalReceipt(StrictDTO):
     goal_id: UUID
 

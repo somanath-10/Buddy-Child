@@ -9,8 +9,9 @@ Optional live GitHub and P14 research stay off. Advisory mode remains L0.
 ## Full run, not a hosted badge
 
 The pull-request workflow on shared GitHub-hosted runners runs the portable P00–P11 checks
-only, not the release target. It does not run untrusted code on the owner's emulator. It cannot
-substitute for the actual P12 native/browser runs or P13 infrastructure drills.
+and locked portable client checks, not the release target. It does not run untrusted code
+on the owner's emulator. Client unit tests and bundles cannot substitute for the actual
+P12 native/browser runs or P13 infrastructure drills.
 
 On an isolated local test environment, use the pinned Python/uv lock, Node/UI locks, Compose,
 Temporal, TLS object-store fixture and named disposable Android emulator. Prepare both UI
@@ -41,6 +42,28 @@ optional gate. Any failure or changed source refuses the seal. Local UI-only or 
 checks do not create a P13 seal. Keep the JSON seal, copied report, inventories, and per-gate
 records together. A failed run never becomes a seal; use a new bundle for the next run.
 It is an evidence manifest, not an external signature.
+
+## Optional offline fixture signature verification
+
+A detached fixture signature is **additional provenance**, not a release gate, scanner
+attestation, owner approval or permission to deploy. It does not create missing evidence or
+prove that an untrusted signer ran the tests. The verifier never loads a private key, creates
+a signature, contacts a trust service or takes its trusted public key from the candidate.
+Provide a known test signer's raw 32-byte Ed25519 **public** key independently, as
+64 lowercase hex digits. The detached signature is 128 lowercase hex digits.
+
+```sh
+.venv/bin/python scripts/seal_release.py "$GATE_OUTPUT" \
+  --trusted-fixture-key-hex "$TRUSTED_FIXTURE_PUBLIC_KEY_HEX" \
+  --fixture-signature-hex "$DETACHED_FIXTURE_SIGNATURE_HEX"
+```
+
+This read-only mode reconstructs the normal P13 evidence against the current checkout, checks
+that its exact serialized bytes equal `release-evidence.json`, and verifies the signature on
+the ASCII domain `buddy/p13/local-evidence/v1`, one zero byte, then those exact file bytes.
+It cannot sign or verify historical P12 evidence in this mode. Local regression tests use
+fresh throwaway keys and synthetic records only. No production signer, key custody, rotation,
+revocation or build identity is established here; those require separate approval.
 
 ## Images and inventory
 
@@ -92,3 +115,28 @@ back a database or replay an external effect. It is not a deployment drill on us
    and the owner's separate decision. No public push, deployment or flag change is implicit.
 
 See [scaling and staged deployment](Scaling-Deployment.md) for admission caps and topology.
+
+### Optional private TLS for learner clients
+
+The learner pull client can be configured with `CHILD_FEED_TLS_CA_FILE`, and
+the shadow observer with `BUDDY_ADVICE_TLS_CA_FILE`. Each value is an absolute
+path to a readable, explicitly trusted CA PEM **inside that client process**.
+When set, the client requires TLS 1.2 or later and verifies the configured
+service hostname/IP against the certificate. It trusts only the specified CA;
+a wrong hostname, untrusted chain, or invalid CA fails closed rather than
+falling back to HTTP. The existing bearer token, signed response, and nonce
+validation still apply.
+
+The standard local fixture does not set these options and continues to use
+private HTTP. For a separate reviewed environment, configure the actual
+internal services to present certificates for the fixed service names before
+enabling client TLS; clients use their configured ports. Do not enable these
+variables alone against an HTTP listener. The local integration tests use
+generated disposable certificates and verify both trusted connections and
+rejection of wrong CA and hostname, without sending HTTP after a TLS failure.
+
+This is an opt-in client capability, not proof of encrypted deployed traffic,
+mutual TLS, or credential rotation. Review trust and certificate provisioning,
+health checks, overlap/rotation and rollback before production use. Client
+contexts are loaded at startup; changing a CA file requires a controlled
+restart and recheck. Do not store production certificates or keys in Git.

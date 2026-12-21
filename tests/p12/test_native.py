@@ -15,6 +15,8 @@ from xml.etree import ElementTree
 
 import pytest
 import uvicorn
+from alembic import command
+from alembic.config import Config
 from conftest import ROOT, connect, workflow_auth
 from p05_support import create_action
 
@@ -64,8 +66,10 @@ class Android:
         except (ElementTree.ParseError, ValueError):
             return []
 
-    def locate(self, label, *, prefix=False):
+    def locate(self, label, *, prefix=False, enabled=False):
         for node in self.nodes():
+            if enabled and node.get("enabled") == "false":
+                continue
             values = [node.get("content-desc", ""), node.get("text", "")]
             if any(value.startswith(label) if prefix else value == label for value in values):
                 numbers = [int(x) for x in re.findall(r"\d+", node.get("bounds", ""))]
@@ -75,15 +79,15 @@ class Android:
 
     def tap(self, label, *, prefix=False, scroll=False):
         if scroll:
-            here = self.locate(label, prefix=prefix)
+            here = self.locate(label, prefix=prefix, enabled=True)
             for _ in range(7):
                 if here:
                     break
                 self.run("shell", "input", "swipe", "420", "1750", "420", "550", "300")
-                here = self.locate(label, prefix=prefix)
+                here = self.locate(label, prefix=prefix, enabled=True)
         else:
             here = None
-        x, y = here or _eventually(lambda: self.locate(label, prefix=prefix))
+        x, y = here or _eventually(lambda: self.locate(label, prefix=prefix, enabled=True))
         self.run("shell", "input", "tap", str(x), str(y))
         time.sleep(0.2)
 
@@ -103,6 +107,8 @@ def _gateway(db, authorization):
     host, port = listener.getsockname()
     application = create_app(db.settings, db.gateway, fixture_surface="p05")
     sign_in = []
+    draft_posts = []
+    detail_reads = []
 
     @application.middleware("http")
     async def check_fixture_sign_in(request, call_next):
@@ -116,6 +122,13 @@ def _gateway(db, authorization):
                     compare_digest(actual.encode(), authorization.encode()),
                 )
             )
+        if request.url.path == "/api/v1/intent-drafts" and request.method == "POST":
+            draft_posts.append((response.status_code, "idempotency-key" in request.headers))
+        detail = re.fullmatch(
+            r"/api/v1/goals/[0-9a-f-]{36}(?:/(questions|actions))?", request.url.path
+        )
+        if detail and request.method == "GET":
+            detail_reads.append((detail.group(1) or "goal", response.status_code))
         return response
 
     server = uvicorn.Server(
@@ -131,7 +144,7 @@ def _gateway(db, authorization):
     worker.start()
     try:
         _eventually(lambda: server.started, seconds=15)
-        yield port, sign_in
+        yield port, sign_in, draft_posts, detail_reads
     finally:
         server.should_exit = True
         worker.join(timeout=12)
@@ -290,6 +303,9 @@ def test_p12_android_voice_readback_commit_and_exact_approval(
     native = Android()
     db = action_database
     action_id = create_action(db)
+    # Keep the seeded P05 action, then migrate the disposable database to
+    # current head so the native client exercises durable draft retry keys.
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
     boot = native.run("shell", "getprop", "sys.boot_completed").strip()
     assert boot == b"1", "The disposable AVD must be booted"
     apk = Path.home() / ".expo/android-apk-cache/Expo-Go-54.0.8.apk"
@@ -308,7 +324,7 @@ def test_p12_android_voice_readback_commit_and_exact_approval(
     token = authorization.split()[1]
     with (
         connect(db.admin, autocommit=True) as conn,
-        _gateway(db, authorization) as (api, sign_in),
+        _gateway(db, authorization) as (api, sign_in, draft_posts, detail_reads),
         _metro(api, tmp_path) as metro,
     ):
         for port in (api, metro):
@@ -365,7 +381,15 @@ def test_p12_android_voice_readback_commit_and_exact_approval(
             native.tap("Start voice simulation")
             native.tap("Use simulated transcript")
             native.tap("Prepare draft only")
-            native.wait("Clarification needed")
+            try:
+                native.wait("Clarification needed")
+            except BaseException as exc:
+                exc.add_note(
+                    f"Fixture draft exchanges (HTTP status, retry key present): {draft_posts}"
+                )
+                raise
+            assert draft_posts == [(201, True)]
+
             assert conn.execute("SELECT count(*) FROM goals.goals").fetchone()[0] == initial
             output = Path(os.environ.get("BUDDY_NATIVE_EVIDENCE", str(tmp_path)))
             assert output.is_dir()
@@ -379,7 +403,11 @@ def test_p12_android_voice_readback_commit_and_exact_approval(
             assert conn.execute("SELECT count(*) FROM goals.goals").fetchone()[0] == initial + 1
             native.tap("Back to all goals")
             native.tap("Open goal · demo · WAITING_OWNER")
-            native.tap("Review exact action · NEEDS_APPROVAL")
+            try:
+                native.tap("Review exact action · NEEDS_APPROVAL", scroll=True)
+            except BaseException as exc:
+                exc.add_note(f"Fixture goal action and question exchanges: {detail_reads[-12:]}")
+                raise
             native.wait("Exact action review")
             assert conn.execute("SELECT count(*) FROM policy.approvals").fetchone() == (0,)
             native.capture(output / "p12-android-exact-action.png")

@@ -3,14 +3,17 @@ type RestoreResult<Value> =
   | { status: 'ready'; value: Value }
   | { status: 'expired' | 'retry'; error: unknown };
 
-export function shouldForgetSession(status: number | undefined, checkedSavedOrActive: boolean) {
-  return status === 401 && checkedSavedOrActive;
+type SessionFailure = { status: number; identityDenied?: boolean };
+
+export function shouldForgetSession(failure: SessionFailure | undefined, checkedSavedOrActive: boolean) {
+  return checkedSavedOrActive && (failure?.status === 401
+    || (failure?.status === 403 && failure.identityDenied === true));
 }
 
 export async function checkSavedSession<Value>(
   read: () => Promise<string | null>,
   verify: (bearer: string) => Promise<Value>,
-  statusOf: (error: unknown) => number | undefined,
+  apiFailure: (error: unknown) => SessionFailure | undefined,
 ): Promise<RestoreResult<Value>> {
   let bearer: string | null;
   try { bearer = await read(); }
@@ -19,6 +22,6 @@ export async function checkSavedSession<Value>(
 
   try { return { status: 'ready', value: await verify(bearer) }; }
   catch (error) {
-    return { status: shouldForgetSession(statusOf(error), true) ? 'expired' : 'retry', error };
+    return { status: shouldForgetSession(apiFailure(error), true) ? 'expired' : 'retry', error };
   }
 }

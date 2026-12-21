@@ -8,6 +8,9 @@ P04 starts only harmless deterministic fixture tasks. PostgreSQL remains the sou
 
 1. Set up an isolated loopback project with the [owner fixture walkthrough](P01-Local-Access-and-Inbox.md). Instead of the basic start command, run `make dev-workflow-up`. The private Temporal server, worker and relay are separate from the API. Only the edge is exposed on the selected loopback port.
 2. Use a synthetic authenticated draft as in [P02](P02-Local-Conversation.md). Explicitly commit it with an idempotency key as in [P03](P03-Local-Goals.md). In the current workflow surface, the commit and durable start command share one transaction; the old manual plan route is not active. Adding the P04 schema to previously committed P03 goals does not start them retroactively.
+   The current gateway exposes authorized stock options through `GET /api/v1/goal-commit-options?project_id=…`.
+   Review of a mapped fixture repository with registered criteria can be committed. Explain, empty or unsupported criteria, or unconfigured isolated tests cannot start a stock workflow. The locked draft remains editable after a 409; revise it and commit the new version. These options are not an approval or a live readiness check.
+   Only an explicitly wired disposable test harness can enable isolated `tests_pass` goals; its worker must provide the matching runtime.
 3. Poll `GET /api/v1/goals/{goal_id}/workflow?project_id=…` with the same authenticated owner. The canonical key `goal:<uuid>` is not itself proof that a worker has started. The response is a durable database snapshot with goal, version, and task state counts; dropped hints or a worker restart cannot change it.
 4. To exercise the harmless owner-choice fixture, start the profile with `BUDDY_WORKFLOW_ASK_OWNER=true` before committing a new demo goal. When it awaits an owner choice, fetch `GET /api/v1/goals/{goal_id}/questions?project_id=…`. Answer with `POST /api/v1/questions/{question_id}/answer?project_id=…`, the question's digest and version, a valid response kind and permitted choice, and `Idempotency-Key`. An answer is not approval for an external action.
 5. To cancel an open goal, POST `{"expected_version":N}` to `/api/v1/goals/{goal_id}/cancel?project_id=…`. HTTP 202 means cancellation was durably requested, not proof that work has stopped. Inspect the authoritative snapshot for the eventual outcome.
@@ -22,6 +25,30 @@ Transient delivery failures retry a bounded number of times. If a command is rec
 
 - Start through the relay. The workflow checks its canonical goal ID and the deterministic start-command memo before scheduling any Activity. The memo is correlation, not a credential. PostgreSQL independently admits only the exact relay-acknowledged run ID; a worker awakened before acknowledgment waits with bounded durable retries. Keep the Temporal namespace private.
 - If finalization storage is unavailable, the workflow retries only the idempotent finalization transaction, not verified work. Exhaustion records a Temporal `REQUIRES_REVIEW` result with an `UNCONFIRMED` finalization memo. This is not verified success. Once storage is available, the relay reconciles the matching terminal run into the authoritative database without starting another workflow or changing recorded evidence. Inspect the database snapshot for the resulting state.
+- With migration 0022, an exact acknowledged run canceled or terminated outside Buddy is quarantined as `REQUIRES_REVIEW` rather than left occupying an open admission slot. Reconciliation keeps all completed evidence, does not record success, and never recreates or automatically retries the run. Continue to use Buddy's explicit cancel API for normal owner cancellation. Apply the migration before enabling this path; rollback only restores the old rule, not the state of quarantined goals.
 - The bundled redacted v1 history came from a disposable interrupted-worker run. The SDK's replayer checks that the same history still drives the same decisions without dispatching Activities. Archived replay does not create a goal or grant runtime authority. Keep `buddy-goals-v1` compatible with recorded runs; patch intentional behavior changes with the Temporal SDK or drain v1 before routing starts to a new queue.
 
 Stop only this demo with `make dev-workflow-down`. It retains named volumes so evidence and Temporal history are not destroyed. Before a non-disposable rollback, back up both stores and use a coordinated restore; do not force a destructive schema downgrade.
+
+## Planning across worker restarts
+
+Migration 0021 adds a workflow-worker receipt for each scoped goal revision. It
+records a digest of the exact synthetic model request before inference, then
+stores only the validated structured plan or a bounded failure code. It stores
+neither prompts nor raw provider output. Normal publication still rechecks the
+current goal version, context and policy; a receipt cannot authorize dispatch.
+
+If publication was interrupted after the validated plan was saved, the next
+worker revalidates that plan and can finish publication without another model
+call. A changed input under the same revision is rejected. An unconfirmed claim
+is reported as `PLAN_GENERATION_UNCONFIRMED`; the bounded Temporal retries only
+recheck the receipt, never dispatch another inference. Investigate an unresolved
+claim instead of deleting it or minting an equivalent request to force a retry.
+This does not replace the model gateway's separately bounded repair/fallback
+policy within the original request.
+
+For a local upgrade, drain the old workers before migrating so no old binary can
+bypass the receipt on an in-flight revision. Then migrate before starting the
+current service worker. Only explicitly isolated historical phase harnesses use
+older test schemas. Roll back the binaries only with planning stopped; preserve
+the receipt table and pending claims on rollback.

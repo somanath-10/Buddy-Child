@@ -1,4 +1,5 @@
 import json
+from math import isfinite
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -10,11 +11,17 @@ def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return obj
 
 
-def _reject_constant(_: str) -> object:
-    raise ValueError("non-finite JSON number")
+def _finite_float(literal: str) -> float:
+    value = float(literal)
+    if not isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
 
 
 def decode_json(raw: bytes) -> object:
     return json.loads(
-        raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_reject_constant
+        raw.decode("utf-8"),
+        object_pairs_hook=_unique,
+        parse_constant=_finite_float,
+        parse_float=_finite_float,
     )

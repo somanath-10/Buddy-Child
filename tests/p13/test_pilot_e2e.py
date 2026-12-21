@@ -315,7 +315,12 @@ def test_pilot_whole_scope_committed_to_verified_experience_in_app(
                 observer,
             ),
             _http(
-                create_app(settings, db.gateway, artifact_store=encrypted_blobs.read_only())
+                create_app(
+                    settings,
+                    db.gateway,
+                    allow_isolated_goals=True,
+                    artifact_store=encrypted_blobs.read_only(),
+                )
             ) as port,
             httpx2.AsyncClient(
                 base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=5
