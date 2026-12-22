@@ -121,3 +121,7 @@ behavior and acceptance criteria, use the [developer guide](START_HERE_V2.md),
 [architecture gap closure](docs/architecture/14-V2-Audit-Closure-and-Requirements.md),
 [checkpoint catalog](docs/operations/V2-Test-Checkpoint-Catalog.md), and the
 [phase ledger](PHASE-LEDGER.md).
+
+## Licence
+
+[MIT](LICENSE). Third-party packages keep their own licences.

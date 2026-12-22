@@ -97,3 +97,5 @@ server and the real page, and need no packages:
 ```sh
 python3 -m unittest discover -s guard/tests
 ```
+
+Licence: [MIT](../LICENSE).

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 somanath-10. Licence: https://github.com/somanath-10/Buddy-Child/blob/main/LICENSE
 """Buddy Guard: ask a person before an AI agent acts.
 
 It sits between an AI app and its MCP tool servers (stdio). Every tool call waits for the
