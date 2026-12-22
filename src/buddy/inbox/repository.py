@@ -187,16 +187,18 @@ class InboxRepository:
                 {**args, "decision": decision},
             )
         ).one_or_none()
-        if previous is not None and (
-            previous.actor_id == scope.actor.id
+        if (
+            previous is not None
+            and previous.actor_id == scope.actor.id
             and previous.input_version == command.expected_version
-            and (current.status != "DISMISSED" or decision == "dismiss")
         ):
+            # An exact replay succeeds and reports the item's current state, so a
+            # client never continues from a version that later changes replaced.
             return ReviewReceipt(
                 inbox_id=inbox_id,
                 decision=decision,
-                status=previous.result_status,
-                version=previous.input_version + 1,
+                status=cast(InboxStatus, current.status),
+                version=current.version,
             ), False
         if (
             current.status == "DISMISSED"

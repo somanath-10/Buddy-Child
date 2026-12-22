@@ -520,12 +520,22 @@ def test_p01_t06_owner_review(phase, client, record_property):
         review(client, phase, item, phase.a, version=2, decision="accept").json()["code"]
         == "CAPABILITY_DISABLED"
     )
-    assert phase.query("SELECT count(*) FROM inbox.reviews") == [(1,)]
+    other = phase.call_hook(client, message(event="review-replay")).json()["inbox_id"]
+    assert review(client, phase, other, phase.a).status_code == 200
+    dismissed = review(client, phase, other, phase.a, version=2, decision="dismiss").json()
+    assert dismissed["status"] == "DISMISSED" and dismissed["version"] == 3
+    # Exact replays succeed with the current state, never a superseded version.
+    for decision, version in (("review", 1), ("dismiss", 2)):
+        replay = review(client, phase, other, phase.a, version=version, decision=decision)
+        assert replay.status_code == 200
+        assert replay.json() == {**dismissed, "decision": decision}
+    assert review(client, phase, other, phase.a, version=3, decision="review").status_code == 409
+    assert phase.query("SELECT count(*) FROM inbox.reviews") == [(3,)]
     assert phase.query(
         "SELECT count(*) FROM audit.audit_events WHERE event = 'inbox_reviewed'"
-    ) == [(1,)]
-    assert_only_inbox(phase, 1)
-    record_property("immutable_review_records", 1)
+    ) == [(2,)]
+    assert_only_inbox(phase, 2)
+    record_property("immutable_review_records", 3)
     record_property("executable_records", 0)
 
 
