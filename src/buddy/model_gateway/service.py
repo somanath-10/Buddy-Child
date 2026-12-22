@@ -150,7 +150,9 @@ class ModelGateway:
             try:
                 async with asyncio.timeout(remaining) as attempt_timeout:
                     response = await adapter.complete(request)
-                if attempt_timeout.expired() or monotonic() >= started + remaining:
+                # A reply that arrived is billed and validated as a reply, even when
+                # it completed at the deadline; only an interrupted call is a timeout.
+                if attempt_timeout.expired():
                     raise TimeoutError
             except (TimeoutError, TransientProviderError) as error:
                 timed_out = isinstance(error, TimeoutError)

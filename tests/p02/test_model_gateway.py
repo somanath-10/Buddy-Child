@@ -1,10 +1,12 @@
 import asyncio
+import time
 from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from conftest import ROOT, connect
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from buddy.conversation.schemas import IntentProposal
@@ -112,6 +114,34 @@ def test_timeout_and_transient_errors_use_only_allowed_bounded_fallback(model_da
             await gateway.generate(**arguments(project, policy="private"))
         assert 1 <= len(primary.calls) <= 2
         assert len(secondary.calls) == 1
+
+    model_case(model_database, run)
+
+
+@pytest.mark.gate("P02-T05")
+def test_reply_completed_at_the_deadline_is_billed_as_a_reply(model_database):
+    class Blocking(Provider):
+        async def complete(self, request):
+            # A provider that does not yield cannot be interrupted by the gateway.
+            time.sleep(0.25)
+            return await super().complete(request)
+
+    async def run(engine, project):
+        provider = Blocking()
+        gateway = ModelGateway(engine, providers={"fake-a": provider}, timeout=0.2)
+        request = arguments(project, policy="private")
+        assert await gateway.generate(**request) == {"result": "ok"}
+        async with engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    text(
+                        "SELECT result, settled_minor FROM model_gateway.model_usage "
+                        "WHERE scope_id=:scope"
+                    ),
+                    {"scope": request["scope_id"]},
+                )
+            ).all()
+        assert [tuple(row) for row in rows] == [("ok", 20)]
 
     model_case(model_database, run)
 
