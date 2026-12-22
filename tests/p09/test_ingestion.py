@@ -299,3 +299,16 @@ def test_p09_t07_client_fixed_route_and_exact_hmac(monkeypatch):
     with pytest.raises(FeedUnavailable):
         client.request("GET", stream_path)
     assert Connection.calls == 2
+
+
+@pytest.mark.unit
+def test_learner_migrations_resolve_independently_of_working_directory(tmp_path, monkeypatch):
+    import importlib
+
+    import child_ai.migrate as migrate
+
+    monkeypatch.chdir(tmp_path)
+    reloaded = importlib.reload(migrate)
+    assert reloaded._MIGRATIONS and all(
+        path.is_absolute() and path.is_file() for path in reloaded._MIGRATIONS
+    )

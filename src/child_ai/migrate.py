@@ -10,8 +10,10 @@ from psycopg import sql
 
 from child_ai.settings import database_parameters, required_secret
 
+# Resolve from this file (src/child_ai/ in the checkout and the learner image), not
+# from the process working directory.
 _MIGRATIONS = tuple(
-    Path("migrations/child_ai") / file
+    Path(__file__).resolve().parents[2] / "migrations" / "child_ai" / file
     for file in (
         "0001_ingestion.sql",
         "0002_statistics.sql",
