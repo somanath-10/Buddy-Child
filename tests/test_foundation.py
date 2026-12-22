@@ -380,6 +380,24 @@ class FixtureDirectPort:
         return self.version
 
 
+@pytest.mark.gate("P04-T10")
+@pytest.mark.unit
+def test_progress_bus_without_a_reader_keeps_the_newest_hints():
+    bus = BoundedProgressBus()
+    goal_id = uuid4()
+    accepted = [
+        bus.publish(
+            ProgressHint(goal_id=goal_id, observed_version=v, occurred_at=datetime.now(UTC))
+        )
+        for v in range(1, 71)
+    ]
+    assert accepted.count(False) == bus.dropped == 6
+    versions = []
+    while (hint := bus.poll()) is not None:
+        versions.append(hint.observed_version)
+    assert versions == list(range(7, 71))
+
+
 @pytest.mark.gate("P00-T08")
 @pytest.mark.integration
 @pytest.mark.contract
@@ -396,9 +414,11 @@ def test_p00_t08_ports_persist_only_durable_command(upgraded, record_property):
     Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
         first.model_dump(mode="json")
     )
+    newer = first.model_copy(update={"observed_version": 2})
     assert hints.publish(first)
-    assert not hints.publish(first.model_copy(update={"observed_version": 2}))
-    assert hints.poll() == first
+    # A full buffer keeps the newest hint, so an undrained bus never blocks new progress.
+    assert not hints.publish(newer)
+    assert hints.poll() == newer
     assert hints.poll() is None
     assert owner.query(goal_id, deadline=deadline) == 1
     command = DurableCommand(id=uuid4(), kind=CommandKind.WORKFLOW_START, subject_ref=goal_id)

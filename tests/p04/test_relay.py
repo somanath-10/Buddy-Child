@@ -140,8 +140,8 @@ def test_lost_start_and_signal_ack_with_dropped_hints(
         assert cancel_hint.observed_version == current["version"]
         bus = BoundedProgressBus(capacity=2)
         assert bus.publish(cancel_hint) and bus.publish(commit_hint)
-        assert not bus.publish(cancel_hint)
-        assert bus.poll().observed_version > bus.poll().observed_version
+        assert not bus.publish(cancel_hint) and bus.dropped == 1
+        assert bus.poll().observed_version < bus.poll().observed_version
 
     async def execute():
         client = await Client.connect(temporal_address)
