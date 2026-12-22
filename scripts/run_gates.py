@@ -82,6 +82,42 @@ def source_sha256(root: Path = ROOT) -> str:
     return digest.hexdigest()
 
 
+def source_commit(root: Path = ROOT) -> tuple[str | None, bool]:
+    """Return HEAD and whether every release input matches it exactly."""
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=root, timeout=15, text=True
+        ).strip()
+        changes = subprocess.check_output(
+            ["git", "status", "--porcelain", "--untracked-files=all", "--", *_RELEASE_INPUTS],
+            cwd=root,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None, False
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return None, False
+    return commit, not changes
+
+
+def runtime_flags(environ: dict[str, str] | None = None) -> dict[str, bool]:
+    """Record the capability switches the gateway reads, not assumed defaults."""
+    env = os.environ if environ is None else environ
+    defaults = {"fake_adapters": True, "protected_writes": False, "learner_l0": False}
+    flags = {}
+    for name, default in defaults.items():
+        raw = env.get(f"BUDDY_{name.upper()}")
+        if raw is None:
+            flags[name] = default
+        elif raw.strip().lower() in {"1", "true", "yes", "on"}:
+            flags[name] = True
+        elif raw.strip().lower() in {"0", "false", "no", "off"}:
+            flags[name] = False
+        else:
+            raise ValueError(f"BUDDY_{name.upper()} is not a boolean")
+    return flags
+
+
 def require_local_engine() -> None:
     if not re.fullmatch(r"unix:///[^\s]+", os.getenv("DOCKER_HOST", "")) or os.getenv(
         "DOCKER_CONTEXT"
@@ -315,9 +351,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.output_dir.is_symlink():
             raise ValueError("gate output directory cannot be a symlink")
         start_digest = source_sha256() if full_release else None
+        commit, clean = source_commit()
+        flags = runtime_flags()
         if args.release_report:
             if not full_release or start_digest is None:
                 raise ValueError("--release-report requires the complete P13 regression")
+            if commit is None or not clean:
+                raise ValueError("release evidence needs a committed, unmodified source tree")
             bound_candidate, bound_report = release_inputs(
                 args.output_dir, args.release_report, start_digest
             )
@@ -342,7 +382,10 @@ def main(argv: list[str] | None = None) -> int:
     pytest_args = ["-q", "-ra", "--tb=short", "-c", str(ROOT / "pyproject.toml"), str(args.tests)]
     pytest_exit = int(pytest.main(pytest_args, plugins=[plugin]))
     try:
-        same_source = not full_release or start_digest == source_sha256()
+        same_source = not full_release or (
+            start_digest == source_sha256()
+            and (not args.release_report or source_commit() == (commit, True))
+        )
     except (OSError, ValueError, subprocess.SubprocessError):
         same_source = False
     run_context = {
@@ -352,11 +395,11 @@ def main(argv: list[str] | None = None) -> int:
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "platform": f"{platform.system()} {platform.machine()}",
         "python": platform.python_version(),
-        "fake_adapters": True,
-        "protected_writes": False,
-        "learner_l0": False,
+        **flags,
         "test_seed": "fixed inputs; disposable database and correlation IDs are generated",
         "pytest_exit": pytest_exit,
+        "source_commit": commit,
+        "source_tree_clean": clean,
         "release_source_sha256": start_digest,
         "release_source_unchanged": same_source if full_release else None,
         "release_candidate_sha256": bound_candidate,

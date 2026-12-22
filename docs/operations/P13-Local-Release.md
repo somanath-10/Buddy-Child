@@ -43,6 +43,11 @@ checks do not create a P13 seal. Keep the JSON seal, copied report, inventories,
 records together. A failed run never becomes a seal; use a new bundle for the next run.
 It is an evidence manifest, not an external signature.
 
+Each gate record also names the Git commit (`source_commit`), whether every release input
+matched it (`source_tree_clean`), and the `BUDDY_FAKE_ADAPTERS`, `BUDDY_PROTECTED_WRITES`
+and `BUDDY_LEARNER_L0` switches actually set for the run. `make release-local` refuses to
+start on an uncommitted or modified tree, and the seal names the single commit it covers.
+
 ## Optional offline fixture signature verification
 
 A detached fixture signature is **additional provenance**, not a release gate, scanner

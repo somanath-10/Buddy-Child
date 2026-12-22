@@ -156,6 +156,7 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
             record.get("platform"),
             record.get("python"),
             record.get("release_run_id") if not historical else None,
+            record.get("source_commit") if not historical else None,
         )
         count = record.get("collected")
         if (
@@ -179,6 +180,7 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
             or record.get("mandatory") is not True
             or record.get("fake_adapters") is not True
             or record.get("protected_writes") is not False
+            or record.get("learner_l0") is not False
             or record.get("requirements") != contract["requirements"]
         ):
             raise ValueError(f"not cleanly executed: {gate}")
@@ -198,6 +200,9 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
                 or record.get("release_scan_snapshot_sha256") != expected_report
                 or not isinstance(key[4], str)
                 or not re.fullmatch(r"[0-9a-f]{32}", key[4])
+                or not isinstance(key[5], str)
+                or not re.fullmatch(r"[0-9a-f]{40}", key[5])
+                or record.get("source_tree_clean") is not True
             ):
                 raise ValueError(f"release input or collection mismatch: {gate}")
             seen_tests.update(nodeids)
@@ -242,7 +247,7 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
         "platform": context[2],
         "python": context[3],
         "source_sha256": None if historical else expected_source,
-        **({"release_run_id": context[4]} if not historical else {}),
+        **({"release_run_id": context[4], "source_commit": context[5]} if not historical else {}),
         **({"candidate_sha256": expected_bundle} if expected_bundle else {}),
         "mandatory_gates": len(records),
         "distinct_test_cases": None if historical else len(seen_tests),

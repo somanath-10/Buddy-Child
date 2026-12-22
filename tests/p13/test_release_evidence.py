@@ -200,6 +200,9 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
             "python": "3.12.13",
             "fake_adapters": True,
             "protected_writes": False,
+            "learner_l0": False,
+            "source_commit": "c" * 40,
+            "source_tree_clean": True,
             "test_nodeids": [node],
             "release_source_sha256": sha,
             "release_source_unchanged": True,
@@ -235,6 +238,7 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
     assert accepted["security_scan_attestation_sha256"] == report_sha
     assert accepted["candidate_sha256"] == candidate_sha
     assert accepted["release_run_id"] == "a" * 32
+    assert accepted["source_commit"] == "c" * 40
     assert accepted["runtime_inventory_sha256"] == {
         family: row["sbom_sha256"] for family, row in claims.items()
     }
@@ -299,6 +303,10 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
         {"timestamp_utc": "different-run"},
         {"test_nodeids": ["synthetic-only"]},
         {"pytest_exit": 1},
+        {"source_commit": "d" * 40},
+        {"source_commit": None},
+        {"source_tree_clean": False},
+        {"learner_l0": True},
     ):
         selected.write_text(json.dumps({**json.loads(original), **change}))
         with pytest.raises(ValueError):
@@ -325,7 +333,7 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
         broken.write(b" ")
     with pytest.raises(ValueError, match="inventory and accepted gate evidence disagree"):
         module.verify(dataset, "P13")
-    record_property("negative_seal_cases", 24)
+    record_property("negative_seal_cases", 28)
 
 
 @pytest.mark.gate("P13-T06")
@@ -447,6 +455,33 @@ def test_diagnostic_cli_cannot_overwrite_prepared_bundle_or_follow_gate_symlink(
     assert result.returncode == 0 and not gate.is_symlink()
     assert json.loads(gate.read_bytes())["status"] == "PASS"
     assert original.read_text() == "untouched unrelated file"
+
+
+@pytest.mark.gate("P13-T12")
+@pytest.mark.unit
+def test_gate_records_real_switches_and_release_needs_clean_commit(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    module = importlib.import_module("run_gates")
+    assert module.runtime_flags({}) == {
+        "fake_adapters": True,
+        "protected_writes": False,
+        "learner_l0": False,
+    }
+    flags = module.runtime_flags({"BUDDY_FAKE_ADAPTERS": "false", "BUDDY_LEARNER_L0": "1"})
+    assert flags == {"fake_adapters": False, "protected_writes": False, "learner_l0": True}
+    with pytest.raises(ValueError, match="BUDDY_PROTECTED_WRITES"):
+        module.runtime_flags({"BUDDY_PROTECTED_WRITES": "maybe"})
+    commit, _ = module.source_commit()
+    assert commit is None or len(commit) == 40
+    monkeypatch.setattr(module, "source_sha256", lambda _root=ROOT: "1" * 64)
+    monkeypatch.setattr(module, "release_inputs", lambda *_: pytest.fail("not reached"))
+    report = tmp_path / "scan.json"
+    report.write_text("{}")
+    for state in ((None, False), ("c" * 40, False)):
+        monkeypatch.setattr(module, "source_commit", lambda _root=ROOT, state=state: state)
+        argv = ["regression", "P13", "--output-dir", str(tmp_path), "--release-report", str(report)]
+        assert module.main(argv) == 2
+    assert not any(tmp_path.glob("P??-T??.json"))
 
 
 @pytest.mark.gate("P13-T06")
