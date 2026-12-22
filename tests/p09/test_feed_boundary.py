@@ -102,8 +102,8 @@ def test_feed_authenticates_exact_response_nonce_status_and_bytes(wire, monkeypa
     api, token, stream, auth = wire
     nonce = token_hex(16)
 
-    async def empty(self, stream_id, after, limit):
-        assert (stream_id, after, limit) == (stream, 0, 50)
+    async def empty(self, stream_id, after, limit, last):
+        assert (stream_id, after, limit, last) == (stream, 0, 50, None)
         return canonical(
             {
                 "schema_version": 2,

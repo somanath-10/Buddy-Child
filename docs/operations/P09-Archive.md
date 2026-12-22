@@ -49,3 +49,25 @@ verification record. P09 does not install an automatic retention or deletion job
 The tested P09 pathway uses a private local archive file and separate synthetic databases, not a
 production KMS, external backup service, cross-region replication, or physical event deletion.
 Run P09-T05, P09-T11, and P09-T12 for review and recovery evidence.
+
+## Operator commands
+
+`python -m buddy.learning_boundary.operate` wraps the reviewed actions. Each one connects as a
+restricted database role that cannot log in until an administrator enables it. Actions that
+change something are a **dry run unless `--apply` is given**.
+
+| Command | Role | Effect |
+|---|---|---|
+| `streams --project-id <uuid>` | `buddy_learning_operator` | Lists opaque streams, offsets and enrollment |
+| `enroll --stream <id> --approval-id <uuid>` | `buddy_learning_operator` | Lets the learner read one stream. Refused behind an archive floor |
+| `quarantined --stream <id>` | `buddy_learning_operator` | Lists held event IDs |
+| `retry-quarantined --event <id> --approval-id <uuid>` | `buddy_learning_operator` | Publishes one held event after a scrubber fix. Fields and labels cannot be supplied |
+| `correct --event <id> --revision <n> --reason <reason> --evidence-digest <sha256>` | `buddy_learning_reviewer` | Appends a reviewed correction or tombstone |
+| `checkpoint --stream <id> --through <n> --output <file> --key-file <file> --approval-id <uuid>` | `buddy_learning_archive` | Archives an acknowledged prefix |
+
+## Producer restored to an earlier point
+
+A restored Buddy database can reuse sequence numbers. The learner sends the ID and digest of
+the last event it applied, and the feed refuses with `LINEAGE_MISMATCH` if its history
+differs. That stream is quarantined for review; the learner's cursor and counts are not
+rewound. Recover with a fresh learner store and an approved archive, as described above.

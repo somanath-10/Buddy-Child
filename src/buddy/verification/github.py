@@ -13,7 +13,7 @@ from buddy.policy.service import get_action
 from buddy.tasks.execution import Execution
 from common.runtime_fixture import PATCH_BYTES
 from integrations.github.objects import SOURCE_SHA256, build_commit
-from integrations.provider_types import ProviderResult, ProviderState
+from integrations.provider_types import ProviderResult, ProviderState, ReadUnavailable
 
 if TYPE_CHECKING:
     from integrations.github.reconcile import GitReadback
@@ -46,6 +46,8 @@ class PublicationChecks:
                 result = await reader.reconcile(
                     action, action.payload.target_id, action_hash(action), receipt.fence
                 )
+            except ReadUnavailable:
+                raise
             except Exception:
                 # A failed read proves nothing. Never serialize DSN/error text to Temporal.
                 return False

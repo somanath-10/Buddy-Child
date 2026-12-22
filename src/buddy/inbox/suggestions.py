@@ -15,7 +15,7 @@ from buddy.gateway.errors import ErrorBody
 from buddy.gateway.limits import RequestRejected, bounded_json_body
 from buddy.identity.repository import IdentityRepository, ScopeDenied
 from buddy.model_gateway.routing import Caller
-from buddy.model_gateway.service import GatewayError, ModelGateway
+from buddy.model_gateway.service import CAPACITY_BUSY, GatewayError, ModelGateway
 from common.actor import Actor, ProjectPermission
 from common.strict_json import decode_json
 
@@ -118,6 +118,31 @@ async def parse[T: BaseModel](request: Request, model: type[T]) -> T:
         raise RequestRejected(422, "INVALID_REQUEST", "Invalid suggestion request.") from error
 
 
+def model_failure(error: GatewayError) -> RequestRejected:
+    if error.code == "MODEL_INPUT_LIMIT":
+        # Ingress bounds characters; the model gateway bounds UTF-8 bytes. Retrying cannot help.
+        return RequestRejected(422, error.code, "This message is too long to summarize.")
+    return RequestRejected(
+        503,
+        error.code,
+        "No valid summary was produced.",
+        retryable=error.code == CAPACITY_BUSY,
+    )
+
+
+async def renewable(conn: AsyncConnection, args: dict[str, UUID]) -> bool:
+    """The live suggestion expired before the owner decided it."""
+    found = await conn.scalar(
+        text("""
+        SELECT 1 FROM inbox.inbox_suggestions
+        WHERE inbox_id=:inbox_id AND project_id=:project_id AND status='SUGGESTED'
+          AND expires_at <= now()
+        """),
+        args,
+    )
+    return found is not None
+
+
 def idempotency_key(request: Request) -> str:
     values = request.headers.getlist("idempotency-key")
     if (
@@ -193,7 +218,10 @@ def install_suggestions(
             ).one_or_none()
             if state is None:
                 raise not_found()
-            if state.status != "NEW" or state.version != command.expected_version:
+            if state.version != command.expected_version:
+                raise conflict()
+            renewing = state.status == "SUMMARIZED" and await renewable(conn, args)
+            if state.status != "NEW" and not renewing:
                 raise conflict()
             source = await conn.scalar(
                 text("SELECT inbox.read_inbound_body(:actor_id,:project_id,:inbox_id)"),
@@ -212,7 +240,7 @@ def install_suggestions(
                 validate=SummaryProposal.model_validate,
             )
         except GatewayError as error:
-            raise RequestRejected(503, error.code, "No valid summary was produced.") from error
+            raise model_failure(error) from error
 
         async with engine.begin() as conn:
             await require(conn, actor, project_id, ProjectPermission.REVIEW)
@@ -221,14 +249,32 @@ def install_suggestions(
                     text("""
                     UPDATE inbox.inbound_events SET status='SUMMARIZED', version=version+1
                     WHERE id=:inbox_id AND project_id=:project_id AND retain_until > now()
-                      AND status='NEW' AND version=:expected_version
+                      AND status=:expected_status AND version=:expected_version
                     RETURNING source_ref, source_digest, retain_until
                     """),
-                    {**args, "expected_version": command.expected_version},
+                    {
+                        **args,
+                        "expected_status": "SUMMARIZED" if renewing else "NEW",
+                        "expected_version": command.expected_version,
+                    },
                 )
             ).one_or_none()
             if parent is None:
                 raise conflict()
+            if renewing:
+                # The locked parent serializes this with decisions. The expired row stays as
+                # undecided history and can never be accepted or dismissed.
+                superseded = await conn.scalar(
+                    text("""
+                    UPDATE inbox.inbox_suggestions SET status='EXPIRED', version=version+1
+                    WHERE inbox_id=:inbox_id AND project_id=:project_id AND status='SUGGESTED'
+                      AND expires_at <= now()
+                    RETURNING id
+                    """),
+                    args,
+                )
+                if superseded is None:
+                    raise conflict()
             suggestion_id = uuid4()
             await conn.execute(
                 text("""

@@ -1,6 +1,7 @@
 """Non-blocking bridge from committed plans to the separate shadow observer."""
 
 import asyncio
+import logging
 from collections.abc import Sequence
 
 from sqlalchemy import text
@@ -8,6 +9,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from buddy.plans.validation import ShadowIntent
+
+_LOG = logging.getLogger(__name__)
+_REPORT_SECONDS = 60.0
 
 
 class ShadowProducer:
@@ -18,6 +22,7 @@ class ShadowProducer:
         self.queue: asyncio.Queue[ShadowIntent] = asyncio.Queue(capacity)
         self.accepted = 0
         self.dropped = 0
+        self._reported = (0, 0)
 
     def _drop(self) -> None:
         self.dropped += 1
@@ -57,6 +62,25 @@ class ShadowProducer:
         finally:
             self.queue.task_done()
 
-    async def run(self) -> None:
+    def report(self) -> None:
+        """Log changed totals only. No identities, and never from the offer path."""
+        totals = self.accepted, self.dropped
+        if totals == self._reported:
+            return
+        self._reported = totals
+        level = logging.WARNING if self.dropped else logging.INFO
+        _LOG.log(level, "SHADOW_PRODUCER accepted=%d dropped=%d", *totals)
+
+    async def _reports(self) -> None:
         while True:
-            await self.once()
+            await asyncio.sleep(_REPORT_SECONDS)
+            self.report()
+
+    async def run(self) -> None:
+        reporter = asyncio.create_task(self._reports())
+        try:
+            while True:
+                await self.once()
+        finally:
+            reporter.cancel()
+            self.report()

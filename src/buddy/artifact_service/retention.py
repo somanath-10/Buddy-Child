@@ -12,6 +12,8 @@ from common.actor import ProjectScope
 from integrations.object_store import BlobError, BlobStore
 
 # The report and the janitor use the same eligibility predicate and ordering.
+# Interrupted deletions sort after new candidates, and in random order among themselves,
+# so an object the provider keeps refusing to delete cannot starve the others.
 # Only the janitor reads storage references and claims rows.
 _CANDIDATE_PAGE = """
 FROM artifacts.artifacts a
@@ -21,8 +23,17 @@ WHERE a.actor_id=:actor AND a.project_id=:project AND a.backend_mode=:mode
     OR (a.state='ready' AND a.retain_until<=statement_timestamp()))
   AND NOT EXISTS (SELECT FROM artifacts.holds h WHERE h.artifact_id=a.id)
   AND NOT EXISTS (SELECT FROM artifacts.links l WHERE l.artifact_id=a.id)
-ORDER BY a.updated_at,a.id LIMIT :limit
+ORDER BY a.state='deleting',CASE WHEN a.state='deleting' THEN random() END,a.updated_at,a.id
+LIMIT :limit
 """
+
+
+class CleanupIncomplete(ArtifactUnavailable):
+    """Every claimed row was attempted, but some provider deletions failed. Counts only."""
+
+    def __init__(self, removed: int, failed: int) -> None:
+        super().__init__()
+        self.removed, self.failed = removed, failed
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,12 +97,14 @@ async def collect(engine: AsyncEngine, store: BlobStore, scope: ProjectScope, li
                     binding(scope, row.id),
                 )
                 await audit(conn, scope, row.id, "artifact_deleting")
-    removed = 0
+    removed = failed = 0
     for row in rows:
         try:
             await asyncio.to_thread(store.delete, row.object_ref)
         except (BlobError, OSError):
-            raise ArtifactUnavailable() from None
+            # The row stays 'deleting' and is retried by a later sweep.
+            failed += 1
+            continue
         async with engine.begin() as conn:
             await authorize(conn, scope)
             done = await conn.scalar(
@@ -105,4 +118,6 @@ async def collect(engine: AsyncEngine, store: BlobStore, scope: ProjectScope, li
             if done is not None:
                 await audit(conn, scope, row.id, "artifact_deleted")
                 removed += 1
+    if failed:
+        raise CleanupIncomplete(removed, failed)
     return removed

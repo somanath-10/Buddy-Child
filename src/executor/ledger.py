@@ -249,6 +249,33 @@ async def move(
     return True
 
 
+async def release_target(conn: AsyncConnection, claim: Claim) -> bool:
+    """Free a quarantined target on a live owner decision. The outcome stays unknown."""
+    released = await conn.scalar(
+        text("""
+        UPDATE executor.action_ledger l SET released_by=r.id, updated_at=clock_timestamp()
+        FROM policy.target_releases r
+        WHERE l.action_id=:action_id AND l.action_hash=:action_hash
+          AND l.resource_key=:resource_key AND l.approval_id=:approval_id
+          AND l.attempt_no=:attempt_no AND l.fence=:fence AND l.claim_token=:claim_token
+          AND l.state='MANUAL_REVIEW' AND l.released_by IS NULL
+          AND r.id=(SELECT id FROM policy.target_releases
+                    WHERE action_id=:action_id AND action_hash=:action_hash
+                      AND attempt_no=:attempt_no AND expires_at>clock_timestamp()
+                    ORDER BY created_at,id LIMIT 1)
+        RETURNING l.fence
+        """),
+        claim.parameters(),
+    )
+    if released is None:
+        return False
+    await resource_claims.disposition(
+        conn, claim.resource_key, claim.action_id, claim.fence, release=True
+    )
+    await append_audit(conn, uuid4(), "target_released", "allowed", target_id=claim.action_id)
+    return True
+
+
 async def recover(conn: AsyncConnection, entry: Entry) -> str:
     if entry.stale and entry.state in {"RESERVED", "EXECUTING", "RECONCILING"}:
         # Expiry fences the previous worker, never licenses another send.

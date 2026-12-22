@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException
 
 from buddy.gateway.access import FixtureSurface, install_access
 from buddy.gateway.errors import ErrorBody, HealthBody, error_response
+from buddy.gateway.failures import log_failure
 from buddy.gateway.settings import Settings
 from buddy.identity.tokens import FixtureTokenVerifier
 from buddy.module_events.progress import BoundedProgressBus
@@ -103,8 +104,8 @@ def create_app(
         async def dispatch() -> Response:
             try:
                 return await call_next(request)
-            except Exception:
-                logger.error(json.dumps({"event": "request_error", "request_id": request_id}))
+            except Exception as error:
+                log_failure("request_error", request, error)
                 return error_response(
                     request, 500, "INTERNAL_ERROR", "The request could not be completed."
                 )

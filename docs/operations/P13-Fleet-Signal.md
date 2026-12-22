@@ -44,7 +44,8 @@ owner waits. HTTP percentiles use the bounded OTel histogram. A rate expression
 requires a few scrapes before it has samples. Sandbox leases are not an OS process
 count. Deadline overruns count unsuccessful completed attempt records past their
 sealed deadline; they do not label opaque launcher failures as confirmed timeouts. USD costs are synthetic usage records. ACK lag measures delivery bookkeeping,
-not child-ai's durable applied cursor. L0 observation counts cannot approve or
+not child-ai's durable applied cursor, and covers only streams a learner is enrolled to
+read; streams nobody reads are counted separately. L0 observation counts cannot approve or
 change work. Metrics are global aggregates for this isolated fixture environment;
 there is no project dimension that might expose individual owners. Missing or stale
 measurements remain missing, never implicit success or zero.
@@ -76,6 +77,13 @@ read status are not a decision. Do not retry by sending a different notification
 Inspect the learner's independently durable cursor against the last acknowledged
 feed sequence. Pull again or restore from an approved checkpoint and replay the
 archive. Never skip a gap or forge an ACK. Operator work remains independent of L0.
+
+### Relay command stuck
+A start, decision or cancel command left ordinary delivery. Read its `last_error`.
+`EXHAUSTED` means Temporal was unreachable for longer than the fast retries; the relay
+keeps trying it about every five minutes, and an operator can ask for one attempt now
+with `--redrive-exhausted`. `CONFLICT` and `REJECTED` are never retried automatically:
+compare the pinned run with the goal and decide. Never issue a second goal commit.
 
 ### Goal admission delay
 Inspect relay acknowledgement and planner/worker availability locally. Reconcile

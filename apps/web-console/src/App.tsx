@@ -145,6 +145,8 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
   const moveFocus = useRef(false);
   const project = projectPage.projects.find(item => item.id === projectId);
   const routeKey = routeHref(route);
+  // Choosing an inbox item stays on the inbox screen, so its loaded page and position survive.
+  const viewKey = route.page === "inbox" ? "#inbox" : routeKey;
   const navigate: Navigate = next => {
     const hash = routeHref(next);
     if (window.location.hash !== hash) history.pushState(null, "", hash);
@@ -259,7 +261,7 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
       </header>
       <main id="desk-main" tabIndex={-1} ref={main} className="desk-main">
         {more === "error" && <p className="notice notice-risk" role="alert">Could not load more projects. Try again from the project switcher.</p>}
-        {project ? <div className="view-transition" data-page={route.page} key={project.id + ":" + routeKey}>
+        {project ? <div className="view-transition" data-page={route.page} key={project.id + ":" + viewKey}>
           {route.page === "desk" && <svg className="desk-circuit" viewBox="0 0 450 220" fill="none" aria-hidden="true">
             <path className="trace-faint" d="M53 211h96l48-55h107l49-53h95M92 70h109l46-52h90" />
             <path pathLength="1" className="signal-route" d="M9 160h78l54-56h121l50-53h134" />

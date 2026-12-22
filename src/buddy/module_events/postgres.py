@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from buddy.module_events.ports import CommandKind, DurableCommand
 
 MAX_DELIVERY_ATTEMPTS = 8
+# EXHAUSTED means "stalled": the fast budget is spent, so retry only this often.
+STALLED_RETRY_SECONDS = 300
 
 
 class CommandConflict(ValueError):
@@ -99,12 +101,18 @@ class Claim:
     run_id: str | None
 
 
-async def claim_one(engine: AsyncEngine, *, redrive: UUID | None = None) -> Claim | None:
-    """Commit the lease before I/O. Only an explicit UUID may spend attempt nine.
+async def claim_one(
+    engine: AsyncEngine, *, redrive: UUID | None = None, stalled: bool = False
+) -> Claim | None:
+    """Commit the lease before I/O. An ordinary claim never exceeds the fast budget.
 
-    Reserve EXHAUSTED on the last automatic claim, so even a process crash cannot
-    reset or extend the budget. An active token blocks operators until expiry.
+    Reserve EXHAUSTED on the last fast claim, so even a process crash cannot reset
+    or extend that budget. Only the slow stalled lane or an explicit operator UUID
+    may continue. An active token blocks both until expiry; a CONFLICT or REJECTED
+    command is never retried.
     """
+    if stalled and redrive is not None:
+        raise ValueError("choose one recovery path")
     token = uuid4()
     async with engine.begin() as conn:
         row = (
@@ -119,13 +127,16 @@ async def claim_one(engine: AsyncEngine, *, redrive: UUID | None = None) -> Clai
                     WHERE d.delivered_at IS NULL AND d.run_id IS NULL
                       AND (d.signal_kind IS NULL OR s.run_id IS NOT NULL)
                       AND (
-                          (CAST(:redrive AS uuid) IS NULL
+                          (CAST(:redrive AS uuid) IS NULL AND NOT :stalled
                            AND d.attempts < :budget AND d.retry_at <= clock_timestamp()
                            AND (d.last_error IS NULL OR d.last_error = 'TRANSIENT'))
                           OR
                           (d.command_id = :redrive AND d.last_error = 'EXHAUSTED'
-                           AND d.attempts = :budget
+                           AND d.attempts >= :budget
                            AND (d.claim_token IS NULL OR d.retry_at <= clock_timestamp()))
+                          OR
+                          (:stalled AND d.last_error = 'EXHAUSTED' AND d.attempts >= :budget
+                           AND d.retry_at <= clock_timestamp())
                       )
                     ORDER BY d.retry_at, c.created_at, c.id
                     LIMIT 1 FOR UPDATE OF d SKIP LOCKED
@@ -138,7 +149,12 @@ async def claim_one(engine: AsyncEngine, *, redrive: UUID | None = None) -> Clai
                 FROM candidate WHERE d.command_id = candidate.command_id
                 RETURNING d.command_id, d.goal_id, d.attempts, candidate.run_id
             """),
-                {"token": token, "redrive": redrive, "budget": MAX_DELIVERY_ATTEMPTS},
+                {
+                    "token": token,
+                    "redrive": redrive,
+                    "stalled": stalled,
+                    "budget": MAX_DELIVERY_ATTEMPTS,
+                },
             )
         ).one_or_none()
     if row is None:
@@ -183,7 +199,9 @@ async def finish_claim(
                 "ok": error is None,
                 "run_id": run_id,
                 "error": error,
-                "delay": 2 ** min(claim.attempts - 1, 6),
+                "delay": STALLED_RETRY_SECONDS
+                if error == "EXHAUSTED"
+                else 2 ** min(claim.attempts - 1, 6),
                 "id": claim.command_id,
                 "goal": claim.goal_id,
                 "pinned": claim.run_id,

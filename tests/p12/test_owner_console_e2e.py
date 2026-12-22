@@ -543,6 +543,13 @@ def test_web_direct_draft_conflict_session_and_open_notification(
         str(_FALLBACK_CHROME) if _FALLBACK_CHROME.is_file() else None
     )
 
+    # Lists are newest first, so the 21st goal is the oldest one.
+    with connect(db.admin) as conn:
+        (oldest_goal,) = conn.execute(
+            "SELECT id FROM goals.goals WHERE project_id=%s ORDER BY created_at,id LIMIT 1",
+            (db.project_a,),
+        ).fetchone()
+
     async def drill():
         async with (
             asyncio.timeout(50),
@@ -564,7 +571,7 @@ def test_web_direct_draft_conflict_session_and_open_notification(
                         "other": tokens[1],
                         "project": str(db.project_a),
                         "notice": str(notice),
-                        "goalPageTwo": str(max(owner_goal_ids)),
+                        "goalPageTwo": str(oldest_goal),
                         "foreignGoal": str(foreign_goal),
                         "question": str(question),
                         "noticeMove": str(notice_move),

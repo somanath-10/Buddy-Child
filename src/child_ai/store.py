@@ -11,7 +11,9 @@ from psycopg.types.json import Jsonb
 from common.experience import digest, validate_entry
 
 ApplyResult = Literal["applied", "duplicate", "gap", "quarantined", "blocked"]
-QuarantineCode = Literal["INVALID_ENVELOPE", "IDENTITY_CONFLICT", "INVALID_LINEAGE", "INVALID_PAGE"]
+QuarantineCode = Literal[
+    "INVALID_ENVELOPE", "IDENTITY_CONFLICT", "INVALID_LINEAGE", "INVALID_PAGE", "LINEAGE_MISMATCH"
+]
 
 
 def _require_stream(stream_id: str) -> None:
@@ -44,6 +46,16 @@ class Store:
             is not None
         )
 
+    def lineage_mismatch(self, stream_id: str) -> bool:
+        """A blocked stream whose already-applied history differs from the feed's."""
+        return (
+            self._conn.execute(
+                "SELECT 1 FROM learner.quarantine WHERE stream_id=%s AND code='LINEAGE_MISMATCH'",
+                (stream_id,),
+            ).fetchone()
+            is not None
+        )
+
     def _locked_cursor(self, stream_id: str) -> int:
         self._conn.execute(
             "INSERT INTO learner.cursors(stream_id) VALUES (%s) ON CONFLICT DO NOTHING",
@@ -66,12 +78,19 @@ class Store:
         )
         return "quarantined"
 
+    def reject_lineage(self, stream_id: str) -> None:
+        """Stop for review. The applied cursor and contributions are never rewound here."""
+        self._reject(stream_id, "LINEAGE_MISMATCH")
+
     def reject_page(self, stream_id: str) -> None:
+        self._reject(stream_id, "INVALID_PAGE")
+
+    def _reject(self, stream_id: str, code: QuarantineCode) -> None:
         _require_stream(stream_id)
         self._require_idle()
         with self._conn.transaction():
             through = self._locked_cursor(stream_id)
-            self._quarantine(stream_id, through, "INVALID_PAGE")
+            self._quarantine(stream_id, through, code)
 
     def apply(self, stream_id: str, envelope: object) -> ApplyResult:
         _require_stream(stream_id)

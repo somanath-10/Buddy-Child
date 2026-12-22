@@ -66,6 +66,7 @@ services:
       BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD: "${BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD:-}"
       BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD: "${BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD:-}"
       BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD: "${BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD:-}"
+      BUDDY_LOCAL_RETENTION_PASSWORD: "${BUDDY_LOCAL_RETENTION_PASSWORD:-}"
       BUDDY_P05_FIXTURES: "${BUDDY_P05_FIXTURES:-false}"
     depends_on:
       db:
@@ -85,6 +86,9 @@ services:
       BUDDY_DB_HOST: db
       BUDDY_DB_NAME: buddy_dev
       BUDDY_ALLOWED_ORIGIN: "${BUDDY_CONSOLE_ORIGIN:-http://127.0.0.1:${BUDDY_API_PORT:-8000}}"
+      # Off unless set: this project's ingress subnet is assigned by Docker, so it is not
+      # known here. See trusted_proxy_networks in buddy/gateway/settings.py.
+      BUDDY_TRUSTED_PROXY_NETWORKS: "${BUDDY_TRUSTED_PROXY_NETWORKS:-}"
       BUDDY_DB_USER: buddy_gateway
       BUDDY_MODEL_PROJECT_BUDGET_MINOR: "${BUDDY_MODEL_PROJECT_BUDGET_MINOR:-}"
       BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
@@ -350,6 +354,33 @@ services:
       interval: 3s
       timeout: 4s
       retries: 15
+
+  # Hourly permanent erasure of text past its retention deadline. No Temporal access.
+  retention:
+    profiles: [workflow]
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
+    pull_policy: never
+    command: [python, -m, buddy.retention.worker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BUDDY_ENV: dev
+      BUDDY_DB_HOST: db
+      BUDDY_DB_NAME: buddy_dev
+      BUDDY_DB_USER: buddy_retention_service
+      BUDDY_DB_PASSWORD: "${BUDDY_LOCAL_RETENTION_PASSWORD:-}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [database]
+    healthcheck:
+      test: [CMD, python, -m, buddy.retention.worker, --check]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
 
   edge:
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-edge

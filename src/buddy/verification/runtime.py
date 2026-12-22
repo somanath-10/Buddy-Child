@@ -26,9 +26,26 @@ class VerifiedReceipt:
     _seal: object
 
 
+@dataclass(frozen=True, slots=True)
+class FailedReceipt:
+    """Verification's own launch failed the pinned test. Never a runner claim."""
+
+    check: SandboxReport
+    _seal: object
+
+
+class VerificationFailed(ValueError):
+    """A confirmed failing check. Callers that ignore the receipt still fail closed."""
+
+    def __init__(self, receipt: FailedReceipt) -> None:
+        super().__init__("FIXTURE_CONFIRMED_FAILURE")
+        self.receipt = receipt
+
+
 # A process-local type boundary, not a credential or a network attestation.
 # Neither a runner DTO nor a deserialized SQL record can be used as a new receipt.
 _VERIFIED = object()
+_FAILED = object()
 
 
 def _check(spec: RunTaskSpec, result: RunResult, check: SandboxReport) -> None:
@@ -49,15 +66,64 @@ def _check(spec: RunTaskSpec, result: RunResult, check: SandboxReport) -> None:
         raise ValueError("FIXTURE_VERIFICATION_FAILED")
 
 
+def _confirms_failure(spec: RunTaskSpec, check: object) -> bool:
+    """Timeouts, launcher errors and unexpected exit codes say nothing about the strategy."""
+    return type(check) is SandboxReport and check.is_failure(spec)
+
+
 async def verify_independently(
     spec: RunTaskSpec, result: RunResult, sandbox: SandboxPort
 ) -> VerifiedReceipt:
     if type(result) is not RunResult or sandbox.image_digest != spec.image_digest:
         raise ValueError("INVALID_RUNTIME_BINDING")
-    result.validate(spec)
+    # A failing runner report only earns the second launch, never a label.
+    result.validate_reported(spec)
     check = await sandbox.run(spec)
+    if check is not result.report and _confirms_failure(spec, check):
+        raise VerificationFailed(FailedReceipt(check, (_FAILED, spec.digest)))
     _check(spec, result, check)
     return VerifiedReceipt(result, check, (_VERIFIED, spec.digest))
+
+
+def failure_digest(
+    spec: RunTaskSpec,
+    draft_digest: str,
+    dependencies: dict[str, str],
+    *,
+    patch_digest: str,
+    output_digest: str,
+) -> str:
+    binding = {
+        "verification": "fixture_independent_failure_v1",
+        "spec": spec.digest,
+        "draft": draft_digest,
+        "dependencies": dependencies,
+        "baseline_exit_code": 1,
+        "post_exit_code": 1,
+        "patch": patch_digest,
+        "output": output_digest,
+    }
+    return sha256(canonical_json(binding).encode()).hexdigest()
+
+
+def verify_failure(
+    output: object, spec: RunTaskSpec, draft_digest: str, dependencies: dict[str, str]
+) -> str | None:
+    """Digest for one sealed failing check of this exact dispatch, or None."""
+    if (
+        type(output) is not FailedReceipt
+        or output._seal != (_FAILED, spec.digest)
+        or dependencies.keys() != ({"patch"} if spec.role == "Reviewer" else set())
+        or not _confirms_failure(spec, output.check)
+    ):
+        return None
+    return failure_digest(
+        spec,
+        draft_digest,
+        dependencies,
+        patch_digest=output.check.patch_digest,
+        output_digest=output.check.output_digest,
+    )
 
 
 def runtime_digest(spec: RunTaskSpec, draft_digest: str, dependencies: dict[str, str]) -> str:

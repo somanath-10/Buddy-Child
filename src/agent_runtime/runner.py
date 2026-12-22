@@ -92,7 +92,7 @@ class FixtureRunner:
                 if type(report) is not SandboxReport:
                     raise RuntimeDenied("REPORT_INVALID")
                 try:
-                    report.validate(spec)
+                    report.validate_reported(spec)
                 except (TypeError, ValueError):
                     raise RuntimeDenied("REPORT_INVALID") from None
                 return RunResult(spec=spec, report=report, turns=turn)

@@ -266,6 +266,36 @@ class SandboxReport:
         ):
             raise ValueError("RUNTIME_INVALID_EVIDENCE")
 
+    def is_failure(self, spec: RunTaskSpec) -> bool:
+        """An exactly bound run whose changed file failed the pinned test.
+
+        The changed bytes cannot be pinned: a wrong change is what is being measured.
+        The known correct change failing says the checker broke, not the strategy, so
+        that is refused. This is a claim until Verification repeats the launch.
+        """
+        return (
+            self.input_digest == spec.input_digest == INPUT_DIGEST
+            and self.image_digest == spec.image_digest
+            and self.environment_digest == spec.environment_digest
+            and self.spec_digest == spec.digest
+            and type(self.patch) is bytes
+            and len(self.patch) <= spec.output_max_bytes
+            and self.patch != PATCH_BYTES
+            and self.patch_digest == sha256(self.patch).hexdigest()
+            and type(self.output_digest) is str
+            and fullmatch("[0-9a-f]{64}", self.output_digest) is not None
+            and self.output_digest != OUTPUT_DIGEST
+            and type(self.baseline_exit_code) is int
+            and type(self.post_exit_code) is int
+            and (self.baseline_exit_code, self.post_exit_code) == (1, 1)
+        )
+
+    def validate_reported(self, spec: RunTaskSpec) -> None:
+        """Accept an exact pass or a well-formed failure; everything else is refused."""
+        spec.validate()
+        if not self.is_failure(spec):
+            self.validate(spec)
+
 
 @dataclass(frozen=True, slots=True)
 class RunResult:
@@ -276,6 +306,11 @@ class RunResult:
     proposed_action_refs: tuple[str, ...] = ()
 
     def validate(self, spec: RunTaskSpec) -> None:
+        self.validate_reported(spec)
+        self.report.validate(spec)
+
+    def validate_reported(self, spec: RunTaskSpec) -> None:
+        """The same envelope, whether the report claims a pass or a failure."""
         if (
             type(self.spec) is not RunTaskSpec
             or type(self.report) is not SandboxReport
@@ -287,7 +322,7 @@ class RunResult:
         ):
             raise ValueError("RUNTIME_INVALID_RESULT")
         self.spec.validate()
-        self.report.validate(spec)
+        self.report.validate_reported(spec)
 
     def to_contract(self) -> dict[str, object]:
         """Public run-result v2 metadata. No raw output or declaration of verification."""

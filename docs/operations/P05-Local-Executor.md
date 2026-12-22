@@ -15,3 +15,42 @@ P05 has **no live provider or repository write**. The explicitly enabled fixture
 Run `make test-phase PHASE=P05` and `make test-regression THROUGH=P05`. The gate suite uses distinct PostgreSQL roles, a private Temporal queue, and only local synthetic data to check policy denials, commit-then-timeout, bounded reconciliation, one effect under contention, and exact approval invalidation. A revoke or kill switch blocks dispatch before the final EXECUTING commit. After that commit, revocation can race dispatch or adapter acceptance; record the observed outcome rather than assuming cancellation. Only proved no-effect, a fresh exact approval and an available attempt budget permit retry.
 
 Stop the isolated profile with `make dev-fake-executor-down`, keeping its named volumes. Reconcile outstanding UNKNOWN state instead of retrying or deleting its ledger. No production checkout, deployment, or credential is required for this walkthrough.
+
+## Recovery after an outage
+
+The workflow may ask the Executor about the same action more than once. The Executor's ledger
+still permits one send per approval: when a ledger row exists it returns that row's state and
+never sends again.
+
+- **Target in use.** Another action holds the target. The workflow waits (15 seconds, rising to
+  five minutes) and asks again. The approval, its expiry and the goal are rechecked each time.
+- **Executor offline.** If no ledger row exists, the Executor never took the action, so it can
+  be asked again.
+- **Provider unreachable.** A read that gets no answer does not count towards the two reads
+  allowed before `MANUAL_REVIEW`. Only a real answer does.
+- **Goal already ended.** The Executor process rereads unresolved actions of ended goals about
+  once a minute, backing off to once an hour. Proof of the exact effect settles the record and
+  frees the target. It has no way to send.
+
+To reread one action immediately, run this in the isolated Executor service:
+
+~~~sh
+python -m executor.worker --recheck <action-uuid>
+~~~
+
+For GitHub, "not found" is never proof that a lost send cannot still land. Without a matching
+receipt the target stays quarantined and needs independent manual review.
+
+## Release a stuck target
+
+When proof will never come, the owner can free the target for other work.
+
+1. Wait until the goal has ended and the action has been in `MANUAL_REVIEW` for one hour.
+2. Look at the target yourself.
+3. In the web console, open the action and choose **Release target**. The API is
+   `GET` and `POST /api/v1/actions/{action_id}/release?project_id=…`.
+4. The Executor reads the provider once more. Proof still wins. Otherwise it frees the target
+   within about a minute.
+
+A release is not an approval. It lasts one hour, covers one exact attempt, and never sends,
+undoes or confirms anything. The action stays `MANUAL_REVIEW`. The mobile app does not offer it.

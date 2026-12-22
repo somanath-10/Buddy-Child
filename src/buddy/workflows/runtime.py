@@ -1,7 +1,8 @@
 """Trusted Activity-side adapter. No scheduler, model output or Docker CLI in workflow history."""
 
 import asyncio
-from contextlib import suppress
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Protocol
@@ -13,9 +14,39 @@ from temporalio.exceptions import ApplicationError
 from buddy.goals.workflow import locked_goal
 from buddy.plans.validation import PlanRejected
 from buddy.tasks.execution import Attempt, heartbeat
-from buddy.verification.runtime import VerifiedReceipt, verify_independently
+from buddy.verification.runtime import (
+    FailedReceipt,
+    VerificationFailed,
+    VerifiedReceipt,
+    verify_independently,
+)
 from buddy.workflows.contracts import TaskRequest
 from common.runtime_fixture import RunResult, RunTaskSpec, SandboxPort
+
+
+@asynccontextmanager
+async def alive() -> AsyncIterator[None]:
+    """Tell Temporal this worker is running, including during storage and cleanup I/O.
+
+    This is liveness only. Fences, owner scope and cancellation are still checked by
+    _pulse, and the start-to-close timeout still bounds an Activity that hangs.
+    """
+    if not activity.in_activity():
+        yield
+        return
+
+    async def beat() -> None:
+        while True:
+            activity.heartbeat()
+            await asyncio.sleep(1)
+
+    task = asyncio.create_task(beat())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 class Runner(Protocol):
@@ -73,7 +104,7 @@ class RuntimeDispatch:
 
     async def run(
         self, engine: AsyncEngine, request: TaskRequest, attempt: Attempt, spec: RunTaskSpec
-    ) -> VerifiedReceipt | None:
+    ) -> VerifiedReceipt | FailedReceipt | None:
         seconds = min(spec.timeout_seconds, (spec.deadline - datetime.now(UTC)).total_seconds())
         if seconds <= 0:
             return None
@@ -95,6 +126,9 @@ class RuntimeDispatch:
                         child.cancel()
                         with suppress(asyncio.CancelledError):
                             await child
+        except VerificationFailed as error:
+            # Verification's own launch failed the pinned test. Tasks still fails the attempt.
+            return error.receipt
         except (ValueError, TimeoutError):
             # Typed model/tool denial, invalid evidence or exhausted local budget.
             return None

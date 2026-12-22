@@ -26,7 +26,7 @@ def _time(dt: datetime) -> str:
     return dt.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def fixture_manifest() -> dict[str, Any]:
+def fixture_manifest(stream_id: str | None = None) -> dict[str, Any]:
     rng = Random(SEED)
     decisions: list[dict[str, Any]] = []
     verdicts: list[dict[str, Any]] = []
@@ -78,7 +78,7 @@ def fixture_manifest() -> dict[str, Any]:
         "seed": SEED,
         "provenance": "deterministic_synthetic_fixture",
         "scope": "offline_synthetic_L0",
-        "stream_id": _id("stream"),
+        "stream_id": stream_id or _id("stream"),
         "train_before": _time(START + timedelta(minutes=90)),
         "validation_before": _time(START + timedelta(minutes=150)),
         "frozen_at": _time(START + timedelta(minutes=240)),
@@ -87,8 +87,8 @@ def fixture_manifest() -> dict[str, Any]:
     }
 
 
-def write_fixtures(output: Path) -> None:
-    fixture = fixture_manifest()
+def write_fixtures(output: Path, stream_id: str | None = None) -> None:
+    fixture = fixture_manifest(stream_id)
     parent_data, parent_hash = freeze_dataset(fixture)
     parent = parse_dataset(parent_data, expected_sha256=parent_hash)
     corrected = next(row for row in reversed(fixture["verdicts"]) if row["label"] == "success")
@@ -121,7 +121,10 @@ def write_fixtures(output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
-    write_fixtures(parser.parse_args().output_dir)
+    parser.add_argument("--stream-id", help="opaque stream_<32 hex> (default: the frozen fixture)")
+    args = parser.parse_args()
+    # freeze_dataset rejects any malformed identifier before a file is written.
+    write_fixtures(args.output_dir, args.stream_id)
 
 
 if __name__ == "__main__":

@@ -157,6 +157,24 @@ test("a scoped read 429 pauses other reads without retrying mutations", async t 
   assert.equal(calls.length, 3);
 });
 
+test("a confirmed decision re-reads the exact action during a cool-down that still holds background reads", async t => {
+  const calls = [];
+  const api = mockFetch(t, () => calls.length === 1
+    ? Response.json({ code: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": "60" } })
+    : Response.json(fixture()), path => calls.push(path));
+  await assert.rejects(() => api.projects(), error => error.status === 429 && error.retryAfterMs > 59_000 && error.retryAfterMs <= 60_000);
+  await assert.rejects(() => api.action(project, actionId), error => error.code === "READ_COOLDOWN" && error.retryAfterMs > 0);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(await api.action(project, actionId, undefined, true), fixture());
+  assert.equal(calls.length, 2);
+});
+
+test("goal pages keep the server's newest-first order", async t => {
+  const items = [otherId, approvalId, goal].map(id => ({ id }));
+  const api = mockFetch(t, { items, next_cursor: goal });
+  assert.deepEqual((await api.goals(project)).items, items);
+});
+
 const question = {
   schema_version: 2, question_id: otherId, project_id: project, goal_id: goal, task_id: "verify",
   plan_revision: 1, kind: "choice", question_text_ref: "confirm_fixture_scope", choice_ids: ["yes", "no"],
@@ -292,4 +310,39 @@ test("web preflight options are scoped advisory reads and distinguish actionable
     value = bad;
     await assert.rejects(api.goalCommitOptions(project), { status: 502, code: "INVALID_RESPONSE" });
   }
+});
+
+test("a target release binds the exact attempt and accepts only a matching confirmation", async t => {
+  let response;
+  const sent = [];
+  const api = mockFetch(t, () => Response.json(response), (url, options) => sent.push({ url, ...options }));
+  const preview = fixture();
+  const shown = { action_id: actionId, action_hash: preview.action_hash, state: "AVAILABLE", attempt_no: 1,
+    available_at: expires, expires_at: null };
+  response = shown;
+  assert.deepEqual(await api.targetRelease(project, actionId), shown);
+  for (const bad of [null, {}, { ...shown, action_id: otherId }, { ...shown, state: "SUCCEEDED" },
+    { ...shown, attempt_no: null }, { ...shown, available_at: 4 }, { ...shown, extra: 1 }]) {
+    response = bad;
+    await assert.rejects(() => api.targetRelease(project, actionId), { status: 502, code: "TARGET_RELEASE_UNCONFIRMED" });
+  }
+  const done = { ...shown, state: "AUTHORIZED", expires_at: expires };
+  for (const bad of [shown, { ...done, attempt_no: 2 }, { ...done, action_hash: "d".repeat(64) }, null]) {
+    response = bad;
+    await assert.rejects(() => api.releaseTarget(project, preview, shown, "fixture-key", approvalId),
+      { status: 502, code: "TARGET_RELEASE_UNCONFIRMED" });
+  }
+  response = done;
+  assert.deepEqual(await api.releaseTarget(project, preview, shown, "fixture-key", approvalId), done);
+  const request = sent.at(-1);
+  assert.equal(request.url, `/api/v1/actions/${actionId}/release?project_id=${project}`);
+  assert.deepEqual(JSON.parse(request.body), { schema_version: 2, release_id: approvalId, action_id: actionId,
+    action_hash: preview.action_hash, project_id: project, actor_scope_id: owner, attempt_no: 1,
+    confirmation: "checked_target_manually" });
+  const before = sent.length;
+  for (const stale of [done, { ...shown, state: "WAITING" }, { ...shown, action_hash: "d".repeat(64) }]) {
+    await assert.rejects(() => api.releaseTarget(project, preview, stale, "fixture-key", approvalId),
+      { status: 409, code: "ACTION_SCOPE_CHANGED" });
+  }
+  assert.equal(sent.length, before);
 });

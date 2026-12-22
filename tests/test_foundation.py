@@ -106,7 +106,7 @@ def test_signal_desk_private_credentials(tmp_path, monkeypatch, filename):
     create(env)
     before = sha256(env.read_bytes()).hexdigest()
     assert stat.S_IMODE(env.stat().st_mode) == 0o600
-    assert len(env.read_bytes().splitlines()) == 22
+    assert len(env.read_bytes().splitlines()) == 23
     create(env)
     assert sha256(env.read_bytes()).hexdigest() == before
     env.chmod(0o644)
@@ -304,6 +304,10 @@ def test_p00_t06_redaction_and_secret_scan(caplog, record_property):
     assert json.loads(caplog.records[-1].message) == {
         "event": "request_error",
         "request_id": response.headers["x-request-id"],
+        # Only the class, SQLSTATE and registered route template; never the message or query.
+        "error": "RuntimeError",
+        "sqlstate": None,
+        "route": "/fixture-error",
     }
     if shutil.which("gitleaks") is None or shutil.which("actionlint") is None:
         pytest.skip("pinned gitleaks and actionlint are required")

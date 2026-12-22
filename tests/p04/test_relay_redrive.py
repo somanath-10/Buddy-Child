@@ -6,7 +6,9 @@ import sys
 from uuid import uuid4
 
 import pytest
-from conftest import connect, create_workflow_goal, workflow_auth
+from alembic import command as migrations
+from alembic.config import Config
+from conftest import ROOT, connect, create_workflow_goal, workflow_auth
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from temporalio.client import Client
@@ -96,6 +98,7 @@ def test_operator_cli_recovers_only_selected_exhausted_command(
 @pytest.mark.gate("P04-T03")
 def test_active_and_spent_claims_are_fenced_even_on_failure(workflow_database, workflow_goal):
     db, goal = workflow_database, workflow_goal
+    migrations.upgrade(Config(str(ROOT / "alembic.ini")), "0023_workflow_recovery")
     command = state(db, goal)[0]
 
     class Offline:
@@ -124,10 +127,13 @@ def test_active_and_spent_claims_are_fenced_even_on_failure(workflow_database, w
             assert not await finish_claim(engine, last, run_id=str(uuid4()))
             assert await relay.redrive_exhausted(command) == "EXHAUSTED"
             assert state(db, goal) == (command, 9, False, None, "EXHAUSTED")
-            stage(db, command, 9, "EXHAUSTED")
-            assert await relay.redrive_exhausted(command) == "NOT_ELIGIBLE"
+            # Each further attempt needs its own operator request or the slow lane.
             assert await relay.deliver_one() is None
+            assert await relay.recover_stalled() is None
             assert offline.calls == 1
+            assert await relay.redrive_exhausted(command) == "EXHAUSTED"
+            assert state(db, goal) == (command, 10, False, None, "EXHAUSTED")
+            assert offline.calls == 2
         finally:
             await engine.dispose()
 

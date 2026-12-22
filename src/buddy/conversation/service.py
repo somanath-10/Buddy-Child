@@ -10,7 +10,7 @@ from buddy.conversation.repository import ConversationRepository
 from buddy.conversation.schemas import ConversationMessage, IntentDraft, IntentProposal
 from buddy.identity.repository import IdentityRepository
 from buddy.model_gateway.routing import Caller
-from buddy.model_gateway.service import GatewayError, ModelGateway
+from buddy.model_gateway.service import CAPACITY_BUSY, GatewayError, ModelGateway
 from common.actor import Actor, ProjectPermission
 
 
@@ -117,9 +117,12 @@ class ConversationService:
         except GatewayError as error:
             if key is not None:
                 async with self._engine.begin() as conn:
-                    await ConversationRepository(conn).record_draft_failure(
-                        project_id, actor.id, draft_id, error.code
-                    )
+                    repo = ConversationRepository(conn)
+                    if error.code == CAPACITY_BUSY:
+                        # No provider was called; the same key may try again later.
+                        await repo.release_draft_claim(project_id, actor.id, draft_id)
+                    else:
+                        await repo.record_draft_failure(project_id, actor.id, draft_id, error.code)
             raise
 
         async with self._engine.begin() as conn:

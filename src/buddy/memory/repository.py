@@ -93,6 +93,23 @@ class MemoryRepository:
             raise MemoryConflict
         return classify(facts)
 
+    async def page(self, limit: int, cursor: UUID | None) -> list[Fact]:
+        """Classify the whole bounded set, then page it newest version first."""
+        facts = sorted(await self.current(), key=lambda f: (f.created_at, f.id), reverse=True)
+        if cursor is None:
+            return facts[:limit]
+        # The cursor's fact may have been erased since the previous page.
+        created = await self.conn.scalar(
+            text("""
+            SELECT created_at FROM memory.facts
+            WHERE actor_id=:actor AND project_id=:project AND id=:id AND superseded_at IS NULL
+            """),
+            {**self.ids, "id": cursor},
+        )
+        if created is None:
+            return []
+        return [f for f in facts if (f.created_at, f.id) < (created, cursor)][:limit]
+
     async def get(self, fact_id: UUID, version: int | None = None) -> Fact:
         if version is not None:
             row = (

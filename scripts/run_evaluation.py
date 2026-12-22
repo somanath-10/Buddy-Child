@@ -2,15 +2,41 @@
 
 import argparse
 import operator
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from random import Random
 from typing import Any
 
+from child_ai.engine.rank import RankPolicy
 from child_ai.evaluation.dataset import load_dataset, verify_successor
-from child_ai.evaluation.drift import assess_dataset
+from child_ai.evaluation.drift import DriftPolicy, assess_dataset
 from child_ai.evaluation.evaluator import EvaluationPolicy, evaluate
+from child_ai.release_registry import RELEASE_POLICY
 from common.experience import canonical
+
+CONFIG = Path(__file__).resolve().parents[1] / "configs/learner.evaluation.json"
+
+
+def installed_policy() -> bytes:
+    """The thresholds compiled into the learner; the image never reads a policy file."""
+    return canonical(
+        {
+            "schema_version": 1,
+            "scope": "offline_synthetic_L0",
+            "model_release_requires_independent_review": True,
+            "drift_policy": asdict(DriftPolicy()),
+            "evaluation_policy": asdict(EvaluationPolicy()),
+            "rank_policy": asdict(RankPolicy()),
+            "release_policy": RELEASE_POLICY,
+        }
+    )
+
+
+def check_policy(path: Path = CONFIG) -> None:
+    """The reviewed file must equal the code. It can never loosen a gate by itself."""
+    if path.read_bytes().strip() != installed_policy():
+        raise ValueError("EVALUATION_POLICY_MISMATCH")
 
 
 def paired_arithmetic(seed: int) -> dict[str, Any]:
@@ -70,6 +96,7 @@ def main() -> None:
     parser.add_argument("--parent-sha256-file", type=Path)
     args = parser.parse_args()
 
+    check_policy()
     # The expected digest is external to the data and is never inferred from
     # untrusted bytes when validating a stored dataset.
     expected = args.sha256_file.read_text(encoding="ascii").strip()

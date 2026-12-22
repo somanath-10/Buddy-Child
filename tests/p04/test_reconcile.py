@@ -209,7 +209,7 @@ def test_external_closure_quarantines_only_the_exact_start_without_retry(
 ):
     db, goal = workflow_database, workflow_goal
     config = Config(str(ROOT / "alembic.ini"))
-    migrations.upgrade(config, "0022_external_workflow_closure")
+    migrations.upgrade(config, "0023_workflow_recovery")
 
     async def scenario():
         client = await Client.connect(temporal_address)

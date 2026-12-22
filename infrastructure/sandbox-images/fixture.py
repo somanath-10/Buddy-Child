@@ -123,14 +123,14 @@ def checks(root):
     return test.returncode
 
 
-def exercise(role):
+def exercise(role, replacement=b"a + b"):
     before = (BASE / "calc.py").read_bytes()
     baseline = checks(BASE)
     if role == "builder":
         for name in ("calc.py", "README.md", "checks.py"):
             shutil.copyfile(BASE / name, WORK / name)
         file = WORK / "calc.py"
-        file.write_bytes(file.read_bytes().replace(b"a - b", b"a + b"))
+        file.write_bytes(file.read_bytes().replace(b"a - b", replacement))
         root = WORK
     else:
         # Immutable precomputed postimage; no writable copy, including for tests.
@@ -170,6 +170,9 @@ def main():
     match sys.argv[1:]:
         case ["builder" | "reviewer" as role]:
             exercise(role)
+        case ["wrong-change"]:
+            # A fixed wrong edit that runs cleanly and fails the same pinned test.
+            exercise("builder", b"a * b")
         case ["paths"]:
             denied(WORK / ".." / "fixture" / "baseline" / "calc.py")
             link = WORK / "alias"

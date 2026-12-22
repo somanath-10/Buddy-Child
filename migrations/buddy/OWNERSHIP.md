@@ -257,3 +257,68 @@ operational DB, provider fixture, private object data, key versions and
 workflow history; reconcile pending sends before resuming only on a compatible
 build. There is no destructive downgrade or live deployment step. See
 [`test_p08_schema.py`](../../tests/security/test_p08_schema.py).
+
+## Workflow recovery (0023)
+
+| Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
+|---|---|---|
+| `workflow_bridge.deliveries.attempts` | Workflow Bridge / `buddy_workflow_bridge_owner` | Grants unchanged. The count may pass eight; attempts after the fast budget are the slow lane or an operator redrive. |
+| `plans.generation_claims` | Plans / existing owner | Adds `generation_no` (at most 2) and `claimed_at`. The workflow worker may update only these and `shadow_as_of`; it cannot delete a claim or change its input digest. |
+| `executor.validate_transition` | Executor trigger | Adds `MANUAL_REVIEW` to `SUCCEEDED` or non-retryable `FAILED_DEFINITE`. No path leads from `MANUAL_REVIEW` back to a send. |
+| `notifier.finish_delivery`, `notifier.reopen_approval` | Notifier / `buddy_notifier_owner` | Three tries spread over about ten minutes. The workflow worker may announce a second approval of the same action once. |
+| `tasks.close_for_review`, `owner_decisions.close_for_review`, `policy.close_for_review` | Each domain's own owner | EXECUTE for `buddy_goals_owner` only, because `workflow_bridge.require_review` runs as that role. It gains no table access. |
+
+**Rollback:** stop the relay, workers and Executor, then restore the previous binaries. The
+downgrade is refused, to preserve delivery counts, claims and settled effects. Drain open
+workflows first: older code cannot replay histories that contain the new patch markers.
+
+## Owner lists, suggestion renewal and expired text (0024)
+
+| Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
+|---|---|---|
+| `conversation.release_draft_claim` | Conversation / `buddy_conversation_owner` | Gateway EXECUTE only. Deletes one exact project, actor and draft claim that has neither a draft nor a recorded failure. Called only when no model provider was dispatched. The gateway still has no DELETE on `conversation.draft_request_keys`. |
+| `inbox.inbox_suggestions` | Inbox / `buddy_inbox_owner` | Grants unchanged. Adds the terminal, undecided `EXPIRED` status. A partial unique index allows one non-expired suggestion per message, so accepted or dismissed messages cannot be summarized again. |
+| `inbox.redact_expired_text` | Inbox / `buddy_inbox_owner` | `buddy_retention_service` EXECUTE only. Past `retain_until` plus one minute, clears message content, sender display and suggestion summaries, and stamps `inbound_events.text_redacted_at`. Keeps identifiers, digests, versions, attachment references and every FK target. |
+| `audit.audit_events` | Audit / `buddy_audit_owner` | Adds `inbox_text_expired`. The Inbox owner role receives column-limited INSERT for the function above, no SELECT. |
+| `goals_owner_recent`, `inbox_project_recent`, `intent_drafts_owner_recent`, `inbox_text_due` | Indexes only | No grants. Queries stay correct without them. |
+
+`buddy_retention_service` is a LOGIN with no table access and no other function
+grant. Its process, `buddy.retention.worker`, uses bounded batches, the database
+clock and `SKIP LOCKED`, and logs counts only. The schedule never changes
+conversation messages or drafts. Expired memory
+facts keep their existing owner-run cleanup. Artifact cleanup is not included: it needs an object-store client and the scoped worker identity.
+
+**Rollback:** stop the `retention` service first. Erased text cannot be restored
+except from a backup. The downgrade is refused, to preserve suggestion history and
+redaction stamps; an older gateway cannot read an `EXPIRED` row as live because its
+`expires_at` has passed.
+
+## Verified failures, feed lineage and operators (0025)
+
+| Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
+|---|---|---|
+| `verification.failure_evidence` | Verification / `buddy_verification_owner` | Workflow worker SELECT and column-limited INSERT under row-level security. Append only; a trigger requires the live attempt and its exact sealed specification. |
+| `verification.verified_outcomes` | Verification | Adds the `failure` label, which requires matching failure evidence. Unrun criteria stay unknown. |
+| `learning.cursor_matches` | Learning / `buddy_learning_owner` | Feed EXECUTE only. Returns a boolean for one enrolled stream. |
+| `learning.operator_actions` and the operator functions | Learning / `buddy_learning_owner` | `buddy_learning_operator` (NOLOGIN) has EXECUTE only and no table access. Every applied action records its approval ID. |
+| `shadow.requests.attempts` | Shadow / `buddy_shadow_owner` | A diagnostic ends as `INVALID` after five lost leases. |
+| `observability.fleet` | Monitoring | Adds unenrolled streams and counts every stopped relay command. Aggregates only. |
+
+The learner's own database adds `migrations/child_ai/0005_release_lineage.sql`, which binds a
+release to a dataset that rebuilds the exact model.
+
+**Rollback:** disable the operator role and restore the previous binaries. The downgrade is
+refused, to preserve failure evidence and the operator audit.
+
+## Owner release and on-request erasure (0026)
+
+| Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
+|---|---|---|
+| `policy.target_releases` | Policy / `buddy_policy_owner` | Gateway writes only through `policy.authorize_release`. Executor SELECT. Binds the exact action hash, attempt, owner and policy version, and expires after an hour. |
+| `executor.action_ledger.released_by` | Executor / `buddy_executor_owner` | Executor UPDATE. A trigger rechecks the live decision, the ended goal and the active owner. State stays `MANUAL_REVIEW`, and no edge leads out of a released row. |
+| `executor.action_ledger.held_key` | Derived | Rebuilt so that a released row no longer has to hold its target. |
+| `goals.has_ended` | Goals / `buddy_goals_owner` | EXECUTE for the Policy owner and Executor. Returns a boolean. |
+| `conversation.erase_messages`, `conversation.erase_drafts` | Conversation / `buddy_conversation_owner` | `buddy_retention_service` EXECUTE. Used only by `--erase-conversations --apply`, never by the schedule. |
+
+**Rollback:** stop the Executor and restore the previous binaries. The downgrade is refused, to
+preserve release decisions and erasure records. Erased text can only come from a backup.

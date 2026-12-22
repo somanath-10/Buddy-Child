@@ -21,6 +21,7 @@ Build and admit the actual local image ID before dispatch. No model supplies pat
 commands, environment, build arguments, test input, or arbitrary patch bytes.
 
 Builder modifies only the fixed calculator on a fresh, capped memory filesystem.
+A host-only `wrong-change` operation makes one fixed wrong edit to test the failure path.
 Reviewer has no writable workspace and independently runs baseline and post tests
 using the bundled pair of immutable files. Its reviewed patch must match exactly.
 `fixture-readme.txt` becomes the synthetic repository's README. It is inert, untrusted

@@ -13,7 +13,7 @@ from temporalio.exceptions import ApplicationError
 from buddy.goals.workflow import GoalState
 from buddy.plans.generation import GenerationClaim, generation_digest
 from buddy.plans.service import planning_prompt
-from buddy.plans.validation import PlanContext
+from buddy.plans.validation import PlanContext, PlanRejected
 from buddy.workflows.activities import GoalActivities
 
 pytestmark = [pytest.mark.integration, pytest.mark.security, pytest.mark.gate("P04-T01")]
@@ -144,5 +144,129 @@ def test_current_worker_refuses_unmigrated_fixture(workflow_database, workflow_g
         async with worker(workflow_database) as (_, service):
             with pytest.raises(ApplicationError, match="PLAN_GENERATION_SCHEMA_REQUIRED"):
                 await service.load_plan(str(workflow_goal))
+
+    asyncio.run(scenario())
+
+
+@pytest.fixture
+def recoverable(current):
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "0023_workflow_recovery")
+    return current
+
+
+def age_claim(db):
+    with connect(db.admin) as conn:
+        conn.execute("UPDATE plans.generation_claims SET claimed_at=now()-interval '11 minutes'")
+
+
+def claim_state(db):
+    with connect(db.admin) as conn:
+        return conn.execute(
+            "SELECT generation_no,failure_code,canonical_plan IS NOT NULL FROM plans.generation_claims"
+        ).fetchone()
+
+
+def test_abandoned_claim_is_taken_over_once_after_its_lease(recoverable, monkeypatch):
+    db, goal = recoverable
+
+    async def lost(**_kwargs):
+        raise RuntimeError("fixture worker loss")
+
+    async def scenario():
+        async with worker(db) as (_, service):
+            generate = service.planner.generate
+            monkeypatch.setattr(service.planner, "generate", lost)
+            with pytest.raises(RuntimeError, match="worker loss"):
+                await service.load_plan(str(goal))
+            monkeypatch.setattr(service.planner, "generate", generate)
+            # Inside the lease the first worker might still be running.
+            with pytest.raises(ApplicationError, match="PLAN_GENERATION_UNCONFIRMED") as waiting:
+                await service.load_plan(str(goal))
+            assert not waiting.value.non_retryable
+            age_claim(db)
+            assert (await service.load_plan(str(goal))).revision == 1
+        assert claim_state(db) == (2, None, True)
+
+    asyncio.run(scenario())
+
+
+def test_second_abandoned_claim_stops_for_good(recoverable, monkeypatch):
+    db, goal = recoverable
+    calls = 0
+
+    async def lost(**_kwargs):
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("fixture worker loss")
+
+    async def scenario():
+        async with worker(db) as (_, service):
+            monkeypatch.setattr(service.planner, "generate", lost)
+            for _ in range(2):
+                with pytest.raises(RuntimeError, match="worker loss"):
+                    await service.load_plan(str(goal))
+                age_claim(db)
+            with pytest.raises(ApplicationError, match="PLAN_GENERATION_UNCONFIRMED") as final:
+                await service.load_plan(str(goal))
+            assert final.value.non_retryable
+
+    asyncio.run(scenario())
+    assert calls == 2 and claim_state(db)[0] == 2
+
+
+def test_overtaken_worker_cannot_settle(recoverable):
+    db, goal = recoverable
+    ctx = PlanContext(goal, 1, f"fixture:{db.project_a}")
+    digest = generation_digest(planning_prompt(ctx, "a" * 64))
+
+    async def scenario():
+        async with worker(db) as (engine, _):
+            slow, fresh = (GenerationClaim(db.project_a, ctx, digest) for _ in range(2))
+            async with engine.begin() as conn:
+                assert await slow.acquire(conn, None, recoverable=True) is None
+            age_claim(db)
+            async with engine.begin() as conn:
+                assert await fresh.acquire(conn, None, recoverable=True) is None
+            assert (slow.generation, fresh.generation) == (1, 2)
+            with pytest.raises(ApplicationError, match="PLAN_GENERATION_RECEIPT_LOST"):
+                await slow.settle(engine, canonical_plan='{"stale":true}')
+            await fresh.settle(engine, failure_code="MODEL_OUTPUT_INVALID")
+            # A lost COMMIT reply is confirmed by reading back the same receipt.
+            await fresh.settle(engine, failure_code="MODEL_OUTPUT_INVALID")
+
+    asyncio.run(scenario())
+    assert claim_state(db) == (2, "MODEL_OUTPUT_INVALID", False)
+
+
+@pytest.mark.parametrize(
+    ("code", "tries", "last"),
+    [("MODEL_CAPACITY_BUSY", 5, "TRANSIENT"), ("MODEL_TIMEOUT", 2, "INVALID")],
+)
+def test_passing_model_faults_are_bounded(recoverable, monkeypatch, code, tries, last):
+    db, goal = recoverable
+    calls = 0
+
+    async def fault(**_kwargs):
+        nonlocal calls
+        calls += 1
+        raise PlanRejected(code)
+
+    async def scenario():
+        async with worker(db) as (_, service):
+            generate = service.planner.generate
+            monkeypatch.setattr(service.planner, "generate", fault)
+            for attempt in range(tries):
+                with pytest.raises(ApplicationError, match=code) as raised:
+                    await service.load_plan(str(goal))
+                expected = last if attempt == tries - 1 else "TRANSIENT"
+                assert raised.value.type == expected
+            assert calls == tries
+            monkeypatch.setattr(service.planner, "generate", generate)
+            if last == "TRANSIENT":  # Nothing was dispatched, so nothing was spent.
+                assert (await service.load_plan(str(goal))).revision == 1
+            else:
+                with pytest.raises(ApplicationError, match=code):
+                    await service.load_plan(str(goal))
+                assert calls == tries
 
     asyncio.run(scenario())

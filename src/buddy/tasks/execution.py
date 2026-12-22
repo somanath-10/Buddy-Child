@@ -17,8 +17,9 @@ from buddy.plans.validation import (
     ValidatedPlan,
 )
 from buddy.tasks import runtime
+from buddy.verification.failures import record_failure
 from buddy.verification.fixture import fake_output, verify_fixture
-from buddy.verification.runtime import VerifiedReceipt, verify_runtime
+from buddy.verification.runtime import FailedReceipt, VerifiedReceipt, verify_runtime
 from common.runtime_fixture import REGISTRY_ID, RunTaskSpec
 
 UNKNOWN = {"UNCERTAIN", "REQUIRES_REVIEW"}
@@ -246,7 +247,9 @@ class Execution:
             raise PlanRejected("ATTEMPT_LIMIT")
         # A delivery may have failed before the first DB commit. Pin its real
         # number so a delayed older request cannot supersede a newer claim.
-        next_fence = item.fence + 1 if delivery is None else delivery
+        # Deliveries lost to a storage outage never ran, so they do not spend the
+        # attempt limit: any number of them may still compete for the last fence.
+        next_fence = item.fence + 1 if delivery is None else min(delivery, MAX_ATTEMPTS)
         if not item.fence < next_fence <= MAX_ATTEMPTS:
             raise PlanRejected("STALE_DELIVERY")
         if item.status == "RUNNING":
@@ -300,6 +303,15 @@ class Execution:
         else:
             digest = self.digest(item, output)
         if not digest:
+            if (
+                spec
+                and type(output) is FailedReceipt
+                and await self.conn.scalar(
+                    text("SELECT to_regclass('verification.failure_evidence') IS NOT NULL")
+                )
+            ):
+                # Saved with the attempt it ends. It is never a task result or an approval input.
+                await record_failure(self.conn, spec, output, self.draft, self.dependencies(item))
             await self.end_attempt(item, "FAILED", attempt=attempt, error="INVALID_EVIDENCE")
             await self.move(item, "FAILED")
             return

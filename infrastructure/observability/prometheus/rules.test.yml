@@ -50,3 +50,22 @@ tests:
               summary: A Buddy telemetry scrape is unavailable
               description: Check the local telemetry target or its read-only identity. Missing data is not zero or evidence of a safe release.
               runbook: docs/operations/P13-Fleet-Signal.md#telemetry-unavailable
+  - interval: 5s
+    input_series:
+      - series: buddy_monitor_workflow_outbox_failed
+        values: "0 1 1 1 1 1 1 1 1 0"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: BuddyRelayCommandStuck
+        exp_alerts: []
+      - eval_time: 35s
+        alertname: BuddyRelayCommandStuck
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: A durable relay command stopped ordinary delivery
+              description: Inspect the exact command and its Temporal run. An exhausted command keeps a slow retry lane; a conflict or rejection needs operator review. Never issue a second goal commit.
+              runbook: docs/operations/P13-Fleet-Signal.md#relay-command-stuck
+      - eval_time: 45s
+        alertname: BuddyRelayCommandStuck
+        exp_alerts: []

@@ -15,6 +15,7 @@ _ERROR_STATUS = {
     "INVALID_LIMIT": 400,
     "NOT_FOUND": 404,
     "ACK_REJECTED": 409,
+    "LINEAGE_MISMATCH": 409,
 }
 
 
@@ -89,9 +90,27 @@ class Feed:
                 }
             )
 
-    async def page(self, stream: str, after: int, limit: int) -> bytes:
+    async def page(
+        self, stream: str, after: int, limit: int, last: tuple[str, str] | None = None
+    ) -> bytes:
         # Validate before commit: a malformed/unservable page must not extend served-through.
         async with self._engine.begin() as conn:
+            if last is not None:
+                matches = await conn.scalar(
+                    text(
+                        "SELECT learning.cursor_matches(:consumer, :stream, :after, :event, :digest)"
+                    ),
+                    {
+                        "consumer": self._consumer,
+                        "stream": stream,
+                        "after": after,
+                        "event": last[0],
+                        "digest": last[1],
+                    },
+                )
+                # NULL means not enrolled; read_page below gives the usual NOT_FOUND.
+                if matches is False:
+                    raise FeedError(_ERROR_STATUS["LINEAGE_MISMATCH"], "LINEAGE_MISMATCH")
             raw = await conn.scalar(
                 text("SELECT learning.read_page(:consumer, :stream, :after, :limit)"),
                 {"consumer": self._consumer, "stream": stream, "after": after, "limit": limit},

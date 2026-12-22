@@ -41,3 +41,11 @@ groups:
           summary: A committed or planning fixture goal has waited over 30 seconds
           description: Inspect relay and planner availability. Reconcile stale starts; do not issue a second goal commit.
           runbook: docs/operations/P13-Fleet-Signal.md#goal-admission-delay
+      - alert: BuddyRelayCommandStuck
+        expr: buddy_monitor_workflow_outbox_failed > 0
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: A durable relay command stopped ordinary delivery
+          description: Inspect the exact command and its Temporal run. An exhausted command keeps a slow retry lane; a conflict or rejection needs operator review. Never issue a second goal commit.
+          runbook: docs/operations/P13-Fleet-Signal.md#relay-command-stuck

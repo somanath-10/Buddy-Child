@@ -7,6 +7,7 @@ import signal
 import socket
 from datetime import timedelta
 from hashlib import sha256
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -20,6 +21,7 @@ from temporalio.worker import Worker
 
 from buddy.workflows.contracts import EXECUTOR_QUEUE
 from buddy.workflows.local import local_process
+from executor import late
 from executor.service import Executor
 from integrations.fake_provider import FakeProvider
 
@@ -61,7 +63,7 @@ def build_worker(client: Client, executor: Executor) -> Worker:
     )
 
 
-async def _serve(check: bool) -> None:
+async def _serve(check: bool, recheck_action: UUID | None = None) -> None:
     if os.getenv("BUDDY_ENABLE_FAKE_EXECUTOR") != "1":
         raise RuntimeError("FAKE_EXECUTOR_DISABLED")
     database, address, _ = local_process("buddy_executor_service")
@@ -78,6 +80,13 @@ async def _serve(check: bool) -> None:
         async with engine.connect() as conn:
             if await conn.scalar(text("SELECT current_user")) != "buddy_executor_service":
                 raise RuntimeError("WRONG_EXECUTOR_IDENTITY")
+        executor = Executor(engine, provider, github=github)
+        if recheck_action is not None:
+            result = await late.recheck(executor, recheck_action)
+            print(result)
+            if result not in {"SUCCEEDED", "FAILED_DEFINITE"}:
+                raise SystemExit(1)
+            return
         instance = sha256(socket.gethostname().encode()).hexdigest()[:16]
         client = await Client.connect(address, identity=f"buddy-executor-{instance}")
         if check:
@@ -95,16 +104,25 @@ async def _serve(check: bool) -> None:
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
-        async with build_worker(client, Executor(engine, provider, github=github)):
+        async with build_worker(client, executor), asyncio.TaskGroup() as tasks:
+            tasks.create_task(late.LateReconciler(executor).run(stop))
             await stop.wait()
     finally:
         await engine.dispose()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true")
-    asyncio.run(_serve(parser.parse_args().check))
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument(
+        "--recheck",
+        type=UUID,
+        metavar="ACTION_UUID",
+        help="read the provider once for one unresolved action of an ended goal; never sends",
+    )
+    args = parser.parse_args()
+    asyncio.run(_serve(args.check, args.recheck))
 
 
 if __name__ == "__main__":

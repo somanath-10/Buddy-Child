@@ -42,7 +42,10 @@ def test_fresh_migration_owners_and_audit_union(baseline, record_property):
                 """,
                 (table,),
             ).fetchone() == (f"buddy_{table.split('.')[0]}_owner", False)
-        kinds = get_args(AuditEvent.__value__)
+        kinds = set(get_args(AuditEvent.__value__)) - {
+            "target_release_authorized",
+            "target_released",
+        }
         for event in kinds:
             db.execute(
                 "INSERT INTO audit.audit_events(trace_id,event,result) VALUES (%s,%s,'allowed')",

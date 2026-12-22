@@ -187,14 +187,17 @@ class GoalsRepository:
     async def list(
         self, project_id: UUID, actor_id: UUID, limit: int, cursor: UUID | None
     ) -> list[Goal]:
+        # Newest first. An unknown or foreign cursor resolves to no row and an empty page.
         rows = await self.conn.execute(
             text("""
             SELECT id, project_id, actor_id, draft_id, draft_version, draft_digest,
                    source_suggestion_id, source_ref, intent, target, criteria, constraints,
                    status, version, created_at
             FROM goals.goals WHERE project_id=:p AND actor_id=:a
-              AND (CAST(:cursor AS uuid) IS NULL OR id>:cursor)
-            ORDER BY id LIMIT :limit
+              AND (CAST(:cursor AS uuid) IS NULL OR (created_at,id) < (
+                  SELECT c.created_at,c.id FROM goals.goals c
+                  WHERE c.id=:cursor AND c.project_id=:p AND c.actor_id=:a))
+            ORDER BY created_at DESC, id DESC LIMIT :limit
         """),
             {"p": project_id, "a": actor_id, "limit": limit, "cursor": cursor},
         )

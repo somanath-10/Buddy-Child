@@ -32,7 +32,11 @@ LOCAL_KEYS = (
     "BUDDY_LOCAL_GRAFANA_PASSWORD",
     "BUDDY_FIXTURE_AUTH_KEY",
     "BUDDY_FIXTURE_INGRESS_KEY",
+    "BUDDY_LOCAL_RETENTION_PASSWORD",
 )
+# Added after the first installations. The migration job sets these role passwords on
+# every start, so one may be minted beside existing volumes without orphaning any data.
+ADDABLE_KEYS = frozenset({"BUDDY_LOCAL_RETENTION_PASSWORD"})
 
 
 def create(path: Path) -> None:

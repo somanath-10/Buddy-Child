@@ -31,6 +31,8 @@ _TOKEN = re.compile(r"[0-9a-f]{64}")
 _NONCE = re.compile(r"[0-9a-f]{32}")
 _CONSUMER = "learner_fixture"
 _UINT = re.compile(r"0|[1-9][0-9]{0,15}")
+_EVENT = re.compile(r"event_[0-9a-f]{32}")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 _LOG = logging.getLogger(__name__)
 
 
@@ -190,15 +192,21 @@ def create_app(
     @app.get(f"{STREAMS}/{{stream_id}}/events")
     async def events(request: Request, stream_id: str) -> Response:
         authorize(request)
-        query = _query(request, {"after_seq", "limit"})
+        query = _query(request, {"after_seq", "limit", "last_event_id", "last_event_digest"})
         stream = _stream(stream_id)
         after = _number(query.get("after_seq", ""), lower=0, upper=MAX_SEQ)
         limit = _number(query.get("limit", "50"), lower=1, upper=100)
         validate_pull(
             {"schema_version": 2, "stream_id": stream, "after_seq": after, "limit": limit}
         )
+        # Optional for older learners: the identity already applied at after_seq.
+        last = None
+        if "last_event_id" in query or "last_event_digest" in query:
+            last = query.get("last_event_id", ""), query.get("last_event_digest", "")
+            if after == 0 or not _EVENT.fullmatch(last[0]) or not _DIGEST.fullmatch(last[1]):
+                raise FeedError(400, "INVALID_REQUEST")
         async with asyncio.timeout(_TIMEOUT):
-            return respond(request, await feed.page(stream, after, limit))
+            return respond(request, await feed.page(stream, after, limit, last))
 
     @app.post(f"{STREAMS}/{{stream_id}}/ack")
     async def acknowledge(request: Request, stream_id: str) -> Response:

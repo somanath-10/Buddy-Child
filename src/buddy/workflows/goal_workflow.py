@@ -5,11 +5,12 @@ changes with workflow.patched or drain v1 before routing new starts to a new que
 """
 
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, ApplicationError
+from temporalio.exceptions import TimeoutError as ActivityTimeout
 
 from buddy.workflows.contracts import (
     COMMAND_SIGNAL,
@@ -32,6 +33,17 @@ MAX_PARALLEL = 4
 GOAL_LIMIT = timedelta(hours=73)
 # Repeat only the idempotent finalization transaction, never completed work.
 FINALIZATION_BACKOFF = (10, 30, 120)
+# A longer outage: about four more hours before the outcome is left unconfirmed.
+FINALIZATION_OUTAGE_BACKOFF = (300, 900, 3600, 10800)
+# Repeat a read-only snapshot load while storage is away, then every ten minutes
+# until the goal's own deadline. No task is dispatched from a failed snapshot.
+LOAD_OUTAGE_BACKOFF = (10, 30, 60, 120, 300, 600)
+# Reads of one already-dispatched action. The Executor itself quarantines after
+# its bounded answers; the later entries only outlast an unreachable provider.
+RECONCILE_BACKOFF = (0, 2, 30, 60, 120, 300, 600, 900, 1800, 3600)
+# Another action holds the same target, or the Executor never took this one.
+TARGET_BACKOFF = (15, 30, 60, 120, 300)
+OUTAGE_PATCH = "p04-outage-recovery-v1"
 ADMISSION_BACKOFF = (5, 15, 45, 60)
 RETRY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
@@ -39,6 +51,23 @@ RETRY = RetryPolicy(
     maximum_attempts=3,
     non_retryable_error_types=["INVALID", "DENIED", "UNCERTAIN", "STALE_FENCE"],
 )
+# Temporal delivers a task many times during an outage. SQL still admits at most
+# three attempts (tasks.MAX_ATTEMPTS), so more deliveries never mean more work.
+TASK_RETRY = RetryPolicy(
+    initial_interval=timedelta(seconds=1),
+    maximum_interval=timedelta(minutes=2),
+    maximum_attempts=70,
+    non_retryable_error_types=["INVALID", "DENIED", "UNCERTAIN", "STALE_FENCE"],
+)
+TASK_OUTAGE_LIMIT = timedelta(hours=2)
+
+
+def is_outage(error: ActivityError) -> bool:
+    """Storage or worker unavailability only. Never a rejection or an unknown bug."""
+    cause = error.cause
+    return isinstance(cause, ActivityTimeout) or (
+        isinstance(cause, ApplicationError) and cause.type == "TRANSIENT"
+    )
 
 
 def valid_plan(plan: PlanSnapshot) -> bool:
@@ -115,6 +144,26 @@ class GoalWorkflow:
         )
         return snapshot
 
+    async def _load_through_outage(
+        self, goal_id: str, *, initial: bool, deadline: datetime
+    ) -> PlanSnapshot:
+        failures = 0
+        while True:
+            try:
+                return await (
+                    self._initial_plan(goal_id) if initial else self._load(goal_id, initial=False)
+                )
+            except ActivityError as error:
+                delay = LOAD_OUTAGE_BACKOFF[min(failures, len(LOAD_OUTAGE_BACKOFF) - 1)]
+                if (
+                    not is_outage(error)
+                    or not workflow.patched(OUTAGE_PATCH)
+                    or workflow.now() + timedelta(seconds=delay) >= deadline
+                ):
+                    raise
+            failures += 1
+            await workflow.sleep(delay, summary="Await storage before reloading the goal")
+
     async def _initial_plan(self, goal_id: str) -> PlanSnapshot:
         # START is delivered over two systems. A Temporal worker can get its
         # task before relay commits the exact run ID or repairs a lost ACK.
@@ -140,9 +189,9 @@ class GoalWorkflow:
                 result_type=TaskResult,
                 activity_id=f"r{self._revision}:{key}",
                 start_to_close_timeout=timedelta(seconds=30),
-                schedule_to_close_timeout=timedelta(seconds=95),
+                schedule_to_close_timeout=TASK_OUTAGE_LIMIT,
                 heartbeat_timeout=timedelta(seconds=5),
-                retry_policy=RETRY,
+                retry_policy=TASK_RETRY,
             )
             for key in batch
         ]
@@ -175,15 +224,96 @@ class GoalWorkflow:
         try:
             await workflow.wait_condition(
                 lambda: len(self._commands) != generation,
-                timeout=max(remaining, 0.25),
+                # The worker clock may run ahead of the database that decides
+                # expiry. A small floor keeps that skew from becoming a tight loop.
+                timeout=max(remaining, 2),
             )
         except TimeoutError:
             # A timer is only a wakeup. The Activity resolves answer vs expiry
             # with server time and a conditional DB transition.
             return
 
-    async def _publish(self, ref: ActionRef) -> str:
-        """One send per approval. On response loss only the read-side reconciler may run."""
+    async def _executor(self, name: str, ref: ActionRef) -> str:
+        outcome: str = await workflow.execute_activity(
+            name,
+            ref.action_id,
+            task_queue=EXECUTOR_QUEUE,
+            result_type=str,
+            start_to_close_timeout=timedelta(seconds=30),
+            schedule_to_close_timeout=timedelta(seconds=45),
+            retry_policy=RetryPolicy(maximum_attempts=1),
+        )
+        return outcome
+
+    async def _publish(self, ref: ActionRef, deadline: datetime) -> str:
+        """At most one provider send per approval, enforced by the Executor's ledger.
+
+        Asking the Executor again is safe: with a ledger row it returns that row's
+        state and never sends. It can only start work that it never recorded.
+        """
+        if not workflow.patched("p05-durable-publish-v2"):
+            return await self._publish_v1(ref)
+        self._phase = "EXECUTING"
+        reads = holds = 0
+        sending = True
+        while workflow.now() < deadline:
+            generation = len(self._commands)
+            try:
+                if sending:
+                    outcome = await self._executor("execute_action", ref)
+                else:
+                    if reads >= len(RECONCILE_BACKOFF):
+                        return "REQUIRES_REVIEW"
+                    if RECONCILE_BACKOFF[reads]:
+                        await workflow.sleep(
+                            RECONCILE_BACKOFF[reads], summary="Reconcile existing action by ID"
+                        )
+                    reads += 1
+                    outcome = await self._executor("reconcile_action", ref)
+            except ActivityError:
+                outcome = "UNKNOWN"
+            # These are hints only. finish_goal independently loads the
+            # exact immutable action, approval and authoritative ledger.
+            if outcome == "SUCCEEDED":
+                return "VERIFY"
+            if outcome == "FAILED_DEFINITE":
+                return "RECHECK_ACTION"
+            if outcome == "DENIED" and sending:
+                return "FAILED"
+            if outcome in {"BUSY", "DENIED"}:
+                # BUSY: another action holds this target. DENIED on a read: there is
+                # no ledger row, so the Executor never took the send. Ask it again;
+                # it rechecks the approval, its expiry and the goal every time.
+                self._phase = "EXECUTING"
+                delay = TARGET_BACKOFF[min(holds, len(TARGET_BACKOFF) - 1)]
+                holds += 1
+                await self._wait_for_command(generation, delay)
+                sending = True
+                continue
+            if outcome not in {"UNKNOWN", "RESERVED", "EXECUTING", "RECONCILING"}:
+                return "REQUIRES_REVIEW"
+            if sending:
+                sending = False
+                await self._record_uncertainty(ref)
+            self._phase = "UNCERTAIN"
+        return "REQUIRES_REVIEW"
+
+    async def _record_uncertainty(self, ref: ActionRef) -> None:
+        """Commit the goal projection before the first read. This worker cannot alter
+        the ledger, and failing to show the state must not stop reconciliation."""
+        try:
+            await workflow.execute_activity(
+                "record_uncertainty",
+                ref,
+                start_to_close_timeout=timedelta(seconds=20),
+                schedule_to_close_timeout=timedelta(seconds=65),
+                retry_policy=RETRY,
+            )
+        except ActivityError:
+            workflow.logger.warning("Uncertain action could not be shown yet; reconciling anyway")
+
+    async def _publish_v1(self, ref: ActionRef) -> str:
+        """Frozen for histories recorded before p05-durable-publish-v2."""
         self._phase = "EXECUTING"
         # A stale executor lease lasts 30s. Bounded durable delays allow a
         # crashed reservation to become reconcilable without a second send.
@@ -238,11 +368,7 @@ class GoalWorkflow:
         initial = True
         while True:
             generation = len(self._commands)
-            plan = (
-                await self._initial_plan(goal_id)
-                if initial
-                else await self._load(goal_id, initial=False)
-            )
+            plan = await self._load_through_outage(goal_id, initial=initial, deadline=deadline)
             initial = False
             if plan.cancelled or workflow.now() >= deadline:
                 self._revision = plan.revision
@@ -342,7 +468,8 @@ class GoalWorkflow:
                     return "FAILED"
                 sent.add(grant)
                 outcome = await self._publish(
-                    ActionRef(goal_id, plan.revision, plan.action_id, plan.action_version)
+                    ActionRef(goal_id, plan.revision, plan.action_id, plan.action_version),
+                    deadline,
                 )
                 if outcome == "VERIFY" and github_stage == "github.publish_branch":
                     # This is only a hint to reload. The next Activity must verify
@@ -419,12 +546,20 @@ class GoalWorkflow:
         return status
 
     async def _finalize(self, request: FinishRequest) -> str:
-        for backoff in (*FINALIZATION_BACKOFF, None):
+        for index, backoff in enumerate(
+            (*FINALIZATION_BACKOFF, *FINALIZATION_OUTAGE_BACKOFF, None)
+        ):
             self._phase = "VERIFYING"
             try:
                 status = await self._finish(request)
-            except (ActivityError, ApplicationError):
+            except (ActivityError, ApplicationError) as error:
                 self._phase = "RECONCILING_FINALIZATION"
+                if index >= len(FINALIZATION_BACKOFF) and not (
+                    isinstance(error, ActivityError)
+                    and is_outage(error)
+                    and workflow.patched(OUTAGE_PATCH)
+                ):
+                    break
                 if backoff is not None:
                     await workflow.sleep(backoff, summary="Retry idempotent goal finalization")
             else:

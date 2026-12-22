@@ -1,10 +1,30 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 Intent = Literal["review_repository", "explain", "clarify"]
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+
+
+def without_nul(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("NUL is unsupported")
+    return value
+
+
+ShortText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=240),
+    AfterValidator(without_nul),
+]
 Target = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$")]
 OwnerWords = Annotated[str, StringConstraints(min_length=1, max_length=4000)]
 
@@ -77,3 +97,8 @@ class IntentDraft(IntentProposal):
     source_ref: UUID | None
     version: int
     status: Literal["DRAFT", "CLARIFY", "COMMITTED"]
+
+
+class DraftPage(StrictDTO):
+    items: list[IntentDraft]
+    next_cursor: UUID | None

@@ -66,7 +66,7 @@ def _directory(path: Path) -> Iterator[int]:
         os.close(fd)
 
 
-def _read(path: Path) -> bytes:
+def read_private(path: Path) -> bytes:
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with (
         _directory(path) as directory,
@@ -134,7 +134,7 @@ def open_archive(
 ) -> tuple[dict[str, Any], ...]:
     """Just the reviewed immutable receipt and file suffice for offline replay."""
     aad = _scope(receipt.stream, receipt.through, receipt.approval_id)
-    blob = _read(path)
+    blob = read_private(path)
     if sha256(blob).hexdigest() != receipt.blob_digest:
         raise ValueError("ARCHIVE_BLOB_MISMATCH")
     return _events(_unseal(blob, aad, key), receipt)
@@ -182,7 +182,7 @@ def checkpoint(
     except FileExistsError:
         pass
     receipt = ArchiveReceipt(
-        stream, through, prefix_digest, sha256(_read(path)).hexdigest(), approval_id
+        stream, through, prefix_digest, sha256(read_private(path)).hexdigest(), approval_id
     )
     open_archive(receipt, key=key, path=path)
     with conn.transaction():

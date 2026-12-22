@@ -51,6 +51,18 @@ test('keyset visits three pages through inserts, deletes and duplicate IDs, refr
   assert.deepEqual(requests,[undefined,'4','6','6','10','10','6','4',undefined]);
 });
 
+test('pages keep the server order when newer rows come first', async () => {
+  const rows = ['9','3','7','1'];
+  const server = async cursor => {
+    const start = cursor === undefined ? 0 : rows.indexOf(cursor) + 1;
+    const items = rows.slice(start,start + 2);
+    return { items, next_cursor: start + 2 < rows.length ? items.at(-1) : null };
+  };
+  let view = await readPage(emptyPage(),'refresh',server,identity);
+  assert.deepEqual(view.items,['9','3']);
+  view = await readPage(view,'next',server,identity); assert.deepEqual(view.items,['7','1']);
+});
+
 test('failures and cursor cycles never overwrite the previous page; an overlap does not render twice', async () => {
   const get = (view,turn,items,next_cursor) => readPage(view,turn,async () => ({items,next_cursor}),identity);
   const first = await get(emptyPage(),'refresh',['a','b'],'b');

@@ -25,3 +25,21 @@ P00 reviewed A01–A23 against the source diagram and the V2 closure matrix. The
 | A21 | Private encrypted artifact store + explicit action/outcome links; key and digest attestation | integrity, scope and retention for evidence/approval; pilot fails closed if missing encryption |
 | A22 | Distinct synchronous, volatile and durable communication | volatile progress may drop, no authority; critical signals persistent; reconnect reloads owned state |
 | A23 | Learner feed ACK is delivery metadata; cursor owned by learner; nonblocking observer | pull fidelity, replay after ACK loss, no operational write grants or planner dependency |
+
+## Proposed, awaiting the owner
+
+These are **proposals, not accepted decisions**. A24–A31, A33 and A34 are implemented for review, because the owner asked on 22 December 2026 for the reported issues to be fixed. The owner approved A30 and A31 individually and asked for the remaining items on the same day. A32 is withdrawn.
+
+| ADR | Proposal | Rationale / downside / open question |
+|---|---|---|
+| A24 | Slow relay lane after the fast retry budget; repeatable operator redrive | an outage delays a command instead of losing it; `CONFLICT` and `REJECTED` still need manual handling |
+| A25 | Separate Temporal deliveries from SQL attempts | an outage no longer uses up the three admitted task attempts; a goal can stay open longer before it is reported |
+| A26 | One takeover of an abandoned plan claim after a ten-minute lease | a crash no longer strands a goal; it can cost one extra charged model call |
+| A27 | Ask the Executor again when no ledger row exists or the target is busy; do not count unreachable reads | approved work survives an Executor or provider outage; still one send per approval |
+| A28 | Read-only settlement of quarantined effects after a goal ends | exact proof can free a target; GitHub absence is never treated as proof |
+| A29 | Learner failure samples only from independently sealed failing checks | timeouts, launcher errors and unexpected exit codes stay excluded; see A31 |
+| A30 | Automatic erasure of expired inbox text | approved by the owner on 22 December 2026; permanent, and excludes memory facts and artifacts |
+| A31 | Let the sandbox launcher and runner pass on a well-formed failing report | **approved by the owner on 22 December 2026.** A reported failure is only a claim: Verification must repeat the launch and see the test fail itself. A failure of the known correct change is refused, because it means the checker broke. The default fixture always writes the correct change; `DockerSandbox.build(wrong_change=True)` is a host-only choice that makes one fixed wrong edit |
+| A32 | ~~Abstain when only one strategy is allowed~~ | **withdrawn.** `shadow.requests` admits exactly one strategy per request, so this would make every live observation an abstention. It needs multi-strategy requests first |
+| A33 | Owner release of a target that has no provider proof | a separate, expiring owner decision for one exact attempt, applied by the Executor after one more read. The action stays `MANUAL_REVIEW` and can never be sent again. Allowed only after the goal ends and one hour in review. A very late send could still land; Git targets are create-only, so it would show as a conflict |
+| A34 | Erase conversation text only on request | the owner said this is test data, to be erased after testing. There is no timer. Drafts that became goals are kept, because the goal is bound to them |

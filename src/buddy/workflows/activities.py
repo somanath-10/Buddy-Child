@@ -13,9 +13,15 @@ from buddy.artifact_service import ArtifactDenied, ArtifactService
 from buddy.audit.repository import append_audit
 from buddy.goals.workflow import TERMINAL, GoalState, locked_goal
 from buddy.identity.repository import ScopeDenied
+from buddy.notifier.outbox import renotify_approval
 from buddy.owner_decisions.repository import create_question, refresh_question
 from buddy.owner_decisions.schemas import Question
-from buddy.plans.generation import GenerationClaim, generation_digest, plan_claims_available
+from buddy.plans.generation import (
+    GenerationClaim,
+    generation_digest,
+    plan_claims_available,
+    plan_claims_recoverable,
+)
 from buddy.plans.service import Planner, planning_prompt
 from buddy.plans.validation import PlanContext, PlanRejected, ValidatedPlan, validate_plan
 from buddy.policy.service import ActionConflict, ActionView
@@ -40,7 +46,7 @@ from buddy.workflows.publication import (
     record_pending,
     verify_outcome,
 )
-from buddy.workflows.runtime import RuntimeDispatch
+from buddy.workflows.runtime import RuntimeDispatch, alive
 from common.runtime_fixture import RunTaskSpec
 from common.strict_json import decode_json
 from integrations.github.reconcile import GitReadback
@@ -210,6 +216,9 @@ async def _snapshot(
     )
     if reason and state.goal.status == "RUNNING":
         await state.move("WAITING_OWNER")
+    if reason == "ACTION_APPROVAL" and action and action.state == "APPROVED":
+        # The first approval was spent on a proven no-effect attempt.
+        await renotify_approval(state.conn, UUID(action.action.action_id), action.version)
     elif not reason and state.goal.status == "WAITING_OWNER":
         if not action and not q:
             raise PlanRejected("OWNER_DECISION_MISSING")
@@ -409,7 +418,11 @@ class GoalActivities:
                 claim = GenerationClaim(
                     project, context, generation_digest(planning_prompt(context, context_digest))
                 )
-                receipt = await claim.acquire(state.conn, shadow_as_of)
+                receipt = await claim.acquire(
+                    state.conn,
+                    shadow_as_of,
+                    recoverable=await plan_claims_recoverable(state.conn),
+                )
 
         # No open transaction or row lock across a planner call.
         try:
@@ -426,6 +439,8 @@ class GoalActivities:
                     )
                 except PlanRejected as error:
                     if claim is not None:
+                        if await claim.defer(self.engine, error.code):
+                            raise ApplicationError(error.code, type="TRANSIENT") from None
                         await claim.settle(self.engine, failure_code=error.code)
                     raise
                 if claim is not None:
@@ -636,11 +651,23 @@ class GoalActivities:
             if item.proof:
                 return TaskResult(key, "COMPLETED", True)
             delivery = activity.info().attempt if activity.in_activity() else None
+            if (
+                delivery is not None
+                and not state.cancelled
+                and item.status == "RUNNING"
+                and item.fence >= MAX_ATTEMPTS
+                and delivery > MAX_ATTEMPTS
+            ):
+                # The last permitted attempt was lost mid-flight. Its result is
+                # unknown, so the supervisor must ask for review, not fail it.
+                raise ApplicationError(
+                    "LAST_ATTEMPT_UNCONFIRMED", type="UNCERTAIN", non_retryable=True
+                )
             if work.context.is_runtime:
                 if self.runtime is None or state.requires_publish or delivery is None:
                     raise PlanRejected("ISOLATED_FIXTURE_DISABLED")
                 if item.status == "RUNNING":
-                    if not item.fence < delivery <= MAX_ATTEMPTS:
+                    if not item.fence < min(delivery, MAX_ATTEMPTS):
                         raise PlanRejected("STALE_DELIVERY")
                     prior = await work.running_spec(item)
                     if retired is None:
@@ -668,12 +695,16 @@ class GoalActivities:
 
     @activity.defn(name="run_task")
     async def run_task(self, request: TaskRequest) -> TaskResult:
+        async with alive():
+            return await self._run_task(request)
+
+    async def _run_task(self, request: TaskRequest) -> TaskResult:
         key = request.task_id
         claim = await self._claim(request)
         if isinstance(claim, RunTaskSpec):
             if self.runtime is None:
                 raise ApplicationError("RUNTIME_DISABLED", type="DENIED", non_retryable=True)
-            await self.runtime.retire(claim, activity.info().attempt)
+            await self.runtime.retire(claim, min(activity.info().attempt, MAX_ATTEMPTS))
             claim = await self._claim(request, retired=claim)
             if isinstance(claim, RunTaskSpec):
                 raise ApplicationError("STALE_ATTEMPT", type="STALE_FENCE", non_retryable=True)

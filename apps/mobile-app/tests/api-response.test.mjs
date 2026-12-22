@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Buddy, ApiError } from '../src/api.ts';
+import { Buddy, ApiError, reviewChoices } from '../src/api.ts';
 import { boundedJson } from '../src/api-response.ts';
 import { DraftAttempt } from '../src/draft-attempt.ts';
 
@@ -144,11 +144,44 @@ test('draft preparation keeps one key across ambiguous and pending responses; su
   assert.deepEqual(keys, ['fixture-key-1','fixture-key-1','fixture-key-1','fixture-key-2','fixture-key-3','fixture-key-4']);
 });
 
-test('review returns a matched preview/receipt pair or neither, even when status alone looks successful', async () => {
+test('a definitive model failure starts a new draft key; capacity and dependency failures keep it', async () => {
+  const keys = [];
+  let generated = 0;
+  const attempt = new DraftAttempt();
+  const replies = [
+    [503, 'MODEL_CAPACITY_BUSY', /nothing was started/], [503, 'DEPENDENCY_UNAVAILABLE', /did not accept/],
+    [429, 'RATE_LIMITED', /Too many requests/], [503, 'MODEL_TIMEOUT', /new attempt/],
+    [503, 'MODEL_OUTPUT_INVALID', /new attempt/], [409, 'IDEMPOTENCY_CONFLICT', /changed on the server/],
+    [503, 'not a code', /did not accept/],
+  ];
+  const api = client(async (_, init) => {
+    keys.push(init.headers['Idempotency-Key']);
+    const [status, code] = replies[keys.length - 1];
+    return json({ code, message: 'untrusted server text' }, status);
+  });
+  for (const [status, , message] of replies) {
+    await assert.rejects(attempt.send(() => 'key-' + ++generated, key => api.intent(p, 'fixture words', key)),
+      error => fail(status)(error) && message.test(error.message) && !error.message.includes('untrusted'));
+  }
+  assert.deepEqual(keys, ['key-1', 'key-1', 'key-1', 'key-1', 'key-2', 'key-3', 'key-4']);
+});
+
+test('a full project explains that waiting alone will not admit the goal', async () => {
+  const api = client(async () => json({ code: 'GOAL_ADMISSION_FULL' }, 429));
+  await assert.rejects(api.commit(p, draft),
+    error => fail(429)(error) && error.code === 'GOAL_ADMISSION_FULL' && /must finish or be cancelled.*waiting alone/.test(error.message));
+});
+
+test('an unreadable or mismatched receipt is dropped without hiding the exact action', async () => {
   const held = { action_id: id, action_hash: hash, state: 'NOT_STARTED', updated_at: null, receipt_digest: null, attempt_no: null };
   for (const changes of [{ action_id: goal }, { action_hash: '1'.repeat(64) }, { state: 'SUCCEEDED' }, { attempt_no: 1 }]) {
     const api = client(async url => json(url.includes('/receipt?') ? { ...held, ...changes } : preview));
-    await assert.rejects(api.review(p, id, goal), fail(502));
+    assert.deepEqual(await api.review(p, id, goal), { action: preview, receipt: null });
+  }
+  for (const [status, code, denied] of [[500, 'INTERNAL_ERROR', false], [401, 'IDENTITY_DENIED', true], [403, 'IDENTITY_DENIED', true]]) {
+    const api = client(async url => url.includes('/receipt?') ? json({ code }, status) : json(preview));
+    if (denied) await assert.rejects(api.review(p, id, goal), fail(status));
+    else assert.equal((await api.review(p, id, goal)).receipt, null);
   }
   const ok = client(async url => json(url.includes('/receipt?') ? held : preview));
   assert.deepEqual(await ok.review(p, id, goal), { action: preview, receipt: held });
@@ -188,6 +221,15 @@ test('owner reads and goal mutations accept gateway-shaped fixtures without touc
   }
 });
 
+test('native revoke is withheld only by a receipt that proves success, and never outlives the approval', () => {
+  const approved = { ...preview, state: 'APPROVED' };
+  assert.deepEqual(reviewChoices(preview, null), ['approve', 'decline']);
+  assert.deepEqual(reviewChoices(approved, null), ['revoke']);
+  assert.deepEqual(reviewChoices(approved, { state: 'UNKNOWN' }), ['revoke']);
+  assert.deepEqual(reviewChoices(approved, { state: 'SUCCEEDED' }), []);
+  for (const view of [preview, approved]) assert.deepEqual(reviewChoices({ ...view, expires_at: '2020-01-01T00:00:00Z' }, null), []);
+});
+
 test('native approval notice resolves the exact review and receipt without reading or deciding the notice', async () => {
   const selected = { schema_version: 2, notification_id: actor, project_id: p,
     template_id: 'action_approval', subject_kind: 'action_approval', subject_ref: id,
@@ -219,7 +261,7 @@ test('native approval notice resolves the exact review and receipt without readi
   }
   given = preview;
   confirmed = { ...receipt, action_hash: 'f'.repeat(64) };
-  await assert.rejects(api.reviewNotice(p, selected), fail(502));
+  assert.deepEqual(await api.reviewNotice(p, selected), { action: preview, receipt: null });
   assert(calls.every(([, , method]) => method === 'GET'));
 });
 

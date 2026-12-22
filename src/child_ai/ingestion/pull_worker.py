@@ -3,12 +3,14 @@
 import argparse
 import hmac
 import http.client
+import logging
 import os
 import random
 import re
 import secrets
 import time
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -24,7 +26,10 @@ from common.strict_json import decode_json
 _BASE = "/internal/v1/learning/streams"
 _STREAM = r"stream_[0-9a-f]{32}"
 _CONSUMER = r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}"
+_EVENT = r"event_[0-9a-f]{32}"
 _MAX_BYTES = 256 * 1024
+_MAX_STREAM_DELAY = 300.0
+_LOG = logging.getLogger(__name__)
 
 
 class FeedUnavailable(RuntimeError):
@@ -50,7 +55,8 @@ class FeedClient:
         if method == "GET" and body is None:
             allowed = re.fullmatch(
                 rf"{_BASE}\?limit=[0-9]{{1,3}}(?:&after={_STREAM})?|"
-                rf"{_BASE}/{_STREAM}/events\?after_seq=[0-9]{{1,16}}&limit=[0-9]{{1,3}}",
+                rf"{_BASE}/{_STREAM}/events\?after_seq=[0-9]{{1,16}}&limit=[0-9]{{1,3}}"
+                rf"(?:&last_event_id={_EVENT}&last_event_digest=[0-9a-f]{{64}})?",
                 path,
             )
         elif method == "POST" and body is not None and len(body) <= 1024:
@@ -100,7 +106,9 @@ class FeedClient:
             connection.close()
 
 
-_StreamStatus = Literal["ok", "quarantined", "checkpoint_required", "gap"]
+_StreamStatus = Literal[
+    "ok", "quarantined", "checkpoint_required", "gap", "lineage_mismatch", "failed", "deferred"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,15 +119,28 @@ class PollReport:
     checkpoint_required: int
     gaps: int
     continuation: bool
+    lineage_mismatch: int = 0
+    failed: int = 0
+    # Skipped this round because the stream is still backing off after a failure.
+    deferred: int = 0
 
     @property
     def status(self) -> str:
-        if self.quarantined or self.checkpoint_required or self.gaps:
+        if (
+            self.quarantined
+            or self.checkpoint_required
+            or self.gaps
+            or self.lineage_mismatch
+            or self.failed
+            or self.deferred
+        ):
             return "degraded"
         return "progress" if self.applied else "idle_in_page"
 
     @property
     def exit_code(self) -> int:
+        if self.failed or self.deferred:
+            return 1
         return 2 if self.status == "degraded" else 0
 
     def summary(self) -> str:
@@ -127,13 +148,21 @@ class PollReport:
             f"Learner poll applied={self.applied} scope=feed_stream_page status={self.status} "
             f"streams_checked={self.streams_checked} quarantined={self.quarantined} "
             f"checkpoint_required={self.checkpoint_required} gaps={self.gaps} "
+            f"lineage_mismatch={self.lineage_mismatch} failed={self.failed} "
+            f"deferred={self.deferred} "
             f"continuation={str(self.continuation).lower()}"
         )
 
 
 class PullWorker:
     def __init__(
-        self, store: Store, client: Feed, consumer_id: str = "learner_fixture", limit: int = 50
+        self,
+        store: Store,
+        client: Feed,
+        consumer_id: str = "learner_fixture",
+        limit: int = 50,
+        *,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if not re.fullmatch(_CONSUMER, consumer_id) or not 1 <= limit <= MAX_EVENTS:
             raise ValueError("invalid learning poll configuration")
@@ -141,6 +170,9 @@ class PullWorker:
         self.consumer_id, self.limit = consumer_id, limit
         self.checkpoint_required: set[str] = set()
         self._stream_after: str | None = None
+        self._clock = clock
+        # Process-local retry pacing only: consecutive failures and the next attempt.
+        self._backoff: dict[str, tuple[int, float]] = {}
 
     def _request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, object]:
         try:
@@ -152,10 +184,18 @@ class PullWorker:
             raise FeedUnavailable("learning feed unavailable") from None
 
     def poll(self) -> int:
-        return self.poll_report().applied
+        """Strict form for callers without a report: any failed stream is an error."""
+        report = self.poll_report()
+        if report.failed:
+            raise FeedUnavailable("learning feed request failed")
+        return report.applied
 
     def poll_report(self) -> PollReport:
-        """Poll a bounded page; distinguish no work from a blocked stream."""
+        """Poll a bounded page; distinguish no work from a blocked stream.
+
+        One unavailable stream is reported and backs off alone. Only an unusable
+        stream list stops the whole poll.
+        """
         path = f"{_BASE}?limit={self.limit}"
         if self._stream_after is not None:
             path += f"&after={self._stream_after}"
@@ -204,16 +244,19 @@ class PullWorker:
         self._stream_after = marker
         applied = 0
         counts: Counter[_StreamStatus] = Counter()
-        failed = False
         for stream, offset in streams:
-            try:
-                count, stream_status = self._poll_stream(stream, offset)
-                applied += count
-                counts[stream_status] += 1
-            except FeedUnavailable:
-                failed = True
-        if failed:
-            raise FeedUnavailable("learning feed request failed")
+            failures, retry_at = self._backoff.get(stream, (0, 0.0))
+            if self._clock() < retry_at:
+                counts["deferred"] += 1
+                continue
+            count, stream_status = self._poll_stream(stream, offset)
+            applied += count
+            counts[stream_status] += 1
+            if stream_status == "failed":
+                wait = min(_MAX_STREAM_DELAY, 2.0 ** min(failures + 1, 16))
+                self._backoff[stream] = failures + 1, self._clock() + wait
+            else:
+                self._backoff.pop(stream, None)
         return PollReport(
             applied,
             len(streams),
@@ -221,16 +264,29 @@ class PullWorker:
             counts["checkpoint_required"],
             counts["gap"],
             marker is not None,
+            counts["lineage_mismatch"],
+            counts["failed"],
+            counts["deferred"],
         )
 
     def _poll_stream(self, stream: str, offset: int) -> tuple[int, _StreamStatus]:
         if self.store.blocked(stream):
-            return 0, "quarantined"
+            mismatch = self.store.lineage_mismatch(stream)
+            return 0, "lineage_mismatch" if mismatch else "quarantined"
         cursor = self.store.cursor(stream)
+        path = f"{_BASE}/{stream}/events?after_seq={cursor}&limit={self.limit}"
+        # Prove the feed still holds what was applied last before applying more.
+        if cursor and (last := self.store.ack_point(stream)) is not None:
+            path += f"&last_event_id={last[1]}&last_event_digest={last[2]}"
         try:
-            status, result = self._request(
-                "GET", f"{_BASE}/{stream}/events?after_seq={cursor}&limit={self.limit}"
-            )
+            status, result = self._request("GET", path)
+            if (
+                status == 409
+                and isinstance(result, dict)
+                and result.get("error") == "LINEAGE_MISMATCH"
+            ):
+                self.store.reject_lineage(stream)
+                return 0, "lineage_mismatch"
             # This is a server-authenticated offset fence, not learner cursor authority.
             if (
                 status == 409
@@ -255,6 +311,8 @@ class PullWorker:
         except (ValueError, RecursionError):
             self.store.reject_page(stream)
             return 0, "quarantined"
+        except FeedUnavailable:
+            return 0, "failed"
         self.checkpoint_required.discard(stream)
         applied = 0
         stream_status: _StreamStatus = "ok"
@@ -278,7 +336,10 @@ class PullWorker:
         if self.store.blocked(stream):
             return applied, "quarantined"
         if ack is not None and ack[0] >= offset:
-            self._ack(stream, ack)
+            try:
+                self._ack(stream, ack)
+            except FeedUnavailable:
+                return applied, "failed"  # Applied durably; the ACK is retried next poll.
         return applied, stream_status
 
     def _ack(self, stream: str, point: tuple[int, str, str]) -> None:
@@ -305,6 +366,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true", help="run one bounded feed poll")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
     client = FeedClient(
         os.environ.get("CHILD_FEED_HOST", "learning-feed"),
         port_number("CHILD_FEED_PORT", 8080),
@@ -328,6 +390,9 @@ def main() -> int:
                 while True:
                     try:
                         report = worker.poll_report()
+                        if report.failed:
+                            # Counts only: stream identities stay out of logs.
+                            _LOG.warning("LEARNER_STREAMS_FAILED %s", report.summary())
                         if args.once:
                             print(report.summary())
                             return report.exit_code

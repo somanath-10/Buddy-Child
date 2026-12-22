@@ -28,3 +28,14 @@ async def enqueue_approval(
         """),
         {"id": uuid4(), "project": project_id, "goal": goal_id, "action": action_id},
     )
+
+
+async def renotify_approval(conn: AsyncConnection, action_id: UUID, version: int) -> None:
+    """Alert once per reopened action version. The database checks it is truly reopened."""
+    if await conn.scalar(
+        text("SELECT to_regprocedure('notifier.reopen_approval(uuid,integer)') IS NOT NULL")
+    ):
+        await conn.execute(
+            text("SELECT notifier.reopen_approval(:action,:version)"),
+            {"action": action_id, "version": version},
+        )

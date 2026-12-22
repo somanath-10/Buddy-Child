@@ -63,7 +63,7 @@ class Snapshot:
         return approval
 
 
-async def _snapshot(conn: AsyncConnection, action_id: UUID) -> Snapshot | None:
+async def snapshot_action(conn: AsyncConnection, action_id: UUID) -> Snapshot | None:
     # An in-process service call still requires the separate executor SQL identity.
     if await conn.scalar(text("SELECT current_user")) != "buddy_executor_service":
         return None
@@ -124,7 +124,7 @@ class Executor:
 
     async def _claim(self, action_id: UUID, *, read_only: bool) -> Claim | str:
         async with self.engine.begin() as conn:
-            snapshot = await _snapshot(conn, action_id)
+            snapshot = await snapshot_action(conn, action_id)
             if not snapshot:
                 return "DENIED"
             attempt_no = 1
@@ -167,7 +167,7 @@ class Executor:
 
     async def _begin_send(self, claim: Claim) -> str:
         async with self.engine.begin() as conn:
-            snapshot = await _snapshot(conn, claim.action_id)
+            snapshot = await snapshot_action(conn, claim.action_id)
             if not snapshot or not snapshot.entry or snapshot.entry.claim != claim:
                 return "UNKNOWN"
             state = await ledger.recover(conn, snapshot.entry)

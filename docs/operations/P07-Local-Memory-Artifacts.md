@@ -12,7 +12,7 @@ P07 adds versioned local facts and instructions, scoped lexical context, control
 4. Scope artifact listing to a goal via `GET /api/v1/goals/{goal_id}/artifacts?project_id=…`. Read metadata or download with the matching project at `GET /api/v1/artifacts/{artifact_id}` or `/download`. No bucket listing or caller-chosen raw storage key is exposed. A different owner is denied, and a mismatched digest or missing key cannot return content.
 5. Run `make test-phase PHASE=P07` and `make test-regression THROUGH=P07`. The storage test uses an isolated loopback HTTPS MinIO fixture with its own trusted certificate, short-lived separate credentials, and managed-version fixture keys. It checks actual AES-GCM ciphertext in the object store and restores verified bytes in a separate disposable store. This is application-level authenticated encryption, not a claim of MinIO server-side SSE or production KMS readiness. The real gateway test receives a reader-only storage credential. Project ACLs are enforced by the application; the fixture's MinIO policies separate object read and write, not projects.
 
-The normal application does not implicitly connect to object storage. Tests inject the verified local backend explicitly. Retention preserves evidence needed by open approvals, unresolved actions or audit records. Expired fact text is excluded from context; the bounded owner cleanup clears retained text at its deadline and keeps version metadata and audit history. The fixture does not install a recurring cleanup daemon. Stop only disposable services; protect genuine records and versioned keys in any reviewed backup or restore.
+The normal application does not implicitly connect to object storage. Tests inject the verified local backend explicitly. Retention preserves evidence needed by open approvals, unresolved actions or audit records. Expired fact text is excluded from context; the bounded owner cleanup clears retained text at its deadline and keeps version metadata and audit history. No recurring job cleans memory facts or artifacts. Stop only disposable services; protect genuine records and versioned keys in any reviewed backup or restore.
 
 The staged-object sweep uses a 15-minute grace for the bounded local backend. A very late object write cannot attach to or become downloadable from a tombstoned record. A production backend still needs a lifecycle sweep for any bytes that arrive after that grace. The Linux CI fixture build is pinned to this [MinIO release's source](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z).
 
@@ -35,5 +35,31 @@ ownership can alter what a later sweep can do.
 To reproduce with synthetic fixtures only, run
 `.venv/bin/pytest --require-no-skips -q tests/p07/test_artifacts.py` with the isolated
 local test Docker engine configured. This preview adds no schedule, deletion policy,
-endpoint or migration. Inbox and conversation physical retention, backup retention,
-hold release authority and production retention windows still need owner approval.
+endpoint or migration. Backup retention, hold release authority and production retention
+windows still need owner approval.
+
+## Automatic erasure of expired inbox text
+
+The owner approved automatic cleanup of expired inbox and conversation text on
+22 December 2026. The `retention` service in the `workflow` profile runs
+`buddy.retention.worker` hourly. **This erasure is permanent.** The first start also erases
+text that expired earlier.
+
+- It clears inbox message text, sender display names and suggestion summaries once
+  `retain_until` has passed. It keeps identifiers, digests, versions and audit history.
+- It does not touch memory facts or artifacts.
+- It never touches conversations. They are erased only when someone asks, as below.
+
+`python -m buddy.retention.worker --once` runs one sweep and prints counts only. `--check`
+verifies the role without erasing anything. Stop the `retention` service to pause cleanup.
+
+### Erase test conversations
+
+After testing, erase all conversation messages and uncommitted drafts, in every project:
+
+~~~sh
+python -m buddy.retention.worker --erase-conversations
+~~~
+
+That only counts them. Add `--apply` to erase the text **permanently**. Drafts that became
+goals are kept, along with IDs and audit history.

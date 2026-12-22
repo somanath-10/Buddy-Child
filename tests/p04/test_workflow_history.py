@@ -318,11 +318,13 @@ def test_temporal_retry_classification_and_partial_results(
                 assert scheduled(history) == [
                     f"r1:{key}" for key in sorted({k for k, _ in expected})
                 ]
-                assert all(
-                    e.activity_task_scheduled_event_attributes.retry_policy.maximum_attempts == 3
+                # Task deliveries may outlast an outage; the SQL fence still allows three attempts.
+                assert {
+                    (a.activity_type.name == "run_task", a.retry_policy.maximum_attempts)
                     for e in history.events
                     if e.HasField("activity_task_scheduled_event_attributes")
-                )
+                    for a in (e.activity_task_scheduled_event_attributes,)
+                } == {(True, 70), (False, 3)}
         with connect(db.admin) as conn:
             actual = conn.execute(
                 """SELECT task_id,status FROM tasks.task_attempts WHERE goal_id=%s
@@ -456,7 +458,7 @@ def test_finalization_outage_never_reruns_or_claims_unconfirmed_work(
                 timers_fired = sum(
                     e.HasField("timer_fired_event_attributes") for e in history.events
                 )
-                assert timers_fired == (3 if permanent else 1)
+                assert timers_fired == (7 if permanent else 1)
                 assert (
                     await Replayer(workflows=[GoalWorkflow]).replay_workflow(history)
                 ).replay_failure is None
@@ -474,7 +476,7 @@ def test_finalization_outage_never_reruns_or_claims_unconfirmed_work(
             assert repaired == (("REQUIRES_REVIEW",) if permanent else ("COMPLETED",))
             assert len(effects(db, goal)) == 2
             record_property("database_outcome_after_reconciliation", repaired[0])
-            assert activities.calls == (12 if permanent else 4)
+            assert activities.calls == (24 if permanent else 4)
             record_property("finalization_activity_attempts", activities.calls)
             record_property("durable_finalization_backoff_timers", timers_fired)
             record_property("unchanged_verified_effects", 2)

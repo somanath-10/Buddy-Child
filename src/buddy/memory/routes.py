@@ -47,7 +47,7 @@ def install_memory(
         cursor: UUID | None = None,
     ) -> FactPage:
         async with scoped(actor, project_id) as memory:
-            results = [f for f in await memory.current() if cursor is None or f.id > cursor]
+            results = await memory.page(limit + 1, cursor)
             return FactPage(
                 items=results[:limit],
                 next_cursor=results[limit - 1].id if len(results) > limit else None,

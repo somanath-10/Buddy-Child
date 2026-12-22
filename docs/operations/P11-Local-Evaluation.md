@@ -81,7 +81,9 @@ dataset, and neither strategy performed a real operation.
 
 The two validation-frozen drift checks return CLEAR for these toy datasets. CLEAR is not
 approval or a quality claim. The frozen policy is recorded in
-[the evaluation policy](../../configs/learner.evaluation.json).
+[the evaluation policy](../../configs/learner.evaluation.json). `scripts/run_evaluation.py`
+refuses to run if that file differs from the thresholds compiled into the learner. The file
+records the policy; editing it cannot loosen a gate.
 
 ## Release and stop controls
 
@@ -94,7 +96,16 @@ authority remain independent. L1–L3 are disabled.
 The local registry uses distinct roles for candidate staging and review. Operators may stage
 with `python -m child_ai.snapshots --stage --stream <approved-opaque-fixture-stream>` and submit
 a candidate using `python -m child_ai.release_registry <version> --dataset <file> --dataset-sha256 <digest>`.
-Corrected datasets also require the independently pinned parent. Review is separate and checks
+Corrected datasets also require the independently pinned parent. The dataset must rebuild the
+staged model's exact counts at its watermark; otherwise the candidate is rejected as
+`snapshot_mismatch`. Candidates recorded before migration 0005 must be submitted again. Review is separate and checks
 the exact candidate digest and generation; the supplied toy report does not activate anything.
 An authorized local operator may stop shadow observation through the Buddy
 `buddy_shadow_operator` database role without stopping the workflow or changing its permissions.
+
+A separate reviewer decides with this command. It is a dry run unless `--apply` is given:
+
+~~~sh
+python -m child_ai.review_release <candidate-id> --evidence-digest <sha256> \
+  --operation approve --approval-id <uuid> --expected-generation <n>
+~~~

@@ -5,7 +5,7 @@ from conftest import connect
 from p09.test_ingestion import entry, root_event
 
 from child_ai.ingestion import pull_worker
-from child_ai.ingestion.pull_worker import FeedUnavailable, PollReport, PullWorker
+from child_ai.ingestion.pull_worker import PollReport, PullWorker
 from child_ai.store import Store
 from common.experience import canonical
 from common.strict_json import decode_json
@@ -104,9 +104,10 @@ def test_poll_status_distinguishes_idle_progress_checkpoint_and_durable_quaranti
             "CHILD_DB_PASSWORD", restored_database.learner.password.get_secret_value()
         )
         feed.failure = True
-        with pytest.raises(FeedUnavailable):
-            pull_worker.main()
-        assert capsys.readouterr().out == ""
+        assert pull_worker.main() == 1
+        msg = capsys.readouterr().out
+        assert "status=degraded" in msg and "failed=1" in msg
+        assert token not in msg and stream not in msg
         feed.failure = False
         assert pull_worker.main() == 2
         msg = capsys.readouterr().out

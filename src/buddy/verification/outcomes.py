@@ -10,6 +10,7 @@ from buddy.learning_boundary.outbox import emit_outcome
 from buddy.plans.validation import PlanRejected
 from buddy.tasks.execution import Execution
 from buddy.tasks.runtime import archived_digest
+from buddy.verification.failures import confirmed_failure
 from common.runtime_fixture import PATCH_DIGEST
 
 
@@ -18,7 +19,8 @@ async def record_outcomes(state: GoalState, work: Execution) -> None:
 
     No agent- or workflow-provided predicate, result identity or label is accepted.
     P04's manifest check is not a test run. Reuse, unavailable proof, and generic
-    INVALID_EVIDENCE (also used for timeouts) are never invented test results.
+    INVALID_EVIDENCE (also used for timeouts) are never invented test results. Only a
+    persisted, independently confirmed failing check of the final attempt is a failure.
     An unattempted task has no final_attempt_id and hence no evaluation.
     """
     if not await state.conn.scalar(
@@ -26,6 +28,9 @@ async def record_outcomes(state: GoalState, work: Execution) -> None:
     ):
         return  # Replaying the frozen pre-P08 migrations.
     p09_available = await state.conn.scalar(text("SELECT to_regnamespace('learning') IS NOT NULL"))
+    failures_available = await state.conn.scalar(
+        text("SELECT to_regclass('verification.failure_evidence') IS NOT NULL")
+    )
     goal = state.goal
     if (
         work.conn is not state.conn
@@ -80,6 +85,7 @@ async def record_outcomes(state: GoalState, work: Execution) -> None:
         # tool allowlist, image and source. The archived replay binds the failing
         # baseline, passing post-test and *only* the approved arithmetic diff.
         reason = "ineligible_provenance"
+        label, digest = "excluded", row.evidence_digest
         if row.reused_from:
             reason = "reused_artifact"
         elif not work.context.is_runtime:
@@ -94,7 +100,33 @@ async def record_outcomes(state: GoalState, work: Execution) -> None:
             and (not state.requires_context or (row.artifact_id and row.sha256 == PATCH_DIGEST))
             and await archived_digest(work, item, item.proof.id) == row.evidence_digest
         ):
-            reason = "none"
+            reason, label = "none", "success"
+        elif (
+            failures_available
+            and row.status == row.attempt_status == "FAILED"
+            and row.result_id is None
+            and (
+                failed := await confirmed_failure(
+                    state.conn,
+                    {
+                        "attempt_id": row.attempt_id,
+                        "project_id": goal.project_id,
+                        "goal_id": goal.id,
+                        "plan_revision": state.revision,
+                        "task_id": row.task_id,
+                        "fence": row.fence,
+                        "logical_work_id": item.selection.logical_work_id,
+                        "selection_id": item.selection.selection_id,
+                        "strategy_id": item.selection.strategy_id,
+                        "verification_rule_version": item.selection.verification_rule_version,
+                    },
+                    work.draft,
+                    work.dependencies(item),
+                )
+            )
+        ):
+            reason, label, digest = "none", "failure", failed
+            refs.append(f"digest:{failed}")
         eligible = reason == "none"
         selection = item.selection
         outcome_id = uuid4()
@@ -108,7 +140,7 @@ async def record_outcomes(state: GoalState, work: Execution) -> None:
                 ) VALUES (
                     :outcome,:project,:goal,:revision,:task,:work,:selection,
                     :attempt,:result,:digest,:rule,:refs,:reused,:eligible,:label,
-                    :passed,:passed,:passed,:reason
+                    :passed,:others,:others,:reason
                 )
             """),
             {
@@ -119,13 +151,15 @@ async def record_outcomes(state: GoalState, work: Execution) -> None:
                 "selection": selection.selection_id,
                 "attempt": row.attempt_id,
                 "result": row.result_id,
-                "digest": row.evidence_digest,
+                "digest": digest,
                 "rule": selection.verification_rule_version,
                 "refs": refs,
                 "reused": row.reused_from is not None,
                 "eligible": eligible,
-                "label": "success" if eligible else "excluded",
-                "passed": True if eligible else None,
+                "label": label,
+                "passed": label == "success" if eligible else None,
+                # A failing test says nothing trustworthy about the other checks.
+                "others": True if label == "success" else None,
                 "reason": reason,
             },
         )

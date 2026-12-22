@@ -21,6 +21,7 @@ from buddy.policy.approvals import (
     RevokeCommand,
     record_decision,
 )
+from buddy.policy.releases import ReleaseCommand, ReleaseView, authorize_release, release_view
 from buddy.policy.service import (
     ActionConflict,
     ActionPage,
@@ -33,7 +34,7 @@ from buddy.policy.service import (
 from common.actor import Actor
 
 
-def _document(schema: type[OwnerCommand]) -> dict[str, object]:
+def _document(schema: type[OwnerCommand] | type[ReleaseCommand]) -> dict[str, object]:
     return {
         **json_document(schema),
         "parameters": [
@@ -49,6 +50,13 @@ def _document(schema: type[OwnerCommand]) -> dict[str, object]:
 
 def _conflict() -> RequestRejected:
     return RequestRejected(409, "ACTION_CONFLICT", "Decision conflicts with current action.")
+
+
+def _idempotency_key(request: Request) -> str:
+    keys = request.headers.getlist("idempotency-key")
+    if len(keys) != 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}", keys[0]):
+        raise RequestRejected(422, "IDEMPOTENCY_KEY_REQUIRED", "Provide one valid idempotency key.")
+    return keys[0]
 
 
 def install_actions(
@@ -106,11 +114,7 @@ def install_actions(
         actor: Actor,
         command: OwnerCommand,
     ) -> DecisionReceipt:
-        keys = request.headers.getlist("idempotency-key")
-        if len(keys) != 1 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}", keys[0]):
-            raise RequestRejected(
-                422, "IDEMPOTENCY_KEY_REQUIRED", "Provide one valid idempotency key."
-            )
+        key = _idempotency_key(request)
         if command.project_id != project_id or command.action_id != action_id:
             raise _conflict()
         try:
@@ -120,7 +124,7 @@ def install_actions(
                     conn,
                     actor_id=actor.id,
                     command=command,
-                    key=keys[0],
+                    key=key,
                     trace_id=UUID(request.state.request_id),
                 )
         except ScopeDenied as error:
@@ -168,3 +172,49 @@ def install_actions(
         return await decide(
             request, action_id, project_id, actor, await body(request, RevokeCommand)
         )
+
+    @router.get("/actions/{action_id}/release")
+    async def release_state(
+        action_id: UUID, project_id: UUID, actor: Annotated[Actor, Depends(current_actor)]
+    ) -> ReleaseView:
+        try:
+            async with engine.connect() as conn:
+                await require_owner(conn, actor, project_id)
+                return await release_view(
+                    conn, project_id=project_id, actor_id=actor.id, action_id=action_id
+                )
+        except ScopeDenied as error:
+            raise missing() from error
+        except ActionConflict as error:
+            raise _conflict() from error
+
+    @router.post(
+        "/actions/{action_id}/release",
+        status_code=202,
+        responses={**BODY_ERRORS, 409: {"model": ErrorBody}},
+        openapi_extra=_document(ReleaseCommand),
+    )
+    async def release_target(
+        action_id: UUID,
+        project_id: UUID,
+        request: Request,
+        actor: Annotated[Actor, Depends(current_actor)],
+    ) -> ReleaseView:
+        key = _idempotency_key(request)
+        command = await body(request, ReleaseCommand)
+        if command.project_id != project_id or command.action_id != action_id:
+            raise _conflict()
+        try:
+            async with engine.begin() as conn:
+                await require_owner(conn, actor, project_id)
+                return await authorize_release(
+                    conn,
+                    actor_id=actor.id,
+                    command=command,
+                    key=key,
+                    trace_id=UUID(request.state.request_id),
+                )
+        except ScopeDenied as error:
+            raise missing() from error
+        except ActionConflict as error:
+            raise _conflict() from error

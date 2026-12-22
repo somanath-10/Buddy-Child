@@ -23,7 +23,11 @@ def project_budget_from_env() -> int | None:
 
 
 class BudgetDenied(Exception):
-    pass
+    """The scope or project budget cannot cover this reservation."""
+
+
+class CapacityBusy(Exception):
+    """The budget allows this call, but every in-flight slot is taken. Safe to retry."""
 
 
 class UsageLedger:
@@ -86,11 +90,10 @@ class UsageLedger:
                     {"project": project_id, "scope": scope_id},
                 )
             ).one()
-            admitted = (
-                active < self.concurrency
-                and scope_total + reserved <= self.budget_minor
-                and (self.project_budget is None or project_total + reserved <= self.project_budget)
+            affordable = scope_total + reserved <= self.budget_minor and (
+                self.project_budget is None or project_total + reserved <= self.project_budget
             )
+            admitted = affordable and active < self.concurrency
             if admitted:
                 await conn.execute(
                     text("""
@@ -115,8 +118,10 @@ class UsageLedger:
                     },
                 )
         # Commit conservative recovery even when this scope is out of budget.
-        if not admitted:
+        if not affordable:
             raise BudgetDenied
+        if not admitted:
+            raise CapacityBusy
         return reservation_id
 
     async def settle(

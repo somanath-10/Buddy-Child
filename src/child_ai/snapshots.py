@@ -388,34 +388,17 @@ def rollback_snapshot(
 def main() -> None:
     require_learner_l0()
     parser = argparse.ArgumentParser(description="Stage an isolated local model for offline review")
-    parser.add_argument("--expected-generation", type=int)
-    parser.add_argument("--stage", action="store_true")
-    scope = parser.add_mutually_exclusive_group(required=True)
-    scope.add_argument("--stream", action="append")
-    scope.add_argument("--rollback")
+    parser.add_argument("--stage", action="store_true", required=True)
+    parser.add_argument("--stream", action="append", required=True)
     args = parser.parse_args()
-    if args.stage and (args.rollback or args.expected_generation is not None):
-        parser.error("--stage takes approved streams only")
-    if not args.stage and args.expected_generation is None:
-        parser.error("use --stage or provide the legacy expected generation")
+    # Activation and rollback belong to the separately reviewed release role.
     with psycopg.connect(
         **database_parameters(),
         user="child_snapshot_writer",
         password=required_secret("CHILD_SNAPSHOT_DB_PASSWORD"),
         autocommit=True,
     ) as conn:
-        if args.stage:
-            print(stage_snapshot(conn, args.stream))
-            return
-        if args.rollback:
-            snapshot = rollback_snapshot(
-                conn, args.rollback, expected_generation=args.expected_generation
-            )
-        else:
-            snapshot = publish_snapshot(
-                conn, args.stream, expected_generation=args.expected_generation
-            )
-        print(f"{snapshot.learner_version} generation {snapshot_generation(conn)}")
+        print(stage_snapshot(conn, args.stream))
 
 
 if __name__ == "__main__":

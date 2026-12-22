@@ -12,7 +12,9 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from conftest import POSTGRES_IMAGE, LearnerTestDatabase, connect, run
+from alembic import command
+from alembic.config import Config
+from conftest import POSTGRES_IMAGE, ROOT, LearnerTestDatabase, connect, run
 from p08_support import publication
 from psycopg import sql
 from pydantic import SecretStr
@@ -129,6 +131,8 @@ def feed_process(db):
     """Run the actual authenticated ASGI feed in a separate local process."""
     from child_ai.ingestion.pull_worker import FeedClient, FeedUnavailable
 
+    # The service is only ever started on the current schema, after the migration job.
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
     settings = db.feed
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))

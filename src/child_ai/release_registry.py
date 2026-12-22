@@ -2,7 +2,8 @@
 
 import argparse
 import re
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import asdict, dataclass
 from hashlib import sha256
 from math import isfinite
 from pathlib import Path
@@ -12,11 +13,17 @@ from uuid import UUID
 import psycopg
 from psycopg.pq import TransactionStatus
 
-from child_ai.evaluation.dataset import MAX_DATASET_BYTES, parse_dataset, verify_successor
+from child_ai.evaluation.dataset import (
+    MAX_DATASET_BYTES,
+    Dataset,
+    parse_dataset,
+    verify_successor,
+)
 from child_ai.evaluation.drift import assess_dataset
 from child_ai.evaluation.evaluator import evaluate
 from child_ai.settings import database_parameters, require_learner_l0, required_secret
 from child_ai.snapshots import Snapshot, model_compatibility, observe_activation, staged_model
+from child_ai.statistics import Statistic
 from common.experience import MAX_SEQ, canonical, digest
 from common.strict_json import decode_json
 
@@ -26,14 +33,14 @@ _FINGERPRINT = re.compile(r"[0-9a-f]{64}")
 _SCOPE = "offline_synthetic_L0"
 # Frozen before observing the holdout. These are small synthetic screening
 # tolerances, not statistical power or a production performance claim.
-_POLICY = {
+RELEASE_POLICY = {
     "min_matched": 12,
     "min_groups": 4,
     "min_coverage_ppm": 750_000,
     "max_brier_upper_ppm": 20_000,
     "max_log_loss_upper_ppm": 50_000,
 }
-_POLICY_SHA = digest(_POLICY)
+_POLICY_SHA = digest(RELEASE_POLICY)
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,15 +108,69 @@ def _sample(split: dict[str, Any]) -> dict[str, int | None]:
     }
 
 
+def dataset_statistics(dataset: Dataset, through: int) -> tuple[Statistic, ...]:
+    """The exact counters a learner holds after applying this dataset's first events.
+
+    Mirrors learner.adjust_strategy_stats: only the latest review of an outcome
+    counts, under its reviewed rule version, and a tombstone removes the trial.
+    """
+    if type(through) is not int or not 0 <= through <= len(dataset.timeline):
+        raise ValueError("RELEASE_WATERMARK_OUTSIDE_DATASET")
+    latest = {vote.observation_id: vote for vote in dataset.timeline[:through]}
+    counts: dict[tuple[str, str, str, int, int, int, str, int], list[int]] = defaultdict(
+        lambda: [0, 0, 0]
+    )
+    for row in dataset.rows:
+        vote = latest.get(row.observation_id)
+        if vote is None or vote.label == "tombstone":
+            continue
+        bucket = counts[
+            (
+                row.task_type,
+                row.complexity,
+                row.environment,
+                row.agent_major_version,
+                row.selector_version,
+                vote.verification_rule_version,
+                row.strategy_id,
+                row.strategy_version,
+            )
+        ]
+        scored = vote.label in ("success", "failure")
+        bucket[0] += scored
+        bucket[1] += vote.label == "success"
+        bucket[2] += not scored
+    return tuple(
+        Statistic(dataset.stream_id, *key, *values) for key, values in sorted(counts.items())
+    )
+
+
+def _rebuilt_state(dataset: Dataset, watermarks: list[dict[str, Any]]) -> str:
+    """Digest in the snapshot manifest's own state format, or a digest that cannot match."""
+    if [mark["stream_id"] for mark in watermarks] != [dataset.stream_id]:
+        return digest(["stream_mismatch", dataset.stream_id, watermarks])
+    through = watermarks[0]["seq"]
+    if through > len(dataset.timeline):
+        return digest(["watermark_beyond_dataset", len(dataset.timeline), watermarks])
+    return digest([watermarks, [asdict(row) for row in dataset_statistics(dataset, through)]])
+
+
 def _gate(
-    *, compatible: bool, drift_status: str, validation: dict[str, Any], holdout: dict[str, Any]
+    *,
+    compatible: bool,
+    matches_snapshot: bool,
+    drift_status: str,
+    validation: dict[str, Any],
+    holdout: dict[str, Any],
 ) -> str:
     if not compatible:
         return "incompatible_version"
+    if not matches_snapshot:
+        return "snapshot_mismatch"
     if any(
-        window["matched"] < _POLICY["min_matched"]
-        or window["groups"] < _POLICY["min_groups"]
-        or (window["coverage_ppm"] or 0) < _POLICY["min_coverage_ppm"]
+        window["matched"] < RELEASE_POLICY["min_matched"]
+        or window["groups"] < RELEASE_POLICY["min_groups"]
+        or (window["coverage_ppm"] or 0) < RELEASE_POLICY["min_coverage_ppm"]
         for window in (validation, holdout)
     ):
         return "weak_evidence"
@@ -125,7 +186,7 @@ def _gate(
             upper = window[metric]
             if upper is None:
                 return "weak_evidence"
-            limit = _POLICY[
+            limit = RELEASE_POLICY[
                 "max_brier_upper_ppm" if "brier" in metric else "max_log_loss_upper_ppm"
             ]
             if upper > limit:
@@ -193,8 +254,13 @@ def submit_candidate(
     report = evaluate(dataset)
     drift = assess_dataset(dataset, report)
     validation, holdout = _sample(report["validation"]), _sample(report["holdout"])
+    rebuilt = _rebuilt_state(dataset, manifest["watermarks"])
     reason = _gate(
-        compatible=compatible, drift_status=drift.status, validation=validation, holdout=holdout
+        compatible=compatible,
+        matches_snapshot=rebuilt == manifest["state_sha256"],
+        drift_status=drift.status,
+        validation=validation,
+        holdout=holdout,
     )
     evidence = canonical(
         {
@@ -206,6 +272,7 @@ def submit_candidate(
             "schema_sha256": manifest["schema_sha256"],
             "snapshot_data_sha256": manifest["data_sha256"],
             "snapshot_state_sha256": manifest["state_sha256"],
+            "dataset_state_sha256": rebuilt,
             "strategy_catalog_version": manifest["strategy_catalog_version"],
             "evaluation_version": report["evaluation_version"],
             "evaluation_policy_sha256": report["policy_sha256"],

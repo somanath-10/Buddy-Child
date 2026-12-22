@@ -2,25 +2,26 @@ import { fetch as streamFetch } from 'expo/fetch';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, AppState, KeyboardAvoidingView, Platform,
-  Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
-  type TextInputProps,
+  ScrollView, StatusBar, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Action, actionReviewLabel, ApiError, available, Buddy, Decision, Draft, DraftEdit, Goal, GoalCommitOptions, goalCommitIssue, Intent, Notice, openQuestion, Project, Question, Receipt, Reply } from './api';
+import { actionReviewLabel, ApiError, Buddy, goalCommitIssue, type Action, type Decision, type Draft, type Goal, type GoalCommitOptions, type Notice, type Project, type Question, type Receipt } from './api';
+import { ActionReview } from './ActionReview';
+import { Button, Card, DeskTab, EmptyState, Field, FocusInput, GoalRow, Heading, Pager, StatusTag, VoiceSteps, humanStatus } from './components';
+import { DraftEditor } from './DraftEditor';
+import { QuestionReview } from './QuestionReview';
+import { C, s } from './theme';
 import { emptyPage, readPage, type PageView, type Turn } from './pagination';
 import { readSession, removeSession, saveSession } from './auth';
 import { DraftAttempt } from './draft-attempt';
 import { ForegroundFence, foregroundFailure } from './foreground-fence';
+import { canCancel, shouldWatchGoal, watchDelay } from './goal-watch';
 import { checkSavedSession, shouldForgetSession } from './restore-session';
 
 const SAMPLE = 'Please review it';
 const EDITED_SAMPLE = 'Review my demo repo, do not deploy.';
-const TERMINAL = new Set(['COMPLETED', 'FAILED', 'PARTIAL', 'CANCELLED', 'DENIED', 'REQUIRES_REVIEW']);
-const C = {
-  ink: '#101d35', deep: '#142440', paper: '#f2f6fc', white: '#ffffff', blue: '#204dc1',
-  paleBlue: '#e8efff', muted: '#465976', border: '#cbd7e9', amber: '#754609',
-  warm: '#fff4dd', green: '#176040', paleGreen: '#e5f5ed',
-};
+
+const STALE = 'Could not refresh from local Buddy.';
 
 type Screen = 'Voice' | 'Goals' | 'Signals';
 type VoiceStage = 'idle' | 'sample' | 'review' | 'type';
@@ -65,6 +66,7 @@ function Desk() {
   const [succeeded, setSucceeded] = useState('');
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   const animate = useRef(new Animated.Value(1)).current;
   const reduce = useRef(true);
   const [reduceMotion, setReduceMotion] = useState(true);
@@ -219,25 +221,57 @@ function Desk() {
     setLastSync(new Date());
   }, [session, project, goals, notices]);
 
+  const readFailed = useCallback((error: unknown, current: boolean) => {
+    const failure = foregroundFailure(shouldForgetSession(apiFailure(error), true), current);
+    if (failure === 'expire-session') void withOperation(() => caught(error, true));
+    else if (failure === 'warn') setProblem(STALE);
+  }, [caught, withOperation]);
+
   useEffect(() => {
     if (!session) return;
     let listening = true;
     const resume = AppState.addEventListener('change', state => {
+      setForeground(state === 'active');
       if (state !== 'active' || !listening || lock.current) return;
       const currentRead = foregroundFence.start(scopeVersion);
       if (!currentRead) return;
       const canPublish = () => listening && !lock.current && currentRead();
-      // Voice (and owners with no projects) still need an identity check on resume.
-      const read = screen === 'Voice' || !project
+      // Voice, an open cancellation, and owners with no projects still need an identity check on resume.
+      const read = screen === 'Voice' || !project || confirmCancel
         ? session.api.me() : refresh(screen, activeGoal?.id, canPublish);
-      void read.catch(error => {
-        const failure = foregroundFailure(shouldForgetSession(apiFailure(error), true), canPublish());
-        if (failure === 'expire-session') void withOperation(() => caught(error, true));
-        else if (failure === 'warn') setProblem('Could not refresh from local Buddy.');
-      });
+      void read.catch(error => readFailed(error, canPublish()));
     });
     return () => { listening = false; resume.remove(); };
-  }, [activeGoal?.id, caught, foregroundFence, project, refresh, scopeVersion, screen, session, withOperation]);
+  }, [activeGoal?.id, confirmCancel, foregroundFence, project, readFailed, refresh, scopeVersion, screen, session]);
+
+  const watchedGoal = shouldWatchGoal({
+    foreground, busy, deciding: !!action || !!questionId || confirmCancel,
+    status: screen === 'Goals' ? activeGoal?.status : undefined,
+  }) ? activeGoal?.id : undefined;
+  useEffect(() => {
+    if (!watchedGoal) return;
+    let watching = true;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    // Leaving the goal, the foreground or this scope, or opening a decision, ends the watch and its reads.
+    async function look() {
+      const currentRead = lock.current ? null : foregroundFence.start(scopeVersion);
+      const canPublish = () => watching && !lock.current && !!currentRead?.();
+      if (currentRead) {
+        try {
+          await refresh('Goals', watchedGoal, canPublish);
+          failures = 0;
+          if (canPublish()) setProblem(shown => shown === STALE ? '' : shown);
+        } catch (error) {
+          failures += 1;
+          readFailed(error, canPublish());
+        }
+      }
+      if (watching) timer = setTimeout(() => void look(), watchDelay(failures));
+    }
+    timer = setTimeout(() => void look(), watchDelay(0));
+    return () => { watching = false; clearTimeout(timer); };
+  }, [foregroundFence, readFailed, refresh, scopeVersion, watchedGoal]);
 
   function navigate(next: Screen) {
     if (lock.current) return;
@@ -417,44 +451,17 @@ function Desk() {
           {project && screen === 'Goals' && <Card>
             <Text style={s.overline}>02  /  AUTHORITATIVE STATE</Text>
             <Heading>{action ? 'Exact action review' : question ? 'Owner question' : activeGoal ? 'Goal detail' : 'Goals'}</Heading>
-            {action && <>
-              <Button label="Back to goal" compact disabled={busy} onPress={() => { setAction(null); setConfirmed(null); }} />
-              <View style={s.warning}>
-                <Text style={s.warningHeading}>Protected decision</Text>
-                <Text style={s.warningText}>{humanStatus(action.state)}</Text>
-              </View>
-              <Field name="Operation" value={action.action.payload.operation} />
-              {Object.entries(action.action.payload).filter(([k]) => k !== 'operation').map(([k, v]) =>
-                <Field key={k} name={k.replaceAll('_', ' ')} value={v} />)}
-              <Field name="Exact action hash" value={action.action_hash} />
-              <Field name="Scope / project" value={action.action.project_id} />
-              <Field name="Policy" value={action.outcome + ' · ' + action.reason + ' · v' + (action.policy_version ?? 'none')} />
-              <Field name="Expires" value={action.expires_at} />
-              <Text style={s.body}>An approval permits only this exact action. It does not verify execution. A completed external step may not be reversible.</Text>
-              <View style={s.receiptBand}>
-                  <Text style={s.overline}>EXECUTION RECEIPT</Text>
-                <Text style={s.label}>Execution: {receipt?.state ?? 'Not confirmed'}</Text>
-              </View>
-              {receipt?.receipt_digest && <Field name="Receipt digest" value={receipt.receipt_digest} />}
-              {['UNKNOWN', 'RECONCILING', 'MANUAL_REVIEW'].includes(receipt?.state ?? '') &&
-                <Text style={s.warningText}>The effect is uncertain. Do not assume completion or retry blindly.</Text>}
-              {confirmed ? <>
-                <View style={s.warning}><Text style={s.warningText}>Confirm {confirmed} for this exact action only.</Text></View>
-                <Button label={'Confirm ' + confirmed} primary disabled={busy || !available(action, confirmed)}
-                  onPress={() => void run(async () => {
-                    setConfirmed(null); setAction(null); setReceipt(null);
-                    const result = await session.api.decide(project.id, action, confirmed);
-                    setSucceeded('Server decision: ' + result.state + '. Execution remains separate.');
-                    await openReview(session.api, project.id, action.action.action_id, action.action.goal_id);
-                  })} />
-                <Button label="Cancel decision" disabled={busy} onPress={() => setConfirmed(null)} />
-              </> : (['approve', 'decline', 'revoke'] as const).filter(choice => available(action, choice)).map(choice =>
-                <Button label={'Review ' + choice + ' decision'} key={choice} disabled={busy}
-                  onPress={() => setConfirmed(choice)} primary={choice === 'approve'} />)}
-              <Button label="Refresh action" disabled={busy} onPress={() => void run(async () => {
+            {action && <ActionReview action={action} receipt={receipt} confirmed={confirmed} busy={busy}
+              onBack={() => { setAction(null); setConfirmed(null); }} onChoose={setConfirmed}
+              onConfirm={choice => void run(async () => {
+                setConfirmed(null); setAction(null); setReceipt(null);
+                const result = await session.api.decide(project.id, action, choice);
+                setSucceeded('Server decision: ' + result.state + '. Execution remains separate.');
                 await openReview(session.api, project.id, action.action.action_id, action.action.goal_id);
-              })} />
-            </>}
+              })}
+              onRefresh={() => void run(async () => {
+                await openReview(session.api, project.id, action.action.action_id, action.action.goal_id);
+              })} />}
             {activeGoal && !action && question && <QuestionReview key={question.question_id + ':' + question.version}
               q={question} goal={activeGoal} busy={busy} onBack={() => setQuestionId(null)}
               onRefresh={() => void run(() => refresh('Goals', activeGoal.id))}
@@ -488,15 +495,22 @@ function Desk() {
               {questions.length === 0 && <Text style={s.muted}>No questions for this goal.</Text>}
               {questions.map(q => <Button key={q.question_id} label={'Review question · ' + humanStatus(q.question_text_ref) + ' · ' + q.state}
                 disabled={busy} onPress={() => { setQuestionId(q.question_id); setConfirmCancel(false); flash(); }} />)}
-              {!TERMINAL.has(activeGoal.status) && (confirmCancel
+              {canCancel(activeGoal.status) && (confirmCancel
                 ? <><Text style={s.warningText}>Cancellation does not undo external effects.</Text>
                   <Button label="Confirm cancellation" disabled={busy} onPress={() => void run(async () => {
-                    await session.api.cancel(project.id, activeGoal); setConfirmCancel(false);
+                    setConfirmCancel(false); // A rejected version needs a new read before it is confirmed again.
+                    await session.api.cancel(project.id, activeGoal);
                     setSucceeded('Cancellation requested. Watch server state for the result.');
                     await refresh('Goals', activeGoal.id);
                   })} />
                   <Button label="Keep goal running" disabled={busy} onPress={() => setConfirmCancel(false)} /></>
-                : <Button label="Request cancellation" onPress={() => setConfirmCancel(true)} disabled={busy} />)}
+                : <Button label="Request cancellation" disabled={busy} onPress={() => void run(async () => {
+                  // The goal moves while it runs. Confirm against its current version, not the one last shown.
+                  const latest = await session.api.goal(project.id, activeGoal.id);
+                  setActiveGoal(latest);
+                  if (canCancel(latest.status)) setConfirmCancel(true);
+                  else setSucceeded('This goal can no longer be cancelled. Its current state is shown.');
+                })} />)}
             </>}
             {!activeGoal && !action && <>
               <Text style={s.body}>Statuses come from the authenticated Buddy API.</Text>
@@ -548,339 +562,3 @@ function Desk() {
     </KeyboardAvoidingView>
   </>;
 }
-
-function Pager<T>({ view, name, busy, onTurn }: {
-  view: PageView<T>; name: string; busy: boolean; onTurn: (turn: Turn) => void;
-}) {
-  if (!view.next && !view.history.length) return null;
-  return <View style={s.inset}>
-    <Text style={s.label} accessibilityLiveRegion="polite">{humanStatus(name)} · Page {view.history.length + 1}</Text>
-    <View style={s.wrap}>
-      <Button label={'Previous ' + name} disabled={busy || !view.history.length} onPress={() => onTurn('previous')} compact />
-      <Button label={'Next ' + name} disabled={busy || !view.next} onPress={() => onTurn('next')} compact />
-    </View>
-  </View>;
-}
-
-function DraftEditor({ draft, busy, save, reload, renderCommit }: {
-  draft: Draft; busy: boolean; save: (fields: DraftEdit) => void; reload: () => void;
-  renderCommit: (editing: boolean) => React.ReactNode;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [intent, setIntent] = useState(draft.intent);
-  const [target, setTarget] = useState(draft.target ?? '');
-  const [criteria, setCriteria] = useState(draft.criteria.join('\n'));
-  const checks = criteria.split('\n').map(c => c.trim()).filter(Boolean);
-  const normalized = intent === 'clarify' ? null : target.trim() || null;
-  const changed = intent !== draft.intent || normalized !== draft.target || JSON.stringify(checks) !== JSON.stringify(draft.criteria);
-  const valid = (!normalized || /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/.test(normalized))
-    && checks.length <= 8 && checks.every(c => [...c].length <= 240);
-  function edit() {
-    setIntent(draft.intent); setTarget(draft.target ?? ''); setCriteria(draft.criteria.join('\n')); setEditing(true);
-  }
-  return <View style={s.inset}>
-    <Text style={s.overline}>OWNER REVIEW  /  DRAFT V{draft.version}</Text>
-    <Text style={s.detailTitle}>{draft.status === 'DRAFT' ? 'Draft ready to review' : 'Resolve the saved draft'}</Text>
-    <Text style={s.body}>Intent: {humanStatus(draft.intent)} · Target: {draft.target ?? 'None'}</Text>
-    {draft.criteria.map((c, i) => <Text key={i} style={s.muted}>• {c}</Text>)}
-    <Text style={s.muted}>Deployment is not allowed. Saving edits does not start a goal.</Text>
-    {editing ? <>
-      <Text style={s.label}>Intent: {humanStatus(intent)}</Text>
-      <View style={s.wrap}>{(['review_repository', 'explain', 'clarify'] as const).map((i: Intent) =>
-        <Button key={i} label={humanStatus(i)} disabled={busy || i === intent} onPress={() => setIntent(i)} compact />)}</View>
-      {intent !== 'clarify' && <>
-        <Text style={s.label}>Repository target</Text>
-        <FocusInput accessibilityLabel="Repository target" value={target} editable={!busy} autoCapitalize="none" maxLength={80} onChangeText={setTarget} />
-      </>}
-      <Text style={s.label}>Acceptance criteria (one per line)</Text>
-      <FocusInput accessibilityLabel="Acceptance criteria" value={criteria} onChangeText={setCriteria} multiline editable={!busy} maxLength={4000} />
-      {!valid && <Text style={s.warningText}>Use a valid target name and up to eight criteria of 240 characters each.</Text>}
-      <Button label="Save draft edits" disabled={busy || !valid || !changed} onPress={() => save({ intent, target: normalized, criteria: checks })} primary />
-      <Button label="Cancel edits" disabled={busy} onPress={() => setEditing(false)} />
-    </> : <Button label="Edit saved draft" disabled={busy} onPress={edit} />}
-    <Button label="Reload saved draft" disabled={busy} onPress={reload} />
-    {renderCommit(editing)}
-  </View>;
-}
-
-function QuestionReview({ q, goal, busy, onReply, onBack, onRefresh }: {
-  q: Question; goal: Goal; busy: boolean; onReply: (goal: Goal, shown: Question, reply: Reply, key: string) => void;
-  onBack: () => void; onRefresh: () => void;
-}) {
-  const [selected, setSelected] = useState<{ goal: Goal; shown: Question; reply: Reply; key: string } | null>(null);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (q.state !== 'OPEN') return;
-    const remaining = Date.parse(q.expires_at) - now;
-    if (remaining <= 0) return;
-    const timeout = setTimeout(() => setNow(Date.now()), Math.min(remaining + 1, 2_000_000_000));
-    return () => clearTimeout(timeout);
-  }, [q.expires_at, q.state, now]);
-  const open = openQuestion(q);
-  const choose = (reply: Reply) => setSelected({ goal, shown: q, reply, key: 'native-q:' + globalThis.expo.uuidv4() });
-  return <View style={s.inset}>
-    <Button label="Back to goal" disabled={busy} onPress={onBack} compact />
-    <Text style={s.detailTitle}>{humanStatus(q.question_text_ref)}</Text>
-    <StatusTag value={!open && q.state === 'OPEN' ? 'EXPIRED' : q.state} />
-    <Text style={s.body}>An answer resolves this question within the committed goal. It cannot approve a protected action.</Text>
-    <Field name="Decision digest" value={q.decision_digest} /><Field name="Expires" value={q.expires_at} />
-    {q.kind === 'clarification' && <Field name="Committed draft" value={goal.draft_id} />}
-    {open && (selected ? <>
-      <Text style={s.label}>{selected.reply.kind === 'choice' ? humanStatus(selected.reply.choice) :
-        selected.reply.kind === 'reaffirm' ? 'Reaffirm the committed draft' : 'Decline this question'}?</Text>
-      <Button label="Confirm question response" disabled={busy} primary onPress={() => onReply(selected.goal, selected.shown, selected.reply, selected.key)} />
-      <Button label="Change response" disabled={busy} onPress={() => setSelected(null)} />
-    </> : <>
-      {q.kind === 'clarification' ? <Button label="Reaffirm committed draft" disabled={busy}
-        onPress={() => choose({ kind: 'reaffirm' })} /> : q.choice_ids.map(choice =>
-          <Button key={choice} label={humanStatus(choice)} disabled={busy} onPress={() => choose({ kind: 'choice', choice })} />)}
-      <Button label="Decline question" disabled={busy} onPress={() => choose({ kind: 'decline' })} />
-    </>)}
-    <Button label="Refresh question" disabled={busy} onPress={onRefresh} />
-  </View>;
-}
-
-function humanStatus(value: string) {
-  if (value === 'WAITING_OWNER') return 'Waiting for owner';
-  if (value === 'REQUIRES_REVIEW') return 'Needs review';
-  const clean = value.toLowerCase().replaceAll('_', ' ');
-  return clean.charAt(0).toUpperCase() + clean.slice(1);
-}
-
-const reviewStates = new Set([
-  'WAITING_OWNER', 'REQUIRES_REVIEW', 'PARTIAL', 'NEEDS_APPROVAL', 'UNKNOWN', 'MANUAL_REVIEW',
-  'RECONCILING',
-]);
-
-function DeskTab({ tab, active, disabled, onPress }: {
-  tab: Screen; active: boolean; disabled: boolean; onPress: () => void;
-}) {
-  const [focused, setFocused] = useState(false);
-  return <Pressable
-    accessibilityRole="tab" accessibilityState={{ selected: active, disabled }}
-    accessibilityLabel={tab + ' tab'} testID={'tab-' + tab.toLowerCase()}
-    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [s.tab, active && s.tabActive, focused && (active ? s.activeTabFocus : s.tabFocus),
-      pressed && s.pressed]}
-  >
-    <Text style={[s.tabText, active && s.tabChosen]}>{tab}</Text>
-  </Pressable>;
-}
-
-function FocusInput({ multiline, ...props }: TextInputProps) {
-  const [focused, setFocused] = useState(false);
-  return <TextInput
-    {...props} multiline={multiline} placeholderTextColor={C.muted}
-    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    style={[s.input, multiline && s.multiline, focused && s.inputFocus]}
-  />;
-}
-
-function VoiceSteps() {
-  const active = 1;
-  return <View style={s.steps}>
-    {['Simulate', 'Read back', 'Review draft'].map((label, i) =>
-      <View key={label} style={[s.step, i === active && s.stepActive]} accessible
-        accessibilityLabel={`Step ${i + 1} of 3: ${label}${i === active ? ', next' : ''}`}>
-        <Text style={[s.stepNumber, i === active && s.stepActiveText]}>0{i + 1}</Text>
-        <Text style={[s.stepLabel, i === active && s.stepActiveText]}>{label}</Text>
-      </View>,
-    )}
-  </View>;
-}
-
-function StatusTag({ value }: { value: string }) {
-  const confirmed = value === 'COMPLETED' || value === 'SUCCEEDED';
-  const review = reviewStates.has(value);
-  return <View style={[s.statusTag, confirmed && s.statusConfirmed, review && s.statusReview]}>
-    <Text style={[s.statusText, confirmed && s.successText, review && s.warningText]}>
-      {humanStatus(value)}
-    </Text>
-  </View>;
-}
-
-function GoalRow({ goal, disabled, onPress }: {
-  goal: Goal; disabled: boolean; onPress: () => void;
-}) {
-  const [focused, setFocused] = useState(false);
-  const title = goal.target ?? goal.intent;
-  return <Pressable
-    accessibilityRole="button" accessibilityLabel={'Open goal · ' + title + ' · ' + goal.status}
-    accessibilityHint="Opens the goal and its protected action reviews."
-    accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    style={({ pressed }) => [s.goalRow, disabled && s.disabled, focused && s.focused, pressed && s.pressed]}
-  >
-    <View style={s.grow}>
-      <Text style={s.detailTitle}>{title}</Text>
-      <Text style={s.muted}>{humanStatus(goal.intent)}</Text>
-      <StatusTag value={goal.status} />
-    </View>
-    <Text style={s.chevron} accessibilityElementsHidden importantForAccessibility="no">›</Text>
-  </Pressable>;
-}
-
-function EmptyState({ label, helper }: { label: string; helper: string }) {
-  return <View style={s.empty}>
-    <Text style={s.label}>{label}</Text>
-    <Text style={s.muted}>{helper}</Text>
-  </View>;
-}
-
-function Heading({ children }: React.PropsWithChildren) {
-  return <Text style={s.heading} accessibilityRole="header">{children}</Text>;
-}
-
-function Card({ children }: React.PropsWithChildren) {
-  return <View style={s.card}>{children}</View>;
-}
-
-function Field({ name, value }: { name: string; value: string }) {
-  return <View style={s.field}><Text style={s.label}>{name}</Text>
-    <Text selectable textBreakStrategy="simple" style={s.code}>{value}</Text></View>;
-}
-
-function Button({ label, onPress, disabled, primary, compact, testID, expanded }: {
-  label: string; onPress: () => void; disabled?: boolean; primary?: boolean;
-  compact?: boolean; testID?: string; expanded?: boolean;
-}) {
-  const [focused, setFocused] = useState(false);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, expanded }}
-    onPress={onPress} disabled={disabled} testID={testID}
-    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    style={({ pressed }) => [s.button, primary && s.primary, compact && s.compact,
-      disabled && s.disabled, focused && (primary ? s.primaryFocus : s.focused), pressed && s.pressed]}>
-    <Text style={[s.buttonText, primary && s.light, disabled && s.disabledText]}>{label}</Text>
-  </Pressable>;
-}
-
-const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: C.ink },
-  initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  top: {
-    backgroundColor: C.ink, paddingHorizontal: 18, paddingVertical: 14,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-  },
-  brand: { flexDirection: 'row', gap: 10, alignItems: 'center', flexShrink: 1 },
-  brandTile: {
-    width: 38, height: 38, borderRadius: 12, backgroundColor: '#243c64',
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#47618f',
-  },
-  mark: { color: '#c7d9ff', fontSize: 27, lineHeight: 30 },
-  brandWordmark: { flexShrink: 1 },
-  kicker: { color: '#bed0f5', fontSize: 9, letterSpacing: 1.05, fontWeight: '800' },
-  brandTitle: { color: C.white, fontSize: 25, fontWeight: '800', letterSpacing: -0.6 },
-  badge: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#253b60',
-    borderColor: '#405985', borderWidth: 1, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 5,
-  },
-  badgeDot: { height: 5, width: 5, borderRadius: 3, backgroundColor: '#a9c3ff' },
-  badgeText: { color: '#e4ecff', fontSize: 9, letterSpacing: 0.4, fontWeight: '800' },
-  tabs: { flexDirection: 'row', gap: 7, paddingHorizontal: 16, paddingBottom: 12 },
-  tab: {
-    flex: 1, minHeight: 48, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 10, borderWidth: 2, borderColor: 'transparent',
-  },
-  tabActive: { backgroundColor: '#dce8ff' },
-  tabFocus: { borderColor: '#a8bdff' },
-  activeTabFocus: { borderColor: '#20408e' },
-  tabText: { color: '#e0eaff', fontWeight: '700', fontSize: 15, textAlign: 'center' },
-  tabChosen: { color: C.ink },
-  keyboardBody: { flex: 1, backgroundColor: C.paper },
-  main: { flex: 1, backgroundColor: C.paper },
-  content: { padding: 16, paddingBottom: 30, width: '100%', maxWidth: 650, alignSelf: 'center' },
-  scope: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 13,
-    backgroundColor: '#e7edf8', borderRadius: 12, padding: 8, paddingLeft: 10,
-  },
-  projectTile: {
-    width: 31, height: 31, borderRadius: 8, backgroundColor: C.white,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  projectMark: { color: C.blue, fontSize: 18, fontWeight: '800' },
-  scopeName: { color: C.ink, fontWeight: '800', fontSize: 16, marginTop: 1 },
-  grow: { flex: 1 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  card: {
-    backgroundColor: C.white, borderColor: C.border, borderWidth: 1, borderRadius: 16,
-    padding: 14, gap: 10,
-  },
-  voiceLead: { backgroundColor: C.deep, borderRadius: 12, padding: 12, gap: 5 },
-  voiceHeading: { color: C.white },
-  voiceOverline: { color: '#b8cdf6' },
-  voiceCopy: { color: '#e3edff', fontSize: 14, lineHeight: 19 },
-  voiceBoundary: {
-    color: C.muted, backgroundColor: '#f4f7fc', padding: 10, borderRadius: 8, fontSize: 13, lineHeight: 18,
-  },
-  steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  step: {
-    flex: 1, minWidth: 89, paddingVertical: 7, paddingHorizontal: 8, gap: 2,
-    borderColor: '#d8e1f0', borderWidth: 1, borderRadius: 9, backgroundColor: '#f7faff',
-  },
-  stepActive: { borderColor: '#9fb7f0', backgroundColor: C.paleBlue },
-  stepNumber: { color: C.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
-  stepLabel: { color: C.ink, fontSize: 12, fontWeight: '700' },
-  stepActiveText: { color: '#20408e' },
-  inset: { backgroundColor: '#f7faff', padding: 12, borderRadius: 10, gap: 9, borderWidth: 1, borderColor: C.border },
-  heading: { color: C.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.55 },
-  detailTitle: { color: C.ink, fontSize: 17, fontWeight: '800', letterSpacing: -0.22 },
-  overline: { color: C.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.15 },
-  body: { color: C.ink, fontSize: 15, lineHeight: 21 },
-  muted: { color: C.muted, fontSize: 13, lineHeight: 19 },
-  light: { color: C.white },
-  label: { color: C.ink, fontWeight: '800', fontSize: 14 },
-  code: { color: C.ink, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' },
-  field: {
-    backgroundColor: '#f5f8fe', borderColor: '#d8e2f0', borderWidth: 1,
-    borderRadius: 8, gap: 3, padding: 9,
-  },
-  input: {
-    color: C.ink, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15, borderWidth: 2,
-    borderColor: '#8ca0bc', borderRadius: 9, minHeight: 49, backgroundColor: '#fbfdff',
-  },
-  inputFocus: { borderColor: C.blue, backgroundColor: C.white },
-  multiline: { minHeight: 76, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
-  warning: {
-    padding: 10, backgroundColor: C.warm, borderColor: '#eac88f', borderWidth: 1, borderRadius: 9,
-    marginBottom: 3, gap: 4,
-  },
-  warningHeading: { color: C.amber, fontWeight: '800', fontSize: 16 },
-  warningText: { color: C.amber, fontWeight: '700', fontSize: 13, lineHeight: 18 },
-  info: { padding: 10, backgroundColor: C.paleBlue, borderRadius: 9, marginBottom: 4 },
-  infoText: { color: '#20408e', fontWeight: '700', fontSize: 13, lineHeight: 18 },
-  busyDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.blue },
-  successText: { color: C.green, fontWeight: '700', fontSize: 13, lineHeight: 18 },
-  goalSummary: { backgroundColor: '#edf3fc', borderRadius: 9, gap: 5, padding: 11 },
-  goalRow: {
-    flexDirection: 'row', minHeight: 76, alignItems: 'center', gap: 9, backgroundColor: '#f8faff',
-    borderColor: C.border, borderWidth: 2, borderRadius: 10, padding: 10,
-  },
-  statusTag: {
-    alignSelf: 'flex-start', backgroundColor: C.paleBlue, borderRadius: 6,
-    paddingHorizontal: 6, paddingVertical: 3, marginTop: 4,
-  },
-  statusConfirmed: { backgroundColor: C.paleGreen },
-  statusReview: { backgroundColor: C.warm },
-  statusText: { color: '#20408e', fontWeight: '800', fontSize: 11 },
-  chevron: { color: C.blue, fontSize: 27, lineHeight: 30 },
-  receiptBand: {
-    gap: 4, padding: 10, borderLeftWidth: 3, borderLeftColor: '#9bb1d8', backgroundColor: '#edf3fc',
-    borderRadius: 8,
-  },
-  empty: { backgroundColor: '#f4f7fc', borderRadius: 9, gap: 4, padding: 11 },
-  footer: { color: C.muted, fontSize: 12, marginTop: 12 },
-  button: {
-    minHeight: 48, paddingVertical: 9, paddingHorizontal: 11, borderWidth: 2,
-    borderColor: '#9badc7', borderRadius: 9, alignItems: 'center', justifyContent: 'center',
-  },
-  primary: { backgroundColor: C.blue, borderColor: C.blue },
-  compact: { alignSelf: 'flex-start' },
-  buttonText: { color: C.ink, fontSize: 14, fontWeight: '800', textAlign: 'center' },
-  disabled: { backgroundColor: '#e8edf7', borderColor: '#c4cfe2' },
-  disabledText: { color: '#4b5f7e' },
-  focused: { borderColor: '#244894', backgroundColor: '#e9f0ff' },
-  primaryFocus: { borderColor: '#9bb5ff', backgroundColor: C.ink },
-  pressed: { opacity: 0.8 },
-});

@@ -17,6 +17,7 @@ _MIGRATIONS = tuple(
         "0002_statistics.sql",
         "0003_snapshots.sql",
         "0004_shadow_registry.sql",
+        "0005_release_lineage.sql",
     )
 )
 _SERVICE_ROLES = ("child_ingest", "child_snapshot_writer", "child_advice_reader")

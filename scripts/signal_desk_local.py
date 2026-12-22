@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TypedDict
 from uuid import uuid4
 
-from local_env import LOCAL_KEYS, create
+from local_env import ADDABLE_KEYS, LOCAL_KEYS, create
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = Path.home() / ".local/state/buddy-child-ai/signal-desk"
@@ -102,10 +102,10 @@ def credentials_path(directory: Path) -> Path:
     return selected
 
 
-def complete_credentials(path: Path) -> bool:
+def missing_credentials(path: Path) -> set[str]:
     """Accept only the generator's canonical format for the managed keys."""
     if not path.exists():
-        return False
+        return set(LOCAL_KEYS)
     try:
         contents = path.read_text(encoding="utf-8")
     except UnicodeError:
@@ -118,12 +118,20 @@ def complete_credentials(path: Path) -> bool:
         if key in seen or not re.fullmatch(key + "=[0-9a-f]{64}", line):
             raise ValueError("invalid fixture credential file; restore the original file")
         seen.add(key)
-    return len(seen) == len(LOCAL_KEYS)
+    return set(LOCAL_KEYS) - seen
+
+
+def complete_credentials(path: Path) -> bool:
+    return not missing_credentials(path)
 
 
 def prepare_credentials(path: Path, desk: Desk, env: dict[str, str]) -> None:
     """Never mint replacement secrets for a fixture that still owns Docker volumes."""
-    if not complete_credentials(path):
+    missing = missing_credentials(path)
+    if missing and missing <= ADDABLE_KEYS:
+        # An upgrade of an otherwise intact installation. Existing lines are not changed.
+        create(path)
+    elif missing:
         try:
             owned = subprocess.check_output(
                 [
@@ -146,8 +154,8 @@ def prepare_credentials(path: Path, desk: Desk, env: dict[str, str]) -> None:
         if owned.strip():
             raise ValueError("fixture volumes exist; restore the original credential file")
         create(path)
-        if not complete_credentials(path):
-            raise ValueError("incomplete fixture credential file; restore the original file")
+    if missing and not complete_credentials(path):
+        raise ValueError("incomplete fixture credential file; restore the original file")
 
 
 def clean_env(desk: Desk) -> dict[str, str]:

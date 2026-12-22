@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { ApiError, type OwnerApi } from "./api";
+import { FEED_LIMIT, appendOlder, mergeLatest } from "./logic";
 import { routeHref, type Navigate, type OwnerRoute } from "./navigation";
 
 type NotificationPage = Awaited<ReturnType<OwnerApi["notifications"]>>;
@@ -102,8 +103,7 @@ function clearScope(error: unknown) {
 export default function Notifications({ api, project, navigate }: {
   api: OwnerApi; project: { id: string; name: string }; navigate: Navigate;
 }) {
-  const [latest, setLatest] = useState<NotificationPage | null>(null);
-  const [older, setOlder] = useState<NotificationPage | null>(null);
+  const [feed, setFeed] = useState<NotificationPage | null>(null);
   const [fetchedAt, setFetchedAt] = useState("");
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
@@ -121,13 +121,13 @@ export default function Notifications({ api, project, navigate }: {
     try {
       const next = await api.notifications(project.id, undefined, controller.signal);
       if (!controller.signal.aborted) {
-        setLatest(next);
+        setFeed(held => mergeLatest(held, next));
         setFetchedAt(new Date().toISOString());
         setProblem("");
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        if (clearScope(error)) { setLatest(null); setOlder(null); setFetchedAt(""); }
+        if (clearScope(error)) { setFeed(null); setFetchedAt(""); }
         setProblem(clearScope(error)
           ? "This notification feed is no longer authorized. Check your project or sign in again."
           : "The server could not refresh notifications. Any entries below are from the last successful check.");
@@ -154,21 +154,22 @@ export default function Notifications({ api, project, navigate }: {
     };
   }, [refresh]);
 
-  const cursor = older ? older.next_cursor : latest?.next_cursor;
+  const cursor = feed?.next_cursor;
+  const full = (feed?.items.length ?? 0) >= FEED_LIMIT;
   async function loadMore() {
-    if (!cursor || pageRequest.current) return;
+    if (!cursor || full || pageRequest.current) return;
     const controller = new AbortController();
     pageRequest.current = controller;
     setPaging(true);
     try {
       const next = await api.notifications(project.id, cursor, controller.signal);
       if (!controller.signal.aborted) {
-        setOlder(old => ({ items: [...(old?.items ?? []), ...next.items], next_cursor: next.next_cursor }));
+        setFeed(held => appendOlder(held, cursor, next));
         setProblem("");
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        if (clearScope(error)) { setLatest(null); setOlder(null); setFetchedAt(""); }
+        if (clearScope(error)) { setFeed(null); setFetchedAt(""); }
         setProblem("Could not load older notifications. Try again if the project is still available.");
       }
     } finally {
@@ -192,17 +193,13 @@ export default function Notifications({ api, project, navigate }: {
       }
       if (!controller.signal.aborted) {
         // The scoped server receipt updates the notification only; keep the result page in view.
-        const mergeRead = (page: NotificationPage | null): NotificationPage | null => page
-          ? { ...page, items: page.items.map(entry => entry.notification_id === id ? item : entry) }
-          : null;
         confirmed();
-        setLatest(mergeRead);
-        setOlder(mergeRead);
+        setFeed(held => held && { ...held, items: held.items.map(entry => entry.notification_id === id ? item : entry) });
         setProblem("");
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        if (clearScope(error)) { setLatest(null); setOlder(null); setFetchedAt(""); }
+        if (clearScope(error)) { setFeed(null); setFetchedAt(""); }
         setProblem("Read acknowledgement not confirmed. Refresh the feed before trying again.");
       }
     } finally {
@@ -211,9 +208,7 @@ export default function Notifications({ api, project, navigate }: {
     }
   }
 
-  const rows = [...new Map([...(older?.items ?? []), ...(latest?.items ?? [])]
-    .map(item => [item.notification_id, item])).values()]
-    .sort((a, b) => a.priority.localeCompare(b.priority) || b.created_at.localeCompare(a.created_at));
+  const rows = feed?.items ?? [];
   return <section className="screen" aria-labelledby="notifications-title">
     <header className="screen-head">
       <p className="eyebrow">Project communications</p>
@@ -229,13 +224,14 @@ export default function Notifications({ api, project, navigate }: {
         {pending ? "Refreshing…" : "Refresh notifications"}
       </button>
     </div>
-    {!latest && !problem ? <div className="panel empty" aria-busy="true" role="status"><p>Loading notifications from the server…</p></div>
-      : latest && !rows.length ? <div className="panel empty"><h2>No notifications yet</h2><p>Owner decisions, workflow outcomes, and progress updates appear here when recorded.</p></div>
+    {!feed && !problem ? <div className="panel empty" aria-busy="true" role="status"><p>Loading notifications from the server…</p></div>
+      : feed && !rows.length ? <div className="panel empty"><h2>No notifications yet</h2><p>Owner decisions, workflow outcomes, and progress updates appear here when recorded.</p></div>
       : rows.length > 0 ? <ul className="data-list" aria-label="Notifications by priority">
         {rows.map(item => <NotificationRow key={item.notification_id} item={item}
           busy={reading === item.notification_id} onRead={confirmed => void read(item.notification_id, confirmed)} navigate={navigate} />)}
       </ul> : null}
-    {cursor && <button type="button" className="btn" onClick={() => void loadMore()} disabled={paging}>
+    {cursor && full && <p className="provenance">Showing the first {FEED_LIMIT} notifications. Older entries are not listed here.</p>}
+    {cursor && !full && <button type="button" className="btn" onClick={() => void loadMore()} disabled={paging}>
       {paging ? "Loading older notifications…" : "Load older notifications"}
     </button>}
   </section>;

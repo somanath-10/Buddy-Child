@@ -75,6 +75,30 @@ class ConversationRepository:
             {"p": project_id, "a": actor_id, "id": draft_id, "code": code},
         )
 
+    async def release_draft_claim(self, project_id: UUID, actor_id: UUID, draft_id: UUID) -> None:
+        """Forget a claim whose model call was never dispatched, so its key stays usable."""
+        await self._connection.execute(
+            text("SELECT conversation.release_draft_claim(:p, :a, :id)"),
+            {"p": project_id, "a": actor_id, "id": draft_id},
+        )
+
+    async def list_drafts(
+        self, project_id: UUID, actor_id: UUID, limit: int, cursor: UUID | None
+    ) -> list[IntentDraft]:
+        # An unknown or foreign cursor resolves to no row, which yields an empty page.
+        rows = await self._connection.execute(
+            text(f"""
+            SELECT {COLUMNS} FROM conversation.intent_drafts
+            WHERE project_id=:p AND actor_id=:a
+              AND (CAST(:cursor AS uuid) IS NULL OR (created_at,id) < (
+                  SELECT c.created_at,c.id FROM conversation.intent_drafts c
+                  WHERE c.id=:cursor AND c.project_id=:p AND c.actor_id=:a))
+            ORDER BY created_at DESC, id DESC LIMIT :limit
+            """),
+            {"p": project_id, "a": actor_id, "limit": limit, "cursor": cursor},
+        )
+        return [IntentDraft.model_validate(dict(row)) for row in rows.mappings()]
+
     async def conversation_exists(self, project_id: UUID, actor_id: UUID, cid: UUID) -> bool:
         result = await self._connection.execute(
             text(

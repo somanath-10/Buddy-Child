@@ -19,17 +19,16 @@ BUDDY_DEV_FIXTURES=true BUDDY_SHADOW_OBSERVER=true docker compose -f infrastruct
 
 The unseeded stack should safely abstain. Fixture authentication is required to use the owner view; the internal advice service is never published on the host. Only a reviewed operator can publish a snapshot
 for an explicitly authorized opaque synthetic stream. Publication is not automatic. The
-snapshot command takes an expected generation so a concurrent publication cannot silently
-overwrite the active version. Start a new local stack at generation zero:
+snapshot command only stages a model for review; it cannot activate or roll one back:
 
 ~~~sh
 docker compose -f infrastructure/compose/compose.yml \
   --env-file "$local_dir/local.env" -p "$stack_name" \
   --profile shadow-admin run --rm child-snapshot \
-  --stream "$approved_fixture_stream" --expected-generation 0
+  --stage --stream "$approved_fixture_stream"
 ~~~
 
-On a checkout upgraded to P11, this command stages a snapshot only; activation requires an independent reviewed release. See the [snapshot publication and rollback runbook](P10-Snapshot.md). Snapshots have exact stream watermarks, data and manifest digests, and a separately observed
+Activation requires an independent reviewed release. See the [snapshot publication and rollback runbook](P10-Snapshot.md). Snapshots have exact stream watermarks, data and manifest digests, and a separately observed
 committed availability time. A snapshot first available after a decision cannot be used for
 prospective evaluation, even if it contains a backdated event. The owner-only
 `GET /api/v1/goals/{goal_id}/learning?project_id=...` view shows diagnostics after

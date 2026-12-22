@@ -13,7 +13,7 @@ from buddy.conversation.schemas import StrictDTO
 _CREDENTIAL = re.compile(
     r"""(?ix)
     (?:\b|_)(?:api[ _-]?key|password|passwd|secret|(?:access|auth|refresh|session|private|client|api)
-    [ _-]?(?:key|secret|token)|token|authorization|cookie|credential)\b["']?\s*(?:[:=]|$)
+    [ _-]?(?:key|secret|token)|token|authorization|cookie|credential)\b["']?\s*[:=]
     |\bbearer\s+\S+|\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[a-z0-9_-]{6,}
     |\b(?:akia|asia)[a-z0-9]{16}\b|\beyJ[\w-]+\.[\w-]+\.[\w-]+
     |-----BEGIN [A-Z ]*PRIVATE KEY-----|\b[a-z]{2,16}://[^/\s]+:[^/\s]+@
@@ -21,8 +21,18 @@ _CREDENTIAL = re.compile(
 )
 
 
+# A topic names what the content is, so a credential name there marks the content itself.
+_CREDENTIAL_TOPIC = re.compile(
+    r"(?:^|[_.-])(?:api[_-]?key|password|passwd|secret|(?:access|auth|refresh|session|private"
+    r"|client|api)[_-]?(?:key|secret|token)|token|authorization|cookie|credential)$"
+)
+# Joiners are part of emoji sequences and of Persian and Indic spelling.
+_JOINERS = str.maketrans("", "", "\u200c\u200d")
+
+
 def safe_text(value: str) -> str:
-    normalized = unicodedata.normalize("NFKC", value)
+    # Drop joiners before the checks, so that they cannot split a credential name.
+    normalized = unicodedata.normalize("NFKC", value).translate(_JOINERS)
     if (
         not normalized.strip()
         or any(unicodedata.category(c).startswith("C") and c not in "\n\t\r" for c in normalized)
@@ -32,8 +42,14 @@ def safe_text(value: str) -> str:
     return value
 
 
+def safe_topic(value: str) -> str:
+    if _CREDENTIAL_TOPIC.search(value):
+        raise ValueError("Topic not eligible for memory")
+    return safe_text(value)
+
+
 Topic = Annotated[
-    str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$"), AfterValidator(safe_text)
+    str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$"), AfterValidator(safe_topic)
 ]
 Content = Annotated[
     str,

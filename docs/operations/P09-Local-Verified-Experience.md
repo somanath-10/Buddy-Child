@@ -67,3 +67,12 @@ Buddy and must be handled as restricted operational metadata.
 Use `docker compose ... --profile learning stop child-pull` to pause the learner while
 checking backlog, then start it again. When cleaning up a smoke run, target only its unique
 Compose project. Do not use `down --volumes` on a project that contains data you want to retain.
+
+## Failed attempts
+
+An attempt is labelled `failure` only when Verification launches the sandbox itself and sees
+the pinned test fail before and after the change. A failure reported by the runner is a claim
+that earns that second launch, never a label. Timeouts, launcher errors, unexpected exit codes
+and a failure of the known correct change are recorded as `excluded`. The default
+fixture always writes the correct change. To exercise the failure path, compose the worker
+with `DockerSandbox.build(wrong_change=True)`: the Builder then makes one fixed wrong edit.

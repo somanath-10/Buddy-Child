@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from buddy.audit.repository import append_audit
 from buddy.conversation.routes import install_conversation
 from buddy.gateway.errors import ErrorBody, error_response
-from buddy.gateway.limits import RateLimit, RequestRejected, bounded_json_body
+from buddy.gateway.failures import is_transient, log_failure
+from buddy.gateway.limits import RateLimit, RequestRejected, bounded_json_body, source_key
 from buddy.gateway.settings import Settings
 from buddy.goals.routes import install_goals
 from buddy.identity.repository import IdentityRepository, ProjectSummary, ScopeDenied
@@ -77,6 +78,7 @@ def install_access(
         RateLimit(settings.request_limit_per_minute),
         RateLimit(settings.actor_limit_per_minute),
     )
+    proxies = settings.proxy_networks
     bearer = HTTPBearer(auto_error=False)
     webhook = WebhookIngress(ingress_key)
     admission = AdmissionService(engine)
@@ -90,10 +92,22 @@ def install_access(
         headers = {"WWW-Authenticate": "Bearer"} if error.status == 401 else None
         if error.status == 429:
             headers = {"Retry-After": "60"}
-        return error_response(request, error.status, error.code, error.message, headers=headers)
+        return error_response(
+            request,
+            error.status,
+            error.code,
+            error.message,
+            retryable=error.retryable,
+            headers=headers,
+        )
 
     @app.exception_handler(SQLAlchemyError)
-    async def unavailable(request: Request, _: SQLAlchemyError) -> JSONResponse:
+    async def unavailable(request: Request, error: SQLAlchemyError) -> JSONResponse:
+        log_failure("database_error", request, error)
+        if not is_transient(error):
+            return error_response(
+                request, 500, "INTERNAL_ERROR", "The request could not be completed."
+            )
         return error_response(
             request,
             503,
@@ -103,9 +117,8 @@ def install_access(
         )
 
     async def request_limits(request: Request) -> None:
-        # Uvicorn ignores forwarding headers. The edge limits its own immediate peer.
-        peer = request.client.host if request.client else "unknown"
-        if not source_limit.allow(peer):
+        # Uvicorn ignores forwarding headers. Only a configured proxy peer may name its client.
+        if not source_limit.allow(source_key(request, proxies)):
             raise RequestRejected(429, "RATE_LIMITED", "Request rate exceeded.")
         origins = request.headers.getlist("origin")
         if origins and origins != [settings.allowed_origin]:
@@ -296,7 +309,9 @@ def install_access(
 
     if fixture_surface != "p01":
         model = ModelGateway(engine)
-        install_conversation(router, engine, current_actor, model)
+        install_conversation(
+            router, engine, current_actor, model, list_drafts=fixture_surface == "current"
+        )
         install_suggestions(router, engine, current_actor, model)
         if fixture_surface not in ("p01", "p02"):
             install_goals(

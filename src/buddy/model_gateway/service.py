@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from buddy.model_gateway.budgets import (
     MAX_PROVIDER_TIMEOUT_SECONDS,
     BudgetDenied,
+    CapacityBusy,
     UsageLedger,
     project_budget_from_env,
 )
@@ -20,6 +21,8 @@ from integrations.model_providers.fake_provider_b import FakeProviderB
 MAX_INPUT = 16_384
 MAX_OUTPUT = 1024
 MAX_ATTEMPTS = 3
+# Raised only when no provider was called, so the same request may be retried.
+CAPACITY_BUSY = "MODEL_CAPACITY_BUSY"
 
 
 class GatewayError(Exception):
@@ -92,6 +95,7 @@ class ModelGateway:
         # UTF-8 bytes conservatively bound token units for the deterministic adapters.
         fallback_idx = 0
         repair = False
+        dispatched_failure: str | None = None
         deadline = monotonic() + self.timeout * 2
         for attempt in range(MAX_ATTEMPTS):
             profile = route[fallback_idx]
@@ -111,6 +115,8 @@ class ModelGateway:
                 )
             except BudgetDenied as error:
                 raise GatewayError("MODEL_BUDGET_DENIED") from error
+            except CapacityBusy as error:
+                raise GatewayError(dispatched_failure or CAPACITY_BUSY) from error
             started = monotonic()
 
             def elapsed(start: float = started) -> int:
@@ -134,10 +140,9 @@ class ModelGateway:
                     elapsed(),
                     None if timed_out else 0,
                 )
+                dispatched_failure = "MODEL_TIMEOUT" if timed_out else "MODEL_RATE_LIMITED"
                 if fallback_idx + 1 >= len(route) or attempt + 1 >= MAX_ATTEMPTS:
-                    raise GatewayError(
-                        "MODEL_TIMEOUT" if timed_out else "MODEL_RATE_LIMITED"
-                    ) from None
+                    raise GatewayError(dispatched_failure) from None
                 fallback_idx += 1
                 await asyncio.sleep(min(0.05, max(0, deadline - monotonic())))
                 continue
@@ -172,6 +177,7 @@ class ModelGateway:
                 # A fixture turn permits precisely one model call, even on invalid output.
                 if purpose in ("builder", "reviewer") or repair or attempt + 1 >= MAX_ATTEMPTS:
                     raise GatewayError("MODEL_OUTPUT_INVALID") from None
+                dispatched_failure = "MODEL_OUTPUT_INVALID"
                 repair = True
                 continue
             await self._settle(

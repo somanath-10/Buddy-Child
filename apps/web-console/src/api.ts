@@ -75,6 +75,12 @@ export type ActionReceipt = {
   state: "NOT_STARTED" | "RESERVED" | "EXECUTING" | "SUCCEEDED" | "FAILED_DEFINITE" | "UNKNOWN" | "RECONCILING" | "MANUAL_REVIEW";
   receipt_digest: string | null; attempt_no: number | null; updated_at: string | null;
 };
+const RELEASE_STATES = ["UNAVAILABLE", "WAITING", "AVAILABLE", "AUTHORIZED", "RELEASED"] as const;
+// Frees a stuck target only. It never approves a send or says what the effect was.
+export type TargetRelease = {
+  action_id: string; action_hash: string; state: (typeof RELEASE_STATES)[number];
+  attempt_no: number | null; available_at: string | null; expires_at: string | null;
+};
 export type Artifact = {
   artifact_id: string; project_id: string; sha256: string; revision: number; size_bytes: number;
   content_type: string; catalog: string; encryption_mode: string; retained_until: string;
@@ -109,7 +115,8 @@ export type Notification = {
 export type Audit = { id: string; goal_id: string; event: string; result: string; occurred_at: string };
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly code: string, message?: string) {
+  constructor(public readonly status: number, public readonly code: string, message?: string,
+    public readonly retryAfterMs?: number) {
     super(message || code);
     this.name = "ApiError";
   }
@@ -265,6 +272,13 @@ function validExecutionReceipt(value: unknown, id: string): value is ActionRecei
     && (value.state === "SUCCEEDED" ? matches(value.receipt_digest, DIGEST) : value.receipt_digest === null);
 }
 
+function validRelease(value: unknown, id: string): value is TargetRelease {
+  return plainObject(value) && Object.keys(value).length === 6 && sameId(value.action_id, id)
+    && matches(value.action_hash, DIGEST) && RELEASE_STATES.some(state => state === value.state)
+    && (value.attempt_no === null ? value.state === "UNAVAILABLE" : integerBetween(value.attempt_no, 3))
+    && [value.available_at, value.expires_at].every(time => time === null || zonedTimestamp(time));
+}
+
 function isDecisionReceipt(value: unknown, id: string, approvalId: string, state: DecisionReceipt["state"], version: number): value is DecisionReceipt {
   return plainObject(value) && Object.keys(value).length === 4 && sameId(value.action_id, id)
     && sameId(value.approval_id, approvalId) && value.state === state && value.version === version;
@@ -299,7 +313,7 @@ function readJson(raw: Uint8Array): unknown {
   try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
   catch { throw new ApiError(502, "INVALID_RESPONSE"); }
 }
-type RequestOptions = { method?: "POST" | "PATCH"; body?: object; key?: string; signal?: AbortSignal; status?: number };
+type RequestOptions = { method?: "POST" | "PATCH"; body?: object; key?: string; signal?: AbortSignal; status?: number; urgent?: boolean };
 
 export class OwnerApi {
   #token: string | null;
@@ -328,9 +342,10 @@ export class OwnerApi {
   async #response(path: string, options: RequestOptions): Promise<Response> {
     if (this.#token === null) throw new ApiError(401, "OWNER_SESSION_ENDED");
     const method = options.method ?? "GET";
-    if (method === "GET" && performance.now() < this.#readRetryAfter) {
-      throw new ApiError(429, "READ_COOLDOWN");
-    }
+    // Background reads wait out a rate limit. The few reads that re-check a decision the owner just
+    // confirmed still go to the server, which applies its own limit.
+    const wait = this.#readRetryAfter - performance.now();
+    if (method === "GET" && !options.urgent && wait > 0) throw new ApiError(429, "READ_COOLDOWN", undefined, wait);
     const headers: Record<string, string> = { Authorization: "Bearer " + this.#token, Accept: "application/json, application/octet-stream" };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (options.key !== undefined) headers["Idempotency-Key"] = options.key;
@@ -371,7 +386,8 @@ export class OwnerApi {
       } catch { /* Never reflect a response body into the interface. */ }
       const mime = response.headers.get("Content-Type")?.split(";", 1)[0].trim().toLowerCase();
       if (response.status === 403 && code === "IDENTITY_DENIED" && mime === "application/json") this.#expireSession(options.signal);
-      throw new ApiError(response.status, code);
+      throw new ApiError(response.status, code, undefined, response.status === 429 && method === "GET"
+        ? Math.max(0, this.#readRetryAfter - performance.now()) : undefined);
     }
     return response;
   }
@@ -396,7 +412,7 @@ export class OwnerApi {
     }
   }
 
-  me(signal?: AbortSignal) { return this.#json<{ actor_id: string }>("/me", { signal }); }
+  me(signal?: AbortSignal, urgent = false) { return this.#json<{ actor_id: string }>("/me", { signal, urgent }); }
   projects(cursor?: string, signal?: AbortSignal) {
     const params = new URLSearchParams({ limit: "20" });
     if (cursor !== undefined) params.set("cursor", segment(cursor));
@@ -442,8 +458,8 @@ export class OwnerApi {
   goals(project: string, cursor?: string, signal?: AbortSignal) {
     return this.#json<Page<Goal>>(scoped("/goals", project, page(cursor)), { signal });
   }
-  goal(project: string, id: string, signal?: AbortSignal) {
-    return this.#json<Goal>(scoped("/goals/" + segment(id), project), { signal });
+  goal(project: string, id: string, signal?: AbortSignal, urgent = false) {
+    return this.#json<Goal>(scoped("/goals/" + segment(id), project), { signal, urgent });
   }
   workflow(project: string, id: string, signal?: AbortSignal) {
     return this.#json<Workflow>(scoped("/goals/" + segment(id) + "/workflow", project), { signal });
@@ -468,21 +484,21 @@ export class OwnerApi {
     }
     return { items: value.items };
   }
-  async question(project: string, id: string, signal?: AbortSignal): Promise<Question> {
-    const value = await this.#json<unknown>(scoped("/questions/" + segment(id), project), { signal });
+  async question(project: string, id: string, signal?: AbortSignal, urgent = false): Promise<Question> {
+    const value = await this.#json<unknown>(scoped("/questions/" + segment(id), project), { signal, urgent });
     if (!validQuestion(value, project, id)) throw new ApiError(502, "QUESTION_PREVIEW_UNVERIFIED");
     return value;
   }
   async answer(project: string, id: string, shown: Question, reply: QuestionReply, key: string): Promise<AnswerReceipt> {
     const changed = () => new ApiError(409, "QUESTION_SCOPE_CHANGED");
     if (!validQuestion(shown, project, id) || shown.state !== "OPEN") throw changed();
-    const current = await this.question(project, id);
+    const current = await this.question(project, id, undefined, true);
     if (current.state !== "OPEN" || !sameQuestion(shown, current)) throw changed();
 
     let answer: object;
     if (reply.kind === "decline") answer = { response_kind: "decline" };
     else if (reply.kind === "reaffirm" && current.kind === "clarification") {
-      const goal = await this.goal(project, current.goal_id);
+      const goal = await this.goal(project, current.goal_id, undefined, true);
       if (!plainObject(goal) || !sameId(goal.id, current.goal_id) || !sameId(goal.project_id, project)
         || !matches(goal.draft_id, UUID)) throw changed();
       answer = { response_kind: "answer", answer_ref: "draft:" + goal.draft_id };
@@ -511,8 +527,8 @@ export class OwnerApi {
   actions(project: string, goal: string, signal?: AbortSignal) {
     return this.#json<{ items: ActionSummary[] }>(scoped("/goals/" + segment(goal) + "/actions", project), { signal });
   }
-  async action(project: string, id: string, signal?: AbortSignal): Promise<ActionPreview> {
-    const preview = await this.#json<unknown>(scoped("/actions/" + segment(id), project), { signal });
+  async action(project: string, id: string, signal?: AbortSignal, urgent = false): Promise<ActionPreview> {
+    const preview = await this.#json<unknown>(scoped("/actions/" + segment(id), project), { signal, urgent });
     if (!validActionPreview(preview, project, id) || !await matchesActionHash(preview)) {
       throw new ApiError(502, "ACTION_PREVIEW_UNVERIFIED");
     }
@@ -550,6 +566,32 @@ export class OwnerApi {
       throw new ApiError(502, "ACTION_DECISION_UNCONFIRMED");
     }
     return receipt;
+  }
+  async targetRelease(project: string, id: string, signal?: AbortSignal): Promise<TargetRelease> {
+    const value = await this.#json<unknown>(scoped("/actions/" + segment(id) + "/release", project), { signal });
+    if (!validRelease(value, id)) throw new ApiError(502, "TARGET_RELEASE_UNCONFIRMED");
+    return value;
+  }
+  async releaseTarget(project: string, preview: ActionPreview, shown: TargetRelease, key: string, releaseId: string): Promise<TargetRelease> {
+    const id = preview.action.action_id;
+    if (shown.state !== "AVAILABLE" || !sameId(shown.action_id, id) || shown.action_hash !== preview.action_hash
+      || preview.action.project_id !== project) throw new ApiError(409, "ACTION_SCOPE_CHANGED");
+    let value: unknown;
+    try {
+      value = await this.#json<unknown>(scoped("/actions/" + segment(id) + "/release", project), {
+        method: "POST", key, body: {
+          schema_version: 2, release_id: segment(releaseId), action_id: id, action_hash: shown.action_hash,
+          project_id: project, actor_scope_id: preview.action.actor_scope_id, attempt_no: shown.attempt_no,
+          confirmation: "checked_target_manually",
+        },
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 502) throw new ApiError(502, "TARGET_RELEASE_UNCONFIRMED");
+      throw error;
+    }
+    if (!validRelease(value, id) || value.action_hash !== shown.action_hash || value.attempt_no !== shown.attempt_no
+      || !["AUTHORIZED", "RELEASED"].includes(value.state)) throw new ApiError(502, "TARGET_RELEASE_UNCONFIRMED");
+    return value;
   }
   artifacts(project: string, goal: string, signal?: AbortSignal) {
     return this.#json<string[]>(scoped("/goals/" + segment(goal) + "/artifacts", project), { signal });

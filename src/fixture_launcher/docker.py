@@ -18,7 +18,7 @@ from common.strict_json import decode_json
 _BASE = "python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2"
 _CONTEXT = Path(__file__).resolve().parents[2] / "infrastructure" / "sandbox-images"
 _FILES = ("Dockerfile", "fixture-readme.txt", "calc.py", "checks.py", "fixture.py", "solved.py")
-_SOURCE = "dd7a4fea277e1e4258b583d6c81988a0d0f0bac26a979a3a73778c6c6d402822"
+_SOURCE = "64d528addb0bcf4de03bbe19d7f6da48b932413c3e53c1a6749beb6b07754919"
 _PROFILE = "org.buddy.p06.calc"
 _HASH = re.compile("[a-f0-9]{64}")
 SANDBOX_SLOTS = 4
@@ -141,7 +141,7 @@ def _report(spec: RunTaskSpec, raw: bytes) -> SandboxReport:
             baseline_exit_code=obj["baseline"],
             post_exit_code=obj["post"],
         )
-        report.validate(spec)
+        report.validate_reported(spec)
         return report
     except (AttributeError, RecursionError, TypeError, ValueError):
         raise SandboxError("FIXTURE_UNTRUSTED_OUTPUT") from None
@@ -152,12 +152,15 @@ class DockerSandbox:
 
     _digest: str
 
-    def __init__(self) -> None:
+    def __init__(self, *, wrong_change: bool = False) -> None:
+        # Host-only composition choice: the Builder makes one fixed wrong edit. It is never
+        # part of a spec, a model proposal or a request, and it cannot produce a pass.
+        self._wrong_change = wrong_change
         # One host fixture worker owns this launcher. Not a multi-host quota.
         self._slots = asyncio.BoundedSemaphore(SANDBOX_SLOTS)
 
     @classmethod
-    async def build(cls) -> Self:
+    async def build(cls, *, wrong_change: bool = False) -> Self:
         data = _context()
         # Require local base presence; runtime never pulls images or installs packages.
         await _engine("image", "inspect", "--format", "{{.Id}}", _BASE)
@@ -167,7 +170,7 @@ class DockerSandbox:
         digest = raw.decode("ascii").strip().removeprefix("sha256:")
         if not _HASH.fullmatch(digest):
             raise SandboxError("FIXTURE_IMAGE_INVALID")
-        instance = cls()
+        instance = cls(wrong_change=wrong_change)
         instance._digest = digest
         return instance
 
@@ -215,7 +218,8 @@ class DockerSandbox:
         builder = spec.role == "Builder"
         if check is not None and (type(check) is not _Check or not builder):
             raise SandboxError("FIXTURE_UNKNOWN_OPERATION")
-        operation = check.value if check else ("builder" if builder else "reviewer")
+        change = "wrong-change" if self._wrong_change else "builder"
+        operation = check.value if check else (change if builder else "reviewer")
         workspace = (
             (
                 "--tmpfs=/scratch:rw,noexec,nosuid,nodev,size=16m,nr_inodes=128,uid=65532,gid=65532,mode=0700",

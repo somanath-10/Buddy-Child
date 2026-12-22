@@ -140,11 +140,16 @@ class Relay:
         return await self._deliver(claim) if claim else None
 
     async def redrive_exhausted(self, command_id: UUID) -> str:
-        """One operator request, one exact exhausted command, no retry loop."""
+        """One operator request, one exact exhausted command, one attempt. Repeatable."""
         if not isinstance(command_id, UUID):
             raise ValueError("an exact command UUID is required")
         claim = await claim_one(self.engine, redrive=command_id)
         return await self._deliver(claim) if claim else "NOT_ELIGIBLE"
+
+    async def recover_stalled(self) -> str | None:
+        """Slow lane: an outage longer than the fast budget must not lose a command."""
+        claim = await claim_one(self.engine, stalled=True)
+        return await self._deliver(claim) if claim else None
 
     async def _deliver(self, claim: Claim) -> str:
         error: Literal["TRANSIENT", "EXHAUSTED", "CONFLICT", "REJECTED"] | None = None
@@ -192,7 +197,7 @@ async def _run(check: bool, redrive: UUID | None = None) -> None:
         while True:
             try:
                 await reconciler.poll()
-                outcome = await relay.deliver_one()
+                outcome = await relay.deliver_one() or await relay.recover_stalled()
             except SQLAlchemyError:
                 _LOG.warning("Relay transaction unavailable; outstanding claims will expire")
                 await asyncio.sleep(1)
@@ -214,7 +219,7 @@ if __name__ == "__main__":
         type=UUID,
         action="append",
         metavar="COMMAND_UUID",
-        help="attempt a single exhausted local command once; never reset its retry budget",
+        help="attempt a single exhausted local command once now; never reset its retry budget",
     )
     args = parser.parse_args()
     targets = args.redrive_exhausted or []

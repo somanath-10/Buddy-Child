@@ -36,6 +36,8 @@ class InboxRepository:
     async def page(
         self, scope: ProjectScope, after: UUID | None, limit: int, *, include_issues: bool = True
     ) -> list[InboxItem]:
+        # Newest first. The cursor may itself have expired since the previous page. An
+        # unknown or foreign cursor resolves to no row and an empty page.
         rows = await self._connection.execute(
             text("""
             SELECT id, project_id, provider, channel, status, version, source_revision,
@@ -43,8 +45,10 @@ class InboxRepository:
             FROM inbox.inbound_events
             WHERE project_id = :project_id AND retain_until > now()
                 AND (:include_issues OR channel <> 'issue')
-                AND (CAST(:after AS uuid) IS NULL OR id > :after)
-            ORDER BY id LIMIT :page_size
+                AND (CAST(:after AS uuid) IS NULL OR (received_at, id) < (
+                    SELECT c.received_at, c.id FROM inbox.inbound_events c
+                    WHERE c.id = :after AND c.project_id = :project_id))
+            ORDER BY received_at DESC, id DESC LIMIT :page_size
             """),
             {
                 "project_id": scope.project_id,

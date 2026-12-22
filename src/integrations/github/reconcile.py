@@ -23,7 +23,7 @@ from buddy.policy.canonical import (
 from common.runtime_fixture import PATCH_BYTES
 from integrations.github.objects import SOURCE_SHA256, build_commit
 from integrations.local_store import LocalStore
-from integrations.provider_types import ProviderResult, ProviderState
+from integrations.provider_types import ProviderResult, ProviderState, ReadUnavailable
 
 INSTALLATION = "installation-a"
 REPOSITORY = "demo-a"
@@ -252,7 +252,8 @@ class _Observation:
                 await db.execute("SET TRANSACTION READ ONLY")
                 return await _base(db)
         except psycopg.Error:
-            return None
+            # An unreadable base is not a moved or missing base.
+            raise ReadUnavailable from None
 
     async def reconcile(
         self, action: Action, target_key: str, action_hash: str, fence: int
@@ -267,7 +268,7 @@ class _Observation:
                 observed = await inspect_effect(db, effect, prior)
                 return observed or ProviderResult(ProviderState.UNKNOWN)
         except psycopg.Error:
-            return ProviderResult(ProviderState.UNKNOWN)
+            raise ReadUnavailable from None
 
 
 def fixture_url(*, worker: str, role: str, variable: str) -> URL:

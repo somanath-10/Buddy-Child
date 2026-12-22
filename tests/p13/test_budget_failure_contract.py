@@ -65,7 +65,7 @@ def test_cancelled_model_call_releases_capacity_without_refunding_unknown_cost(
             try:
                 await asyncio.wait_for(held.entered.wait(), 3)
                 assert _usage(db, cancelled_scope)[0][2] == "pending"
-                with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
+                with pytest.raises(GatewayError, match="MODEL_CAPACITY_BUSY"):
                     await before.generate(**other)
                 request.cancel()
                 with pytest.raises(asyncio.CancelledError):
@@ -190,7 +190,7 @@ def test_rolled_back_settlement_reclaims_capacity_without_replaying_or_refunding
             )
             with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
                 await restarted.generate(**args)
-            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
+            with pytest.raises(GatewayError, match="MODEL_CAPACITY_BUSY"):
                 await restarted.generate(**independent_scope)
             assert not new_fake.calls
 

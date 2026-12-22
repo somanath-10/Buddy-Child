@@ -10,6 +10,7 @@ from sqlalchemy import URL
 from integrations.provider_types import FakeMode as FakeMode
 from integrations.provider_types import ProviderResult as ProviderResult
 from integrations.provider_types import ProviderState as ProviderState
+from integrations.provider_types import ReadUnavailable
 
 from .credentials import FixtureCredential, executor_credential
 
@@ -132,4 +133,4 @@ class FakeProvider:
                 await db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
                 return await _observe(db, action_id, target_key, action_hash, fence)
         except psycopg.Error:
-            return ProviderResult(ProviderState.UNKNOWN)
+            raise ReadUnavailable from None

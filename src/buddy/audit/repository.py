@@ -58,6 +58,8 @@ type AuditEvent = Literal[
     "artifact_deleted",
     "verified_outcome",
     "github_receipt",
+    "target_release_authorized",
+    "target_released",
 ]
 
 

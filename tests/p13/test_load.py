@@ -21,7 +21,7 @@ from temporalio.client import Client, WorkflowExecutionStatus
 
 from buddy.gateway.app import create_app
 from buddy.goals.repository import PROJECT_OUTSTANDING_CAP
-from buddy.model_gateway.budgets import BudgetDenied, UsageLedger
+from buddy.model_gateway.budgets import BudgetDenied, CapacityBusy, UsageLedger
 from buddy.model_gateway.routing import A, Caller
 from buddy.shadow_observer.producer import ShadowProducer
 from buddy.workflows.activities import GoalActivities
@@ -445,7 +445,7 @@ def test_p13_t04_model_reservation_cost_and_concurrency_backpressure(
                 return await budget.reserve(
                     db.project_a, scopes[n], "intent_draft", caller, A, 1200
                 )
-            except BudgetDenied:
+            except (BudgetDenied, CapacityBusy):
                 return None
 
         try:

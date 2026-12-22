@@ -31,6 +31,7 @@ def main() -> None:
         "buddy_notifier_service": "BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD",
         "buddy_notifier_fake": "BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD",
         "buddy_monitor_reader": "BUDDY_LOCAL_MONITOR_READER_PASSWORD",
+        "buddy_retention_service": "BUDDY_LOCAL_RETENTION_PASSWORD",
     }.items():
         password = os.getenv(key)
         if password:

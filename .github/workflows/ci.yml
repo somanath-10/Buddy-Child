@@ -1,11 +1,18 @@
 name: Buddy phase gates
 
+# Pull requests cover branches; push runs only for main, so one change is not tested twice.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Every main commit keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   foundation:
@@ -77,3 +84,26 @@ jobs:
           npm test
           npm run typecheck
           npm run build:android
+
+  dependency-audit:
+    name: npm advisories (informational, not a release scan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # The locked Expo toolchain has known transitive advisories without a compatible fix.
+    # Show new ones without blocking unrelated work. The P13 release scan stays mandatory.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web-console, mobile-app]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - name: Audit the committed lockfile without installing it
+        working-directory: apps/${{ matrix.app }}
+        run: npm audit --package-lock-only --audit-level=high

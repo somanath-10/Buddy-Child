@@ -19,13 +19,14 @@ Run `make test-phase PHASE=P04` and `make test-regression THROUGH=P04` with Dock
 
 ## Relay recovery
 
-Transient delivery failures retry a bounded number of times. If a command is recorded as EXHAUSTED, operators can request one further attempt for its exact command UUID by running `python -m buddy.workflows.relay --redrive-exhausted <command-uuid>` inside the isolated relay service. It checks the same stable workflow and pinned run, never creates a replacement for a conflict, and does not retry rejected commands. Run it only against the intended disposable stack and exact durable command, not a guessed ID.
+Transient delivery failures get eight fast attempts. After that a command is recorded as EXHAUSTED and the relay keeps trying it in a slow lane, at most once every five minutes, so a long Temporal outage delays a command instead of losing it. Operators can request an extra attempt at any time, and as often as needed, for its exact command UUID by running `python -m buddy.workflows.relay --redrive-exhausted <command-uuid>` inside the isolated relay service. It checks the same stable workflow and pinned run, never creates a replacement for a conflict, and does not retry rejected commands. Run it only against the intended disposable stack and exact durable command, not a guessed ID.
 
 ## Admission, finalization and replay
 
 - Start through the relay. The workflow checks its canonical goal ID and the deterministic start-command memo before scheduling any Activity. The memo is correlation, not a credential. PostgreSQL independently admits only the exact relay-acknowledged run ID; a worker awakened before acknowledgment waits with bounded durable retries. Keep the Temporal namespace private.
-- If finalization storage is unavailable, the workflow retries only the idempotent finalization transaction, not verified work. Exhaustion records a Temporal `REQUIRES_REVIEW` result with an `UNCONFIRMED` finalization memo. This is not verified success. Once storage is available, the relay reconciles the matching terminal run into the authoritative database without starting another workflow or changing recorded evidence. Inspect the database snapshot for the resulting state.
-- With migration 0022, an exact acknowledged run canceled or terminated outside Buddy is quarantined as `REQUIRES_REVIEW` rather than left occupying an open admission slot. Reconciliation keeps all completed evidence, does not record success, and never recreates or automatically retries the run. Continue to use Buddy's explicit cancel API for normal owner cancellation. Apply the migration before enabling this path; rollback only restores the old rule, not the state of quarantined goals.
+- If storage is unavailable while loading a goal, the workflow repeats only that read, up to every ten minutes, until the goal's own deadline. A task delivery is repeated for up to two hours; SQL still admits at most three attempts of the task itself.
+- If finalization storage is unavailable, the workflow retries only the idempotent finalization transaction, not verified work, for about four hours during an outage. Exhaustion records a Temporal `REQUIRES_REVIEW` result with an `UNCONFIRMED` finalization memo. This is not verified success. Once storage is available, the relay reconciles the matching terminal run into the authoritative database without starting another workflow or changing recorded evidence. Inspect the database snapshot for the resulting state.
+- With migration 0022, an exact acknowledged run canceled or terminated outside Buddy is quarantined as `REQUIRES_REVIEW` rather than left occupying an open admission slot. Reconciliation keeps all completed evidence, does not record success, and never recreates or automatically retries the run. Migration 0023 also closes what the ended run left open: running attempts, unfinished tasks, open questions, and approvals for actions that were never sent. An action that may have been sent keeps its approval evidence and is reconciled separately. Continue to use Buddy's explicit cancel API for normal owner cancellation. Apply the migration before enabling this path; rollback only restores the old rule, not the state of quarantined goals.
 - The bundled redacted v1 history came from a disposable interrupted-worker run. The SDK's replayer checks that the same history still drives the same decisions without dispatching Activities. Archived replay does not create a goal or grant runtime authority. Keep `buddy-goals-v1` compatible with recorded runs; patch intentional behavior changes with the Temporal SDK or drain v1 before routing starts to a new queue.
 
 Stop only this demo with `make dev-workflow-down`. It retains named volumes so evidence and Temporal history are not destroyed. Before a non-disposable rollback, back up both stores and use a coordinated restore; do not force a destructive schema downgrade.
@@ -41,9 +42,12 @@ current goal version, context and policy; a receipt cannot authorize dispatch.
 If publication was interrupted after the validated plan was saved, the next
 worker revalidates that plan and can finish publication without another model
 call. A changed input under the same revision is rejected. An unconfirmed claim
-is reported as `PLAN_GENERATION_UNCONFIRMED`; the bounded Temporal retries only
-recheck the receipt, never dispatch another inference. Investigate an unresolved
-claim instead of deleting it or minting an equivalent request to force a retry.
+is reported as `PLAN_GENERATION_UNCONFIRMED`; while its ten-minute lease is live, retries
+only recheck the receipt and never dispatch another inference. With migration 0023, one
+later worker may take over a claim whose lease has passed, which can mean one more charged
+model call. The overtaken worker can no longer save its result. A second lost claim ends
+planning. Busy model capacity is not charged and does not use up a generation. Do not
+delete a claim or mint an equivalent request to force a retry.
 This does not replace the model gateway's separately bounded repair/fallback
 policy within the original request.
 

@@ -57,8 +57,13 @@ def test_fresh_owners_migration_and_audit_types(baseline, record_property):
         """).fetchall()
         assert rows == [(r, f"buddy_{r.split('.')[0]}_owner", True, False) for r in RELATIONS]
         # This historical migration predates the P08 events. Test the complete
-        # current union at its own revision in test_p08_schema.py.
-        p07_events = set(get_args(AuditEvent.__value__)) - {"verified_outcome", "github_receipt"}
+        # current union at the newest revision in test_target_release.py.
+        p07_events = set(get_args(AuditEvent.__value__)) - {
+            "verified_outcome",
+            "github_receipt",
+            "target_release_authorized",
+            "target_released",
+        }
         for name in p07_events:
             db.execute(
                 "INSERT INTO audit.audit_events(trace_id,event,result) VALUES (%s,%s,'allowed')",

@@ -1,6 +1,7 @@
 import asyncio
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
 from time import monotonic
 
 from fastapi import Request
@@ -10,8 +11,37 @@ from buddy.inbox.contracts import MAX_BODY_BYTES
 
 
 class RequestRejected(Exception):
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(self, status: int, code: str, message: str, *, retryable: bool = False) -> None:
         self.status, self.code, self.message = status, code, message
+        self.retryable = retryable
+
+
+def _address(value: str) -> IPv4Address | IPv6Address | None:
+    try:
+        address = ip_address(value)
+    except ValueError:
+        return None
+    if isinstance(address, IPv6Address):
+        if address.scope_id is not None:
+            return None
+        return address.ipv4_mapped or address
+    return address
+
+
+def source_key(request: Request, proxies: Sequence[IPv4Network | IPv6Network]) -> str:
+    """Rate-limit key: the immediate peer, or the one client a trusted proxy peer names."""
+    peer = request.client.host if request.client else "unknown"
+    immediate = _address(peer)
+    if immediate is None or not any(immediate in network for network in proxies):
+        return peer
+    names = request.headers.getlist("x-real-ip")
+    client = _address(names[0]) if len(names) == 1 else None
+    if client is None:
+        return peer
+    if isinstance(client, IPv6Address):
+        # One host usually controls a whole /64; do not give each address its own bucket.
+        return str(IPv6Network((client, 64), strict=False))
+    return str(client)
 
 
 class RateLimit:

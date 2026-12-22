@@ -44,9 +44,26 @@ type Json = Record<string, unknown>;
 export class ApiError extends Error {
   readonly status: number;
   readonly identityDenied: boolean;
-  constructor(status: number, message: string, identityDenied = false) {
-    super(message); this.status = status; this.identityDenied = identityDenied;
+  readonly code: string;
+  constructor(status: number, message: string, identityDenied = false, code = '') {
+    super(message); this.status = status; this.identityDenied = identityDenied; this.code = code;
   }
+}
+
+const AUTHORING_MESSAGES: Record<string, string> = {
+  DRAFT_REQUEST_PENDING: 'Draft preparation is pending. Retry these same words to check again.',
+  MODEL_CAPACITY_BUSY: 'Buddy is busy with other requests, so nothing was started. Try these same words again shortly.',
+  MODEL_INPUT_LIMIT: 'This text is too long for the model. Shorten it and try again.',
+  GOAL_ADMISSION_FULL: 'This project has reached its limit of unfinished goals. An existing goal must finish or be cancelled before this one can start; waiting alone won’t help.',
+  GOAL_INTENT_UNSUPPORTED: 'The local runner supports repository review only. Edit the draft before committing.',
+  GOAL_TARGET_UNAVAILABLE: 'This repository target is not available to the local runner. Edit the draft to use a configured target.',
+  GOAL_CRITERIA_UNSUPPORTED: 'These criteria are not supported by the local runner. Edit the draft before committing.',
+  GOAL_RUNTIME_UNAVAILABLE: 'The local goal runner is unavailable. The draft was not committed.',
+};
+function authoringMessage(code: string): string | undefined {
+  if (Object.prototype.hasOwnProperty.call(AUTHORING_MESSAGES, code)) return AUTHORING_MESSAGES[code];
+  return code.startsWith('MODEL_')
+    ? 'The model could not prepare this draft, and that result is final. Preparing it again starts a new attempt.' : undefined;
 }
 
 export function validToken(token: string): boolean {
@@ -87,28 +104,20 @@ export class Buddy {
           429: 'Too many requests. Give the fixture a moment.',
         };
         // Only a verified gateway code, not arbitrary error text, may invalidate a saved session.
-        let code: unknown;
-        if (response.status === 403 || (response.status === 409 && method === 'POST' && ['/intent-drafts', '/goals'].includes(route))) {
+        let code = '';
+        const authoring = method === 'POST' && ['/intent-drafts', '/goals'].includes(route);
+        if (response.status === 403 || (authoring && [409, 422, 429, 503].includes(response.status))) {
           try {
             const data = await check.boundedJson(response, 4096);
-            if (typeof data === 'object' && data !== null && !Array.isArray(data) && 'code' in data) code = data.code;
+            if (typeof data === 'object' && data !== null && !Array.isArray(data) && 'code' in data
+              && typeof data.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(data.code)) code = data.code;
           } catch { /* Unstructured errors have no authority. */ }
         }
-        if (response.status === 409 && route === '/intent-drafts' && code === 'DRAFT_REQUEST_PENDING') {
-          throw new ApiError(409, 'Draft preparation is pending. Retry these same words to check again.');
-        }
-        if (response.status === 409 && route === '/goals' && typeof code === 'string') {
-          const messages: Record<string, string> = {
-            GOAL_INTENT_UNSUPPORTED: 'The local runner supports repository review only. Edit the draft before committing.',
-            GOAL_TARGET_UNAVAILABLE: 'This repository target is not available to the local runner. Edit the draft to use a configured target.',
-            GOAL_CRITERIA_UNSUPPORTED: 'These criteria are not supported by the local runner. Edit the draft before committing.',
-            GOAL_RUNTIME_UNAVAILABLE: 'The local goal runner is unavailable. The draft was not committed.',
-          };
-          if (Object.prototype.hasOwnProperty.call(messages, code)) throw new ApiError(409, messages[code]);
-        }
+        const specific = authoring ? authoringMessage(code) : undefined;
+        if (specific) throw new ApiError(response.status, specific, false, code);
         const denied = response.status === 403 && code === 'IDENTITY_DENIED';
         throw new ApiError(response.status, denied ? 'Your local identity is no longer accepted. Sign in again.'
-          : messages[response.status] ?? 'Buddy did not accept this request.', denied);
+          : messages[response.status] ?? 'Buddy did not accept this request.', denied, code);
       }
       try {
         if (expectedStatus !== undefined && response.status !== expectedStatus) throw new Error();
@@ -174,7 +183,12 @@ export class Buddy {
   async review(p: string, id: string, goalId: string) {
     const action = await this.action(p, id);
     if (action.action.goal_id !== goalId) throw new ApiError(502, 'This action does not match the selected goal.');
-    const receipt = await this.call(scoped('actions', id, p, '/receipt'), check.receipt(id, action.action_hash));
+    // An unreadable or mismatched receipt proves nothing about the effect, and must not hide the action.
+    const receipt: Receipt | null = await this.call(scoped('actions', id, p, '/receipt'), check.receipt(id, action.action_hash))
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && (error.status === 401 || error.identityDenied)) throw error;
+        return null;
+      });
     return { action, receipt };
   }
   async reviewNotice(p: string, notice: Notice) {
@@ -236,6 +250,12 @@ export function available(a: Action, choice: Decision): boolean {
   return a.policy_version !== null && a.outcome === 'NEEDS_APPROVAL'
     && Date.parse(a.expires_at) > Date.now()
     && (choice === 'revoke' ? a.state === 'APPROVED' : a.state === 'NEEDS_APPROVAL');
+}
+
+// Revoke is withheld only when a valid receipt proves that the action already succeeded.
+export function reviewChoices(a: Action, receipt: Receipt | null): Decision[] {
+  return (['approve', 'decline', 'revoke'] as const).filter(choice => available(a, choice)
+    && !(choice === 'revoke' && receipt?.state === 'SUCCEEDED'));
 }
 
 function samePreview(a: Action, b: Action): boolean {

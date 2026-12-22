@@ -3,7 +3,7 @@ from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -14,6 +14,7 @@ from buddy.conversation.schemas import (
     ConversationSummary,
     DraftCommand,
     DraftEdit,
+    DraftPage,
     IntentDraft,
     MessageCommand,
 )
@@ -29,7 +30,7 @@ from buddy.conversation.service import (
 from buddy.gateway.errors import ErrorBody
 from buddy.gateway.limits import RequestRejected, bounded_json_body
 from buddy.identity.repository import ScopeDenied
-from buddy.model_gateway.service import GatewayError, ModelGateway
+from buddy.model_gateway.service import CAPACITY_BUSY, GatewayError, ModelGateway
 from common.actor import Actor
 from common.strict_json import decode_json
 
@@ -101,6 +102,8 @@ def install_conversation(
     engine: AsyncEngine,
     current_actor: Callable[..., object],
     model: ModelGateway,
+    *,
+    list_drafts: bool = False,
 ) -> None:
     service = ConversationService(engine, model)
 
@@ -125,7 +128,10 @@ def install_conversation(
             raise missing() from error
         except GatewayError as error:
             raise RequestRejected(
-                503, error.code, "Model request could not be completed."
+                503,
+                error.code,
+                "Model request could not be completed.",
+                retryable=error.code == CAPACITY_BUSY,
             ) from error
 
     @router.post(
@@ -183,6 +189,27 @@ def install_conversation(
     ) -> IntentDraft:
         command = await body(request, DraftCommand)
         return await infer(actor, command.project_id, command.owner_words, None, request)
+
+    if list_drafts:
+
+        @router.get("/intent-drafts", responses={422: {"model": ErrorBody}})
+        async def drafts(
+            project_id: UUID,
+            actor: Annotated[Actor, Depends(current_actor)],
+            limit: Annotated[int, Query(ge=1, le=100)] = 50,
+            cursor: UUID | None = None,
+        ) -> DraftPage:
+            try:
+                async with engine.connect() as conn:
+                    await require_owner(conn, actor, project_id)
+                    items = await ConversationRepository(conn).list_drafts(
+                        project_id, actor.id, limit + 1, cursor
+                    )
+            except ScopeDenied as error:
+                raise missing() from error
+            return DraftPage(
+                items=items[:limit], next_cursor=items[limit - 1].id if len(items) > limit else None
+            )
 
     @router.get("/intent-drafts/{draft_id}")
     async def get_draft(

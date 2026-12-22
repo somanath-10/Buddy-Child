@@ -12,6 +12,13 @@ class FakeMode(StrEnum):
     UNKNOWN = "unknown"
 
 
+class ReadUnavailable(RuntimeError):
+    """The read never happened. This says nothing about the effect, unlike UNKNOWN."""
+
+    def __init__(self) -> None:
+        super().__init__("PROVIDER_READ_UNAVAILABLE")
+
+
 class ProviderState(StrEnum):
     SUCCEEDED = "succeeded"
     DEFINITE_FAILURE = "definite_failure"

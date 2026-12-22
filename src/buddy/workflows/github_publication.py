@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
+from temporalio.exceptions import ApplicationError
 
 from buddy.goals.workflow import TERMINAL, GoalState, locked_goal
 from buddy.plans.validation import PlanRejected
@@ -16,6 +17,7 @@ from buddy.verification.github import PublicationChecks, load_checks
 from buddy.workflows.publication import Effect
 from integrations.github.objects import BASE_SHA
 from integrations.github.reconcile import INSTALLATION, REPOSITORY, GitReadback
+from integrations.provider_types import ReadUnavailable
 
 BRANCH: GithubOperation = "github.publish_branch"
 PULL: GithubOperation = "github.create_pull_request"
@@ -126,8 +128,12 @@ async def observe(
             checks = await load_checks(
                 state, work, require_pr=PULL in stages and stages[PULL].ledger == "SUCCEEDED"
             )
-    base = await reader.current_base(INSTALLATION, REPOSITORY)
-    exact = checks is not None and await checks.verify(reader)
+    try:
+        base = await reader.current_base(INSTALLATION, REPOSITORY)
+        exact = checks is not None and await checks.verify(reader)
+    except ReadUnavailable:
+        # Retry the read. Unreadable is neither drift nor a failed verification.
+        raise ApplicationError("PUBLICATION_READ_UNAVAILABLE", type="TRANSIENT") from None
     branch = stages.get(BRANCH)
     refused = bool(branch and branch.ledger == "FAILED_DEFINITE" and branch.decision == "APPROVED")
     return Observation(state.revision, base, checks, exact, refused)

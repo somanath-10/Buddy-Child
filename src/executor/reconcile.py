@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from executor import ledger
 from executor.ledger import Claim
 from executor.ports import GitWritePort, PublishPort
-from integrations.provider_types import ProviderResult, ProviderState
+from integrations.provider_types import ProviderResult, ProviderState, ReadUnavailable
 
 
 async def start_read(conn: AsyncConnection, claim: Claim) -> Claim | str:
@@ -33,6 +33,7 @@ async def observe(
 ) -> str:
     # No transaction around the call. A timeout or untrusted reply is NOT proof
     # of absence. Cancellation/process death leaves a durable in-flight entry.
+    unreachable = False
     try:
         async with asyncio.timeout(5):
             args = (claim.resource_key, claim.action_hash, claim.fence)
@@ -44,6 +45,9 @@ async def observe(
                 result = await git(claim.github, *args)
             else:
                 result = ProviderResult(ProviderState.UNKNOWN)
+    except (ReadUnavailable, TimeoutError):
+        result = ProviderResult(ProviderState.UNKNOWN)
+        unreachable = read_only
     except Exception:
         # Classify even a lost COMMIT reply as uncertain. Never expose adapter
         # errors (which could contain credentials) to Temporal or audit logs.
@@ -67,10 +71,13 @@ async def observe(
     ):
         state = "FAILED_DEFINITE"
     else:
-        state = "MANUAL_REVIEW" if claim.reconcile_count >= ledger.MAX_READS else "UNKNOWN"
+        spent = claim.reconcile_count >= ledger.MAX_READS and not unreachable
+        state = "MANUAL_REVIEW" if spent else "UNKNOWN"
     async with engine.begin() as conn:
         retryable = state == "FAILED_DEFINITE" and claim.github is None
-        if not await ledger.move(conn, claim, prior, state, retryable=retryable):
+        # An outage is not an answer: give that read back instead of quarantining.
+        reader = replace(claim, reconcile_count=claim.reconcile_count - 1) if unreachable else None
+        if not await ledger.move(conn, claim, prior, state, retryable=retryable, reader=reader):
             # Never let a stale worker report its own stale success.
             return "UNKNOWN"
     return state
