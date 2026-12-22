@@ -187,7 +187,8 @@ services:
     profiles: [learning]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
     pull_policy: never
-    command: [uvicorn, "buddy.learning_boundary.service:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-proxy-headers]
+    # TLS only when an override sets CHILD_FEED_TLS_CERT_FILE and _KEY_FILE to mounted files.
+    command: [python, -m, common.private_listener, serve, "buddy.learning_boundary.service:create_app", --port, "8080", --tls-env, CHILD_FEED]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -263,13 +264,22 @@ services:
       learning-feed:
         condition: service_healthy
     networks: [learning-wire, learning-store]
+    # The worker has no listener: check that its feed and store accept connections.
+    healthcheck:
+      test: [CMD, python, -m, common.private_listener, reach, "learning-feed:8080", "child-db:5432"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 10s
+      start_interval: 2s
 
   # Shadow observation has no network edge to the planner.
   child-advice:
     profiles: [shadow]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
     pull_policy: never
-    command: [uvicorn, "child_ai.advice_api:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-proxy-headers]
+    # TLS only when an override sets CHILD_ADVICE_TLS_CERT_FILE and _KEY_FILE to mounted files.
+    command: [python, -m, common.private_listener, serve, "child_ai.advice_api:create_app", --port, "8080", --tls-env, CHILD_ADVICE]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -285,6 +295,13 @@ services:
       child-migrate:
         condition: service_completed_successfully
     networks: [learning-store, shadow-wire]
+    healthcheck:
+      test: [CMD, python, -m, common.private_listener, probe, --port, "8080", --tls-env, CHILD_ADVICE]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 10s
+      start_interval: 2s
 
   child-snapshot:
     profiles: [shadow-admin]

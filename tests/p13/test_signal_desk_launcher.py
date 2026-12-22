@@ -1,6 +1,7 @@
 """Local-only launcher safety and scoped startup configuration."""
 
 import json
+import re
 import subprocess
 import sys
 from importlib.util import module_from_spec, spec_from_file_location
@@ -315,3 +316,21 @@ def test_readiness_can_require_named_checks_without_changing_default(tmp_path, m
     with pytest.raises(SystemExit, match="2"):
         entry.main()
     assert len(calls) == 4
+
+
+def _compose_services() -> dict[str, str]:
+    text = (ROOT / "infrastructure/compose/compose.yml").read_text()
+    body = text.split("\nservices:\n", 1)[1].split("\nvolumes:\n", 1)[0]
+    blocks = re.split(r"\n  (?=[a-z][a-z0-9-]*:\n)", "\n" + body)
+    return {block.split(":", 1)[0].strip(): block for block in blocks if block.strip()}
+
+
+@pytest.mark.gate("P13-T06")
+@pytest.mark.unit
+def test_every_readiness_dependency_declares_a_healthcheck():
+    # Without a healthcheck Docker reports no health, so readiness could never pass.
+    services = _compose_services()
+    entry = launcher()
+    needed = {name for deps in entry._CAPABILITIES.values() for name in deps}
+    assert needed <= set(services)
+    assert sorted(name for name in needed if "\n    healthcheck:" not in services[name]) == []

@@ -831,7 +831,9 @@
   "P09-T13": [
    "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion",
    "tests/p09/test_operational_learning.py::test_rollback_both_after_first_event_and_redeliver_exact_attempt",
-   "tests/p10/test_internal_tls.py::test_private_client_tls_verifies_trust_hostname_and_wire_signatures"
+   "tests/p10/test_internal_tls.py::test_private_client_tls_verifies_trust_hostname_and_wire_signatures",
+   "tests/p10/test_private_listener.py::test_listener_serves_plain_or_tls_and_probe_pins_its_certificate",
+   "tests/p10/test_private_listener.py::test_listener_tls_configuration_is_all_or_nothing"
   ],
   "P10-T01": [
    "tests/p10/test_beta_ranker.py::test_p10_t01_extreme_legal_counts_and_invalid_inputs",
@@ -1074,6 +1076,7 @@
    "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[export]",
    "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[missing]",
    "tests/p13/test_signal_desk_launcher.py::test_empty_project_repairs_missing_keys_without_touching_unrelated_settings",
+   "tests/p13/test_signal_desk_launcher.py::test_every_readiness_dependency_declares_a_healthcheck",
    "tests/p13/test_signal_desk_launcher.py::test_launcher_retains_one_private_project_and_blocks_remote_context",
    "tests/p13/test_signal_desk_launcher.py::test_missing_credentials_require_a_verified_empty_project",
    "tests/p13/test_signal_desk_launcher.py::test_readiness_can_require_named_checks_without_changing_default",

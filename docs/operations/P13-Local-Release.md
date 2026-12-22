@@ -152,3 +152,12 @@ mutual TLS, or credential rotation. Review trust and certificate provisioning,
 health checks, overlap/rotation and rollback before production use. Client
 contexts are loaded at startup; changing a CA file requires a controlled
 restart and recheck. Do not store production certificates or keys in Git.
+
+The two listeners can serve TLS themselves. The learning feed reads
+`CHILD_FEED_TLS_CERT_FILE` and `CHILD_FEED_TLS_KEY_FILE`; child advice reads
+`CHILD_ADVICE_TLS_CERT_FILE` and `CHILD_ADVICE_TLS_KEY_FILE`. Set both values of a pair,
+in a Compose override that also mounts the files read-only into that container, to their
+absolute paths, or set neither: a half-set pair stops the service. The certificates must
+name `learning-feed` and `child-advice`. Their health checks then connect over TLS and
+accept only the configured certificate, so the feed check sends its token only to that
+certificate. Enable a listener before its client CA setting, and disable in reverse.

@@ -8,7 +8,6 @@ import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from hmac import compare_digest
-from http.client import HTTPConnection
 
 from fastapi import FastAPI, Request, Response
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +19,7 @@ from buddy.learning_boundary.feed import STREAM_ID, Feed, FeedError
 from common.database import DatabaseSettings
 from common.experience import MAX_SEQ, canonical, validate_ack, validate_pull
 from common.feed_auth import feed_signature, require_link_secrets
+from common.private_listener import listener_tls_files, loopback_connection
 from common.strict_json import decode_json
 
 STREAMS = "/internal/v1/learning/streams"
@@ -245,7 +245,11 @@ def main() -> None:
     token = os.getenv("BUDDY_LEARNING_TOKEN", "")
     if not _TOKEN.fullmatch(token):
         raise SystemExit(1)
-    connection = HTTPConnection("127.0.0.1", PORT, timeout=_TIMEOUT)
+    try:
+        # With listener TLS the token is sent only after the pinned certificate matches.
+        connection = loopback_connection(PORT, listener_tls_files("CHILD_FEED"), _TIMEOUT)
+    except (OSError, ValueError):
+        raise SystemExit(1) from None
     try:
         connection.request(
             "GET", f"{STREAMS}?limit=1", headers={"Authorization": f"Bearer {token}"}
