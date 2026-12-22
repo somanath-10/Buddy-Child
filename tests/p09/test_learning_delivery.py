@@ -46,7 +46,9 @@ def test_feed_pages_only_authorized_contiguous_events_and_narrow_exact_ack(
     auth = {"Authorization": f"Bearer {db.token}"}
     event_path = f"{FEED_PATH}/{db.stream}/events"
     ack_path = f"{FEED_PATH}/{db.stream}/ack"
-    with TestClient(create_app(db.feed, token=db.token, consumer=CONSUMER)) as api:
+    with TestClient(
+        create_app(db.feed, token=db.token, signing_key=db.signing_key, consumer=CONSUMER)
+    ) as api:
         response = api.get(FEED_PATH, headers=auth)
         assert response.status_code == 200
         assert [row["stream_id"] for row in response.json()["streams"]] == [db.stream]
@@ -233,7 +235,9 @@ def test_learner_transport_and_databases_cannot_change_operational_state(
     with TestClient(gateway(db.settings, db.gateway)) as api:
         assert api.post("/api/v1/goals", headers=auth, json={}).status_code == 401
         assert api.get(FEED_PATH, headers=auth).status_code == 404
-    with TestClient(create_app(db.feed, token=db.token, consumer=CONSUMER)) as api:
+    with TestClient(
+        create_app(db.feed, token=db.token, signing_key=db.signing_key, consumer=CONSUMER)
+    ) as api:
         assert api.post("/api/v1/goals", headers=auth, json={}).status_code == 404
         assert api.get("/api/v1/goals", headers=auth).status_code == 404
     # Learner has no operational DB role and its independent DB contains no goal tables.

@@ -13,7 +13,10 @@ NONCE_HEADER = "x-buddy-advice-nonce"
 SIGNATURE_HEADER = "x-buddy-advice-signature"
 
 
-def advice_signature(token: str, nonce: str, status: int, available_at: str, body: bytes) -> str:
+def advice_signature(
+    signing_key: str, nonce: str, status: int, available_at: str, body: bytes
+) -> str:
+    """HMAC with the response-signing key, which is never the bearer token."""
     material = b"\0".join(
         (
             b"buddy-p10-advice-v2",
@@ -23,7 +26,7 @@ def advice_signature(token: str, nonce: str, status: int, available_at: str, bod
             body,
         )
     )
-    return digest(bytes.fromhex(token), material, "sha256").hex()
+    return digest(bytes.fromhex(signing_key), material, "sha256").hex()
 
 
 def utc_time(value: datetime) -> str:

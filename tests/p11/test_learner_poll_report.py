@@ -96,6 +96,7 @@ def test_poll_status_distinguishes_idle_progress_checkpoint_and_durable_quaranti
         monkeypatch.setattr(pull_worker, "FeedClient", lambda *args, **kwargs: feed)
         monkeypatch.setattr("sys.argv", ["pull_worker", "--once"])
         monkeypatch.setenv("CHILD_FEED_TOKEN", token)
+        monkeypatch.setenv("CHILD_FEED_SIGNING_KEY", "b" * 64)
         monkeypatch.setenv("CHILD_DB_HOST", restored_database.learner.host)
         monkeypatch.setenv("CHILD_DB_PORT", str(restored_database.learner.port))
         monkeypatch.setenv("CHILD_DB_NAME", restored_database.learner.name)

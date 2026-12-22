@@ -249,7 +249,7 @@ def test_p09_t03_invalid_order_in_real_poll_preserves_prefix(learner_database):
 @pytest.mark.gate("P09-T07")
 @pytest.mark.security
 def test_p09_t07_client_fixed_route_and_exact_hmac(monkeypatch):
-    token = "e" * 64
+    token, key = "e" * 64, "f" * 64
     data = b'{"schema_version":2,"streams":[],"next_after":null}'
     stream_path = "/internal/v1/learning/streams?limit=50"
 
@@ -276,7 +276,7 @@ def test_p09_t07_client_fixed_route_and_exact_hmac(monkeypatch):
             assert (method, path, body) == ("GET", stream_path, None)
             nonce = headers["X-Buddy-Feed-Nonce"]
             self.response = Response()
-            self.response.signature = feed_signature(token, nonce, 200, data)
+            self.response.signature = feed_signature(key, nonce, 200, data)
             if self.altered:
                 self.response.body = b'{"unexpected":1}'
 
@@ -288,8 +288,10 @@ def test_p09_t07_client_fixed_route_and_exact_hmac(monkeypatch):
 
     monkeypatch.setattr(http.client, "HTTPConnection", Connection)
     with pytest.raises(ValueError):
-        FeedClient("other-service", 8080, token)
-    client = FeedClient("learning-feed", 8080, token)
+        FeedClient("other-service", 8080, token, key)
+    with pytest.raises(ValueError):
+        FeedClient("learning-feed", 8080, token, token)
+    client = FeedClient("learning-feed", 8080, token, key)
     with pytest.raises(ValueError):
         client.request("POST", "/api/v1/goals", b"{}")
     assert client.request("GET", stream_path) == (200, data)

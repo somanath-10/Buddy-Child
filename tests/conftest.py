@@ -115,6 +115,8 @@ def stack(
         "-u",
         "BUDDY_LEARNING_TOKEN",
         "-u",
+        "BUDDY_LEARNING_SIGNING_KEY",
+        "-u",
         "BUDDY_LOCAL_SHADOW_OBSERVER_PASSWORD",
         "-u",
         "BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD",
@@ -124,6 +126,8 @@ def stack(
         "BUDDY_LOCAL_CHILD_ADVICE_PASSWORD",
         "-u",
         "BUDDY_LOCAL_ADVICE_TOKEN",
+        "-u",
+        "BUDDY_LOCAL_ADVICE_SIGNING_KEY",
         "BUDDY_SHADOW_OBSERVER=false",
         "BUDDY_P05_FIXTURES=false",
         "BUDDY_DEV_FIXTURES=true",
@@ -554,6 +558,7 @@ class LearningTestDatabase(GitHubTestDatabase):
     feed: DatabaseSettings
     stream: str
     token: str = field(repr=False)
+    signing_key: str = field(repr=False)
 
 
 @pytest.fixture
@@ -585,6 +590,7 @@ def learning_database(github_database: GitHubTestDatabase) -> LearningTestDataba
         feed=db.admin.model_copy(update={"user": user, "password": SecretStr(password)}),
         stream=stream,
         token=secrets.token_hex(32),
+        signing_key=secrets.token_hex(32),
     )
 
 

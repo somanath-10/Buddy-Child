@@ -57,7 +57,9 @@ def test_private_advice_wire_cannot_promote_or_request_unauthorized_strategy(mon
         "Authorization": f"Bearer {token}",
         NONCE_HEADER: secrets.token_hex(16),
     }
-    with TestClient(create_advice_app(token=token, lookup=not_authorized)) as api:
+    with TestClient(
+        create_advice_app(token=token, signing_key=secrets.token_hex(32), lookup=not_authorized)
+    ) as api:
         for change in (
             {"allowed_strategy_ids": ["unapproved_strategy"]},
             {"mode": "L2"},

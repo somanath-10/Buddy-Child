@@ -55,6 +55,7 @@ def test_p09_learner_compose_has_distinct_image_network_and_credentials(
         "CHILD_FEED_PORT",
         "CHILD_FEED_CONSUMER_ID",
         "CHILD_FEED_TOKEN",
+        "CHILD_FEED_SIGNING_KEY",
     }
     assert not learner.get("volumes") and not learner.get("ports")
     assert not feed.get("ports") and not learner_db.get("ports")
@@ -74,5 +75,12 @@ def test_p09_learner_compose_has_distinct_image_network_and_credentials(
         != learner_db["environment"]["POSTGRES_PASSWORD"]
     )
     assert credentials_are_distinct
+    learner_env, feed_env = learner["environment"], feed["environment"]
+    signing_key_is_not_bearer = (
+        learner_env["CHILD_FEED_SIGNING_KEY"] != learner_env["CHILD_FEED_TOKEN"]
+        and learner_env["CHILD_FEED_SIGNING_KEY"] == feed_env["BUDDY_LEARNING_SIGNING_KEY"]
+        and learner_env["CHILD_FEED_TOKEN"] == feed_env["BUDDY_LEARNING_TOKEN"]
+    )
+    assert signing_key_is_not_bearer
     record_property("isolated_private_networks", 2)
     record_property("learner_operational_environment_keys", 0)

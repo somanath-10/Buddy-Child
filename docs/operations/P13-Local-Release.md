@@ -122,10 +122,17 @@ The learner pull client can be configured with `CHILD_FEED_TLS_CA_FILE`, and
 the shadow observer with `BUDDY_ADVICE_TLS_CA_FILE`. Each value is an absolute
 path to a readable, explicitly trusted CA PEM **inside that client process**.
 When set, the client requires TLS 1.2 or later and verifies the configured
-service hostname/IP against the certificate. It trusts only the specified CA;
+service hostname/IP against the certificate's subjectAltName (the legacy
+subject common name is never used). It trusts only the specified CA;
 a wrong hostname, untrusted chain, or invalid CA fails closed rather than
-falling back to HTTP. The existing bearer token, signed response, and nonce
-validation still apply.
+falling back to HTTP. A TLS trust or protocol failure is reported as such (the
+shadow observer records it as `INVALID`, not as an `UNAVAILABLE` learner outage). The existing bearer token, signed response, and nonce
+validation still apply. Each link has two separate secrets: the bearer token sent in
+requests, and a response-signing key that never leaves the two endpoints
+(`BUDDY_LEARNING_SIGNING_KEY`/`CHILD_FEED_SIGNING_KEY` for the feed,
+`CHILD_ADVICE_SIGNING_KEY`/`BUDDY_ADVICE_SIGNING_KEY` for advice). `scripts/local_env.py`
+generates both and adds a missing signing key to an existing credential file; rotating
+either value requires restarting both endpoints of that link together.
 
 The standard local fixture does not set these options and continues to use
 private HTTP. For a separate reviewed environment, configure the actual

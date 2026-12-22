@@ -8,6 +8,7 @@ import os
 import random
 import re
 import secrets
+import ssl
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -19,7 +20,7 @@ import psycopg
 from child_ai.settings import database_parameters, port_number, required_secret
 from child_ai.store import Store
 from common.experience import MAX_EVENTS, MAX_SEQ, canonical, validate_ack, validate_page_shape
-from common.feed_auth import feed_signature
+from common.feed_auth import feed_signature, require_link_secrets
 from common.internal_tls import internal_tls_context
 from common.strict_json import decode_json
 
@@ -41,14 +42,20 @@ class Feed(Protocol):
 
 
 class FeedClient:
-    def __init__(self, host: str, port: int, token: str, *, tls_ca_file: str | None = None) -> None:
-        if (
-            host not in {"learning-feed", "127.0.0.1"}
-            or not 1 <= port <= 65535
-            or not re.fullmatch(r"[0-9a-f]{64}", token)
-        ):
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        token: str,
+        signing_key: str,
+        *,
+        tls_ca_file: str | None = None,
+    ) -> None:
+        if host not in {"learning-feed", "127.0.0.1"} or not 1 <= port <= 65535:
             raise ValueError("invalid internal feed configuration")
+        require_link_secrets(token, signing_key)
         self._host, self._port, self._token = host, port, token
+        self._signing_key = signing_key
         self._tls = internal_tls_context(tls_ca_file)
 
     def request(self, method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
@@ -95,11 +102,16 @@ class FeedClient:
                 or len(signatures) != 1
                 or not re.fullmatch(r"[0-9a-f]{64}", signatures[0])
                 or not hmac.compare_digest(
-                    signatures[0], feed_signature(self._token, nonce, response.status, raw)
+                    signatures[0], feed_signature(self._signing_key, nonce, response.status, raw)
                 )
             ):
                 raise FeedUnavailable("invalid learning feed response")
             return response.status, raw
+        except (ssl.SSLEOFError, ssl.SSLZeroReturnError):
+            raise FeedUnavailable("learning feed unavailable") from None
+        except ssl.SSLError:
+            # Trust, hostname or protocol mismatch: configuration, not an outage.
+            raise FeedUnavailable("learning feed TLS verification failed") from None
         except (OSError, http.client.HTTPException):
             raise FeedUnavailable("learning feed unavailable") from None
         finally:
@@ -371,6 +383,7 @@ def main() -> int:
         os.environ.get("CHILD_FEED_HOST", "learning-feed"),
         port_number("CHILD_FEED_PORT", 8080),
         required_secret("CHILD_FEED_TOKEN"),
+        required_secret("CHILD_FEED_SIGNING_KEY"),
         tls_ca_file=os.environ.get("CHILD_FEED_TLS_CA_FILE"),
     )
     if os.environ.get("CHILD_DB_USER", "child_ingest") != "child_ingest":

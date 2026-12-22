@@ -12,6 +12,8 @@ def internal_tls_context(ca_file: str | None) -> ssl.SSLContext | None:
         raise ValueError("an absolute internal TLS CA file is required")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
+    # Match the fixed service name only against subjectAltName, never the legacy CN.
+    context.hostname_checks_common_name = False
     try:
         context.load_verify_locations(cafile=ca_file)
     except (OSError, ValueError):

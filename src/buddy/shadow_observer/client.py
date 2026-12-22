@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import ssl
 from dataclasses import dataclass
 from datetime import datetime
 from hmac import compare_digest
@@ -21,6 +22,7 @@ from common.advice_auth import (
     parse_utc_time,
 )
 from common.experience import canonical
+from common.feed_auth import require_link_secrets
 from common.internal_tls import internal_tls_context
 from common.strict_json import decode_json
 
@@ -36,6 +38,11 @@ class InvalidAdvice(AdviceUnavailable):
     """The bounded authenticated response failed validation."""
 
 
+class AdviceTlsRejected(InvalidAdvice):
+    """The configured private TLS trust or hostname check failed: a configuration
+    or impersonation problem, not an outage of the learner."""
+
+
 @dataclass(frozen=True, slots=True)
 class AdviceReply:
     advice: dict[str, Any]
@@ -43,15 +50,24 @@ class AdviceReply:
 
 
 class AdviceClient:
-    def __init__(self, host: str, port: int, token: str, *, tls_ca_file: str | None = None) -> None:
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        token: str,
+        signing_key: str,
+        *,
+        tls_ca_file: str | None = None,
+    ) -> None:
         if (
             host not in {"child-advice", "127.0.0.1"}
             or type(port) is not int
             or not 1 <= port <= 65535
-            or not _TOKEN.fullmatch(token)
         ):
             raise ValueError("invalid private advice endpoint")
+        require_link_secrets(token, signing_key)
         self._host, self._port, self._token = host, port, token
+        self._signing_key = signing_key
         self._tls = internal_tls_context(tls_ca_file)
 
     async def rank(self, request: dict[str, Any]) -> AdviceReply:
@@ -92,12 +108,17 @@ class AdviceClient:
                 finally:
                     writer.close()
             if not compare_digest(
-                signature, advice_signature(self._token, nonce, status, available, raw)
+                signature, advice_signature(self._signing_key, nonce, status, available, raw)
             ):
                 raise InvalidAdvice("INVALID_ADVICE_SIGNATURE")
             observed_available = parse_utc_time(available)
             validated = validate_advice(decode_json(raw), checked)
             return AdviceReply(validated, observed_available)
+        except (ssl.SSLEOFError, ssl.SSLZeroReturnError) as error:
+            raise AdviceUnavailable("ADVICE_UNAVAILABLE") from error
+        except ssl.SSLError as error:
+            # Certificate, hostname or protocol mismatch; never retried as plaintext.
+            raise AdviceTlsRejected("ADVICE_TLS_REJECTED") from error
         except (TimeoutError, OSError, asyncio.IncompleteReadError) as error:
             raise AdviceUnavailable("ADVICE_UNAVAILABLE") from error
         except (ValueError, asyncio.LimitOverrunError, RecursionError) as error:

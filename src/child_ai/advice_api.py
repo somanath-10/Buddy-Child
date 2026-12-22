@@ -34,6 +34,7 @@ from common.advice_auth import (
     utc_time,
 )
 from common.experience import canonical
+from common.feed_auth import require_link_secrets
 from common.strict_json import decode_json
 
 _LOG = logging.getLogger(__name__)
@@ -150,11 +151,19 @@ async def _body(request: Request) -> object:
         raise _Rejected(400, "INVALID_ADVICE_REQUEST") from error
 
 
-def create_app(*, token: str | None = None, lookup: AdviceLookup | None = None) -> FastAPI:
+def create_app(
+    *,
+    token: str | None = None,
+    signing_key: str | None = None,
+    lookup: AdviceLookup | None = None,
+) -> FastAPI:
     require_learner_l0()
     credential = token if token is not None else required_secret("CHILD_ADVICE_TOKEN")
+    # Responses are signed with a separate key that never crosses the wire.
+    key = signing_key if signing_key is not None else required_secret("CHILD_ADVICE_SIGNING_KEY")
     if not _TOKEN.fullmatch(credential):
         raise ValueError("invalid private advice configuration")
+    require_link_secrets(credential, key)
     if lookup is None:
         lookup = _lookup(database_parameters(), required_secret("CHILD_ADVICE_DB_PASSWORD"))
     read = lookup
@@ -213,7 +222,7 @@ def create_app(*, token: str | None = None, lookup: AdviceLookup | None = None) 
             headers={
                 "Cache-Control": "no-store",
                 AVAILABLE_HEADER: when,
-                SIGNATURE_HEADER: advice_signature(credential, nonces[0], 200, when, body),
+                SIGNATURE_HEADER: advice_signature(key, nonces[0], 200, when, body),
             },
         )
 

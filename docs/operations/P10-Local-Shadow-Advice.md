@@ -44,7 +44,10 @@ The learner abstains if relevant evidence is unknown, sparse, stale, incompatibl
 too close to distinguish under the reviewed fixture policy.
 
 The advice service runs on a separate private network. Its database role reads only the
-active snapshot projection, not raw events. The shadow worker bounds the signed HTTP
-response, validates every ranked strategy and number, and records timeout or rejection
+active snapshot projection, not raw events. The advice service signs each response with
+`CHILD_ADVICE_SIGNING_KEY`, a secret separate from the bearer token
+(`CHILD_ADVICE_TOKEN`/`BUDDY_ADVICE_TOKEN`) and never sent on the wire; the observer verifies it
+with `BUDDY_ADVICE_SIGNING_KEY`, and both refuse to start if the key equals the token. The
+shadow worker bounds the signed HTTP response, validates every ranked strategy and number, and records timeout or rejection
 without giving the advice authority. This is local fixture transport, not production
 transport, and there is no L1–L3 activation, neural training, or live integration.

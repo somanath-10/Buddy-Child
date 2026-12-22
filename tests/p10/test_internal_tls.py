@@ -12,7 +12,7 @@ import pytest
 from p07.minio_fixture import _certs
 from p10.test_shadow_worker import advice_for, context
 
-from buddy.shadow_observer.client import AdviceClient, AdviceUnavailable
+from buddy.shadow_observer.client import AdviceClient, AdviceTlsRejected
 from child_ai.ingestion.pull_worker import FeedClient, FeedUnavailable
 from common.advice_auth import (
     AVAILABLE_HEADER,
@@ -32,7 +32,7 @@ from common.internal_tls import internal_tls_context
 def test_private_client_tls_verifies_trust_hostname_and_wire_signatures(tmp_path):
     now = datetime.now(UTC)
     request = context(f"context_{uuid4().hex}", now)
-    token = "a" * 64
+    token, key = "a" * 64, "b" * 64
     count: list[str] = []
 
     class Fixture(BaseHTTPRequestHandler):
@@ -41,7 +41,7 @@ def test_private_client_tls_verifies_trust_hostname_and_wire_signatures(tmp_path
             assert self.headers["Authorization"] == f"Bearer {token}"
             raw = b'{"synthetic":true}'
             nonce = self.headers["X-Buddy-Feed-Nonce"]
-            self.reply(raw, {"X-Buddy-Feed-Signature": feed_signature(token, nonce, 200, raw)})
+            self.reply(raw, {"X-Buddy-Feed-Signature": feed_signature(key, nonce, 200, raw)})
 
         def do_POST(self):
             count.append("advice")
@@ -55,7 +55,7 @@ def test_private_client_tls_verifies_trust_hostname_and_wire_signatures(tmp_path
                 raw,
                 {
                     AVAILABLE_HEADER: available,
-                    SIGNATURE_HEADER: advice_signature(token, nonce, 200, available, raw),
+                    SIGNATURE_HEADER: advice_signature(key, nonce, 200, available, raw),
                 },
             )
 
@@ -79,16 +79,19 @@ def test_private_client_tls_verifies_trust_hostname_and_wire_signatures(tmp_path
             thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
             thread.start()
             try:
-                feed = FeedClient("127.0.0.1", server.server_port, token, tls_ca_file=ca_file)
-                advice = AdviceClient("127.0.0.1", server.server_port, token, tls_ca_file=ca_file)
+                feed = FeedClient("127.0.0.1", server.server_port, token, key, tls_ca_file=ca_file)
+                advice = AdviceClient(
+                    "127.0.0.1", server.server_port, token, key, tls_ca_file=ca_file
+                )
                 path = "/internal/v1/learning/streams?limit=5"
                 if trusted:
                     assert feed.request("GET", path) == (200, b'{"synthetic":true}')
                     assert asyncio.run(advice.rank(request)).advice["mode"] == "L0"
                 else:
-                    with pytest.raises(FeedUnavailable):
+                    with pytest.raises(FeedUnavailable, match="TLS verification failed"):
                         feed.request("GET", path)
-                    with pytest.raises(AdviceUnavailable):
+                    # A trust failure is reported as invalid, not as a learner outage.
+                    with pytest.raises(AdviceTlsRejected, match="ADVICE_TLS_REJECTED"):
                         asyncio.run(advice.rank(request))
             finally:
                 server.shutdown()
@@ -109,6 +112,12 @@ def test_private_client_tls_verifies_trust_hostname_and_wire_signatures(tmp_path
 @pytest.mark.gate("P10-T06")
 def test_bad_internal_ca_setting_fails_closed(tmp_path):
     assert internal_tls_context(None) is None
+    ca_file = tmp_path / "ca.crt"
+    ca_file.write_text(_certs(tmp_path / "certs", "127.0.0.1"))
+    strict = internal_tls_context(str(ca_file))
+    assert strict is not None and strict.check_hostname
+    assert strict.verify_mode == ssl.CERT_REQUIRED
+    assert strict.hostname_checks_common_name is False
     for invalid in ("", "relative.pem", str(tmp_path / "missing.crt")):
         with pytest.raises(ValueError, match="internal TLS CA"):
             internal_tls_context(invalid)

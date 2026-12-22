@@ -130,6 +130,30 @@ def test_damaged_credentials_are_never_replaced_for_retained_volumes(tmp_path, m
 
 @pytest.mark.gate("P13-T06")
 @pytest.mark.unit
+def test_retained_volumes_still_receive_new_volume_free_signing_keys(tmp_path, monkeypatch):
+    entry = launcher()
+    desk = entry.Desk("buddy-signal-desk-0123456789", 8021, 4173)
+    path = tmp_path / ".env"
+    entry.create(path)
+    kept = [
+        line
+        for line in path.read_text().splitlines()
+        if line.partition("=")[0]
+        not in {"BUDDY_LEARNING_SIGNING_KEY", "BUDDY_LOCAL_ADVICE_SIGNING_KEY"}
+    ]
+    path.write_text("\n".join(kept) + "\n")
+
+    def volumes(command, **_):
+        pytest.fail("adding a response-signing key must not need a volume check")
+
+    monkeypatch.setattr(subprocess, "check_output", volumes)
+    entry.prepare_credentials(path, desk, {})
+    assert entry.complete_credentials(path)
+    assert path.read_text().splitlines()[: len(kept)] == kept
+
+
+@pytest.mark.gate("P13-T06")
+@pytest.mark.unit
 def test_empty_project_repairs_missing_keys_without_touching_unrelated_settings(
     tmp_path, monkeypatch
 ):

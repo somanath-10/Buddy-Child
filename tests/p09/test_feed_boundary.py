@@ -16,11 +16,13 @@ from common.experience import canonical
 
 @pytest.fixture
 def wire():
-    token = token_hex(32)
+    token, key = token_hex(32), token_hex(32)
     stream = f"stream_{token_hex(16)}"
     credential = DatabaseSettings(user="buddy_learning_feed", password=SecretStr(token_hex(32)))
-    with TestClient(create_app(credential, token=token, consumer="learner_fixture")) as api:
-        yield api, token, stream, {"Authorization": f"Bearer {token}"}
+    with TestClient(
+        create_app(credential, token=token, signing_key=key, consumer="learner_fixture")
+    ) as api:
+        yield api, (token, key), stream, {"Authorization": f"Bearer {token}"}
 
 
 def _ack_body(stream):
@@ -36,7 +38,7 @@ def _ack_body(stream):
 
 @pytest.mark.gate("P09-T08")
 def test_feed_rejects_unauthenticated_ambiguous_and_out_of_scope_requests(wire):
-    api, token, stream, auth = wire
+    api, (token, _), stream, auth = wire
     route = f"{STREAMS}/{stream}/events"
     assert api.get(STREAMS).status_code == 401
     assert api.get(STREAMS, headers=[("Authorization", f"Bearer {token}")] * 2).status_code == 401
@@ -99,7 +101,7 @@ def test_ack_body_is_bounded_and_scope_is_not_set_by_caller(wire):
 
 @pytest.mark.gate("P09-T08")
 def test_feed_authenticates_exact_response_nonce_status_and_bytes(wire, monkeypatch):
-    api, token, stream, auth = wire
+    api, (token, key), stream, auth = wire
     nonce = token_hex(16)
 
     async def empty(self, stream_id, after, limit, last):
@@ -118,10 +120,10 @@ def test_feed_authenticates_exact_response_nonce_status_and_bytes(wire, monkeypa
 
     monkeypatch.setattr(Feed, "page", empty)
 
-    def signature(nonce_text, status, body):
+    def signature(nonce_text, status, body, secret=key):
         material = b"buddy-p09-feed-v2\0" + nonce_text.encode() + b"\0"
         return digest(
-            bytes.fromhex(token),
+            bytes.fromhex(secret),
             material + str(status).encode() + b"\0" + body,
             "sha256",
         ).hex()
@@ -135,6 +137,8 @@ def test_feed_authenticates_exact_response_nonce_status_and_bytes(wire, monkeypa
         signature(nonce, 200, result.content)
     ]
     assert result.headers["X-Buddy-Feed-Signature"] != signature(nonce, 409, result.content)
+    # The bearer token that crosses the wire is not the response-signing key.
+    assert result.headers["X-Buddy-Feed-Signature"] != signature(nonce, 200, result.content, token)
     assert result.headers["X-Buddy-Feed-Signature"] != signature(token_hex(16), 200, result.content)
     assert result.headers["X-Buddy-Feed-Signature"] != signature(nonce, 200, result.content + b" ")
     denied = api.get(f"{route}?after_seq=-1", headers=headers)

@@ -223,7 +223,7 @@ async def _operational(db, roles, address, blobs, learner):
     core, bridge, private, submit, observe = [
         create_async_engine(settings.url(), hide_parameters=True) for settings in role_settings
     ]
-    secret = secrets.token_hex(32)
+    secret, signing_key = secrets.token_hex(32), secrets.token_hex(32)
     advice_password = secrets.token_hex(32)
     with connect(learner.admin, autocommit=True) as admin:
         upgrade(admin, learner.learner.password.get_secret_value(), advice_password=advice_password)
@@ -237,10 +237,13 @@ async def _operational(db, roles, address, blobs, learner):
         advice_password,
     )
     try:
-        async with _http(create_advice(token=secret, lookup=read_only_advice)) as advice_port:
+        async with _http(
+            create_advice(token=secret, signing_key=signing_key, lookup=read_only_advice)
+        ) as advice_port:
             producer = ShadowProducer(submit)
             observer = ShadowObserver(
-                ObservationStore(observe), AdviceClient("127.0.0.1", advice_port, secret)
+                ObservationStore(observe),
+                AdviceClient("127.0.0.1", advice_port, secret, signing_key),
             )
             launcher = FixtureRunner(_LaunchOnly(sandbox), FixtureModel(ModelGateway(core)))
             acts = GoalActivities(

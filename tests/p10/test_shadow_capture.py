@@ -125,7 +125,15 @@ def test_shadow_compose_keeps_advice_off_workflow_network(tmp_path: Path, record
         "CHILD_DB_NAME",
         "CHILD_ADVICE_DB_PASSWORD",
         "CHILD_ADVICE_TOKEN",
+        "CHILD_ADVICE_SIGNING_KEY",
         "CHILD_LEARNER_TRUST_LEVEL",
     }
     assert worker["environment"]["BUDDY_SHADOW_OBSERVER"] == "false"
+    server, client = advice["environment"], observer["environment"]
+    signing_key_is_not_bearer = (
+        server["CHILD_ADVICE_SIGNING_KEY"] != server["CHILD_ADVICE_TOKEN"]
+        and server["CHILD_ADVICE_SIGNING_KEY"] == client["BUDDY_ADVICE_SIGNING_KEY"]
+        and server["CHILD_ADVICE_TOKEN"] == client["BUDDY_ADVICE_TOKEN"]
+    )
+    assert signing_key_is_not_bearer
     record_property("planner_routes_to_advice", 0)

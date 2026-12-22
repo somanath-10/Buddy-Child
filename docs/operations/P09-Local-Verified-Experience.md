@@ -23,7 +23,11 @@ docker compose -f infrastructure/compose/compose.yml --env-file "$local_dir/loca
 The learner runs in its own image with only child-ai code and shared data contracts. It has
 credentials for its own PostgreSQL store and a local feed credential, not Buddy’s database
 credentials. The feed’s database identity has scoped read and delivery-acknowledgment
-functions only. The child store and the feed have no published ports. The learner checks a nonce-bound response signature on the private local wire. That
+functions only. The child store and the feed have no published ports. The learner checks a nonce-bound response signature on the private local wire. The
+feed signs responses with its own key (`BUDDY_LEARNING_SIGNING_KEY` on the feed,
+`CHILD_FEED_SIGNING_KEY` on the learner), which is separate from the bearer token and is
+never sent; a party that observes only the bearer token cannot forge a response. Both
+services refuse to start if the two values are equal. That
 fixture credential is not a substitute for a production transport or security review.
 
 ## Run the evidence walkthrough

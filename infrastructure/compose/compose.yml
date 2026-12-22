@@ -195,6 +195,7 @@ services:
       BUDDY_DB_USER: buddy_learning_feed
       BUDDY_DB_PASSWORD: "${BUDDY_LOCAL_LEARNING_FEED_PASSWORD:-}"
       BUDDY_LEARNING_TOKEN: "${BUDDY_LEARNING_TOKEN:-}"
+      BUDDY_LEARNING_SIGNING_KEY: "${BUDDY_LEARNING_SIGNING_KEY:-}"
       BUDDY_LEARNING_CONSUMER: learner_fixture
     depends_on:
       migrate:
@@ -253,6 +254,7 @@ services:
       CHILD_FEED_PORT: "8080"
       CHILD_FEED_CONSUMER_ID: learner_fixture
       CHILD_FEED_TOKEN: "${BUDDY_LEARNING_TOKEN:-}"
+      CHILD_FEED_SIGNING_KEY: "${BUDDY_LEARNING_SIGNING_KEY:-}"
     depends_on:
       child-migrate:
         condition: service_completed_successfully
@@ -276,6 +278,7 @@ services:
       CHILD_DB_NAME: child_ai
       CHILD_ADVICE_DB_PASSWORD: "${BUDDY_LOCAL_CHILD_ADVICE_PASSWORD:-}"
       CHILD_ADVICE_TOKEN: "${BUDDY_LOCAL_ADVICE_TOKEN:-}"
+      CHILD_ADVICE_SIGNING_KEY: "${BUDDY_LOCAL_ADVICE_SIGNING_KEY:-}"
     depends_on:
       child-migrate:
         condition: service_completed_successfully
@@ -318,6 +321,7 @@ services:
       BUDDY_ADVICE_HOST: child-advice
       BUDDY_ADVICE_PORT: "8080"
       BUDDY_ADVICE_TOKEN: "${BUDDY_LOCAL_ADVICE_TOKEN:-}"
+      BUDDY_ADVICE_SIGNING_KEY: "${BUDDY_LOCAL_ADVICE_SIGNING_KEY:-}"
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 from buddy.learning_boundary.feed import STREAM_ID, Feed, FeedError
 from common.database import DatabaseSettings
 from common.experience import MAX_SEQ, canonical, validate_ack, validate_pull
-from common.feed_auth import feed_signature
+from common.feed_auth import feed_signature, require_link_secrets
 from common.strict_json import decode_json
 
 STREAMS = "/internal/v1/learning/streams"
@@ -96,15 +96,20 @@ def create_app(
     database: DatabaseSettings | None = None,
     *,
     token: str | None = None,
+    signing_key: str | None = None,
     consumer: str | None = None,
 ) -> FastAPI:
     db = database or DatabaseSettings()
     if db.user != "buddy_learning_feed" or not db.password or not db.password.get_secret_value():
         raise ValueError("learning feed requires its dedicated PostgreSQL identity")
     credential = token if token is not None else os.getenv("BUDDY_LEARNING_TOKEN", "")
+    # The response-signing key is never sent: a party holding only the bearer
+    # token (for example an observer of the plaintext fixture wire) cannot sign.
+    key = signing_key if signing_key is not None else os.getenv("BUDDY_LEARNING_SIGNING_KEY", "")
     identity = consumer if consumer is not None else os.getenv("BUDDY_LEARNING_CONSUMER", "")
     if not _TOKEN.fullmatch(credential) or identity != _CONSUMER:
         raise ValueError("invalid learning feed configuration")
+    require_link_secrets(credential, key)
     engine = create_async_engine(
         db.url(),
         connect_args={
@@ -141,7 +146,7 @@ def create_app(
             headers["WWW-Authenticate"] = "Bearer"
         nonce = getattr(request.state, "feed_nonce", None)
         if isinstance(nonce, str):
-            headers["X-Buddy-Feed-Signature"] = feed_signature(credential, nonce, status, body)
+            headers["X-Buddy-Feed-Signature"] = feed_signature(key, nonce, status, body)
         return Response(body, status_code=status, media_type="application/json", headers=headers)
 
     def authorize(request: Request) -> None:

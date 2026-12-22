@@ -148,6 +148,7 @@ def feed_process(db):
             "BUDDY_DB_PASSWORD": settings.password.get_secret_value(),
             "BUDDY_LEARNING_CONSUMER": CONSUMER,
             "BUDDY_LEARNING_TOKEN": db.token,
+            "BUDDY_LEARNING_SIGNING_KEY": db.signing_key,
         }
         with subprocess.Popen(
             [
@@ -168,7 +169,7 @@ def feed_process(db):
             stderr=subprocess.DEVNULL,
         ) as process:
             try:
-                client = FeedClient("127.0.0.1", port, db.token)
+                client = FeedClient("127.0.0.1", port, db.token, db.signing_key)
                 # The inherited socket is already bound. Wait for Uvicorn, not just listen().
                 deadline = time.monotonic() + 12
                 while process.poll() is None and time.monotonic() < deadline:

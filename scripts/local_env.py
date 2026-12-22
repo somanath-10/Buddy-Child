@@ -21,11 +21,13 @@ LOCAL_KEYS = (
     "BUDDY_LOCAL_CHILD_POSTGRES_PASSWORD",
     "BUDDY_LOCAL_CHILD_INGEST_PASSWORD",
     "BUDDY_LEARNING_TOKEN",
+    "BUDDY_LEARNING_SIGNING_KEY",
     "BUDDY_LOCAL_SHADOW_OBSERVER_PASSWORD",
     "BUDDY_LOCAL_SHADOW_SUBMITTER_PASSWORD",
     "BUDDY_LOCAL_CHILD_SNAPSHOT_PASSWORD",
     "BUDDY_LOCAL_CHILD_ADVICE_PASSWORD",
     "BUDDY_LOCAL_ADVICE_TOKEN",
+    "BUDDY_LOCAL_ADVICE_SIGNING_KEY",
     "BUDDY_LOCAL_NOTIFIER_SERVICE_PASSWORD",
     "BUDDY_LOCAL_NOTIFIER_FAKE_PASSWORD",
     "BUDDY_LOCAL_MONITOR_READER_PASSWORD",
@@ -35,8 +37,15 @@ LOCAL_KEYS = (
     "BUDDY_LOCAL_RETENTION_PASSWORD",
 )
 # Added after the first installations. The migration job sets these role passwords on
-# every start, so one may be minted beside existing volumes without orphaning any data.
-ADDABLE_KEYS = frozenset({"BUDDY_LOCAL_RETENTION_PASSWORD"})
+# every start, and response-signing keys are held only in service memory, never in a
+# volume, so one may be minted beside existing volumes without orphaning any data.
+ADDABLE_KEYS = frozenset(
+    {
+        "BUDDY_LOCAL_RETENTION_PASSWORD",
+        "BUDDY_LEARNING_SIGNING_KEY",
+        "BUDDY_LOCAL_ADVICE_SIGNING_KEY",
+    }
+)
 
 
 def create(path: Path) -> None:

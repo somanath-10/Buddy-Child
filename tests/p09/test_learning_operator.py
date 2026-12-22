@@ -71,7 +71,10 @@ def test_enrollment_is_dry_by_default_audited_and_serves_a_real_failure(database
         update={"user": "buddy_learning_feed", "password": SecretStr(password)}
     )
     path, auth = f"{FEED_PATH}/{stream}/events", {"Authorization": f"Bearer {token}"}
-    with TestClient(create_app(settings, token=token, consumer=CONSUMER)) as api:
+    signing_key = secrets.token_hex(32)
+    with TestClient(
+        create_app(settings, token=token, signing_key=signing_key, consumer=CONSUMER)
+    ) as api:
         page = api.get(path, params={"after_seq": 0}, headers=auth)
         events = validate_page(page.json())["events"]
         failures = [e["event"] for e in events if e["event"]["label"] == "failure"]

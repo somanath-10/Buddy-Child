@@ -67,7 +67,7 @@ def test_p10_t07_real_read_only_advice_projection_is_scoped(
     learner_database, monkeypatch, record_property
 ):
     db = learner_database
-    token = token_hex(32)
+    token, signing_key = token_hex(32), token_hex(32)
     reader_password = token_hex(32)
     with connect(db.admin, autocommit=True) as admin:
         upgrade(
@@ -107,6 +107,7 @@ def test_p10_t07_real_read_only_advice_projection_is_scoped(
                 conn.execute(query)
     for key, value in {
         "CHILD_ADVICE_TOKEN": token,
+        "CHILD_ADVICE_SIGNING_KEY": signing_key,
         "CHILD_ADVICE_DB_PASSWORD": reader_password,
         "CHILD_DB_HOST": db.admin.host,
         "CHILD_DB_PORT": str(db.admin.port),
@@ -124,7 +125,7 @@ def test_p10_t07_real_read_only_advice_projection_is_scoped(
         assert other not in good.text and "outcome_opaque_id" not in good.text
         assert good.headers[AVAILABLE_HEADER] == utc_time(snapshot.available_at)
         assert good.headers[SIGNATURE_HEADER] == advice_signature(
-            token, headers[NONCE_HEADER], 200, good.headers[AVAILABLE_HEADER], good.content
+            signing_key, headers[NONCE_HEADER], 200, good.headers[AVAILABLE_HEADER], good.content
         )
         assert result["abstain"] is False, result["reason"]
         assert (result["ranked"][0]["trials"], result["ranked"][0]["successes"]) == (20, 18)
@@ -153,7 +154,7 @@ def test_advice_app_rejects_unscoped_authority_unbounded_and_ambiguous_input():
     token = token_hex(32)
     headers = {"Authorization": f"Bearer {token}", NONCE_HEADER: token_hex(16)}
     request = context()
-    with TestClient(create_app(token=token, lookup=mock)) as api:
+    with TestClient(create_app(token=token, signing_key=token_hex(32), lookup=mock)) as api:
         assert api.post(ADVICE_PATH, json=request).status_code == 401
         duplicated = list(headers.items()) + [("Authorization", f"Bearer {token}")]
         assert api.post(ADVICE_PATH, headers=duplicated, json=request).status_code == 401
@@ -187,9 +188,11 @@ def test_advice_app_rejects_unscoped_authority_unbounded_and_ambiguous_input():
 @pytest.mark.gate("P10-T07")
 @pytest.mark.gate("P10-T08")
 @pytest.mark.chaos
-@pytest.mark.parametrize("example", ["valid", "tampered-time", "hostile-fields", "drip"])
+@pytest.mark.parametrize(
+    "example", ["valid", "tampered-time", "hostile-fields", "drip", "bearer-signed"]
+)
 def test_private_advice_wire_validates_signature_scope_and_whole_deadline(example):
-    token = token_hex(32)
+    token, key = token_hex(32), token_hex(32)
     request = context()
     finished = asyncio.Event()
 
@@ -205,7 +208,9 @@ def test_private_advice_wire_validates_signature_scope_and_whole_deadline(exampl
             if example == "hostile-fields":
                 answer["execution_grant"] = "synthetic"
             body = canonical(answer)
-            signature = advice_signature(token, fields[NONCE_HEADER], 200, when, body)
+            # "bearer-signed" is a party that saw only the bearer token on the wire.
+            secret = token if example == "bearer-signed" else key
+            signature = advice_signature(secret, fields[NONCE_HEADER], 200, when, body)
             if example == "tampered-time":
                 when = utc_time(datetime.fromisoformat(when) - timedelta(seconds=1))
             packet = (
@@ -232,7 +237,7 @@ def test_private_advice_wire_validates_signature_scope_and_whole_deadline(exampl
         server = await asyncio.start_server(peer, "127.0.0.1", 0)
         async with server:
             port = server.sockets[0].getsockname()[1]
-            client = AdviceClient("127.0.0.1", port, token)
+            client = AdviceClient("127.0.0.1", port, token, key)
             if example == "valid":
                 reply = await client.rank(request)
                 assert reply.advice["abstain"] is True
