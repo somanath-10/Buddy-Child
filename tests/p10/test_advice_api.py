@@ -137,10 +137,12 @@ def test_p10_t07_real_read_only_advice_projection_is_scoped(
             **request,
             "as_of": utc_time(snapshot.available_at - timedelta(microseconds=1)),
         }
-        stale = api.post(ADVICE_PATH, headers=headers, json=before_release)
-        assert stale.status_code == 200
-        assert stale.json()["reason"] == "stale" and not stale.json()["ranked"]
-        assert stale.headers[AVAILABLE_HEADER] == utc_time(snapshot.available_at)
+        early = api.post(ADVICE_PATH, headers=headers, json=before_release)
+        assert early.status_code == 200
+        # A model published after the decision was not available then; it is not stale.
+        assert early.json()["reason"] == "unavailable" and not early.json()["ranked"]
+        assert early.json()["learner_version"] == snapshot.learner_version
+        assert early.headers[AVAILABLE_HEADER] == utc_time(snapshot.available_at)
     record_property("advice_reader_denied_operations", 6)
     record_property("projection_scoped_streams", 1)
     record_property("later_snapshot_did_not_rank", True)

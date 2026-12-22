@@ -88,18 +88,19 @@ def _lookup(database: DatabaseParameters, password: str) -> AdviceLookup:
                         raise RuntimeError("unavailable learner clock")
                     now = tick[0]
                     return _empty(request, "unavailable", "beta_v1_unavailable", now, []), now
+                # The active model was cut or published after the requested decision
+                # instant: nothing was available then. That is not stale data (an old
+                # model is reported "stale" by the ranker's age limit).
                 marks = [dict(wm) for wm in latest.watermarks]
                 return (
-                    _empty(request, "stale", latest.learner_version, latest.data_as_of, marks),
+                    _empty(
+                        request, "unavailable", latest.learner_version, latest.data_as_of, marks
+                    ),
                     latest.available_at,
                 )
+            # load_active(as_of=...) only returns a model whose data cutoff and
+            # availability are both at or before the decision instant.
             marks = [dict(wm) for wm in snapshot.watermarks]
-            # No score based on history committed after the requested decision instant.
-            if snapshot.available_at > as_of or snapshot.data_as_of > as_of:
-                return (
-                    _empty(request, "stale", snapshot.learner_version, snapshot.data_as_of, marks),
-                    snapshot.available_at,
-                )
             result = rank_advice(
                 request,
                 rows=snapshot.rows,
