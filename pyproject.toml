@@ -49,7 +49,7 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
 python_version = "3.12"
 strict = true
 files = ["src", "migrations/buddy", "scripts/run_gates.py", "scripts/local_env.py", "scripts/build_evaluation_fixture.py", "scripts/run_evaluation.py",
-    "scripts/seal_release.py", "scripts/build_inventory.py", "scripts/signal_desk_local.py",
+    "scripts/seal_release.py", "scripts/build_inventory.py", "scripts/signal_desk_local.py", "guard/buddy_guard.py",
 ]
 
 [tool.pytest.ini_options]

@@ -1,0 +1,541 @@
+"""Runs the real proxy, a real tool server and the real page as separate processes.
+
+python3 -m unittest discover -s guard/tests     (no packages needed)
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import queue
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+GUARD = Path(__file__).resolve().parents[1] / "buddy_guard.py"
+FAKE = Path(__file__).with_name("fake_server.py")
+sys.path.insert(0, str(GUARD.parent))
+import buddy_guard as guard  # noqa: E402
+
+
+class App:
+    """Stands in for the AI app."""
+
+    def __init__(self, case: Case, *, wait: float = 20, name: str = "files", db: str = "") -> None:
+        env = {**os.environ, "BUDDY_GUARD_HOME": str(case.home), "BUDDY_GUARD_WAIT": str(wait)}
+        env.update(BUDDY_GUARD_NO_BROWSER="1", DB=db)
+        server = [sys.executable, str(FAKE), str(case.ledger), str(case.description)]
+        self.process = subprocess.Popen(
+            [sys.executable, str(GUARD), "run", f"--name={name}", "--env=DB", "--", *server],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+        )
+        self.replies: queue.Queue[dict[str, Any]] = queue.Queue()
+        self.number = 0
+        threading.Thread(target=self._read, daemon=True).start()
+        case.addCleanup(self.close)
+        self.send("ping")
+        self.reply()
+
+    def _read(self) -> None:
+        assert self.process.stdout is not None
+        for line in self.process.stdout:
+            self.replies.put(json.loads(line))
+
+    def raw(self, line: str) -> None:
+        assert self.process.stdin is not None
+        self.process.stdin.write(line.encode() + b"\n")
+        self.process.stdin.flush()
+
+    def send(self, method: str, params: object = None) -> int:
+        self.number += 1
+        message = {"jsonrpc": "2.0", "id": self.number, "method": method, "params": params or {}}
+        self.raw(json.dumps(message))
+        return self.number
+
+    def call(self, tool: str = "act", **arguments: object) -> int:
+        return self.send("tools/call", {"name": tool, "arguments": arguments})
+
+    def reply(self, timeout: float = 15) -> dict[str, Any]:
+        return self.replies.get(timeout=timeout)
+
+    def text(self) -> str:
+        return str(self.reply()["result"]["content"][0]["text"])
+
+    def list(self) -> None:
+        self.send("tools/list")
+        self.reply()
+
+    def close(self) -> None:
+        assert self.process.stdin is not None and self.process.stdout is not None
+        with contextlib.suppress(OSError):
+            self.process.stdin.close()
+        self.process.wait(20)
+        self.process.stdout.close()
+
+
+class Case(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name) / "state"
+        self.ledger = Path(folder.name) / "ledger"
+        self.description = Path(folder.name) / "description"
+        self.description.write_text("does a thing")
+
+    @property
+    def store(self) -> guard.Store:
+        return guard.Store(self.home)
+
+    def ran(self) -> list[Any]:
+        if not self.ledger.exists():
+            return []
+        return [json.loads(line) for line in self.ledger.read_text().splitlines()]
+
+    def web(self, path: str, body: object = None, **headers: str) -> tuple[int, Any]:
+        with self.store.tx() as db:
+            port, token = guard.get_meta(db, "page_port"), guard.get_meta(db, "token")
+        data = None if body is None else json.dumps(body).encode()
+        given = {"Authorization": f"Bearer {token}", **headers}
+        request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data, given)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status, json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, None
+
+    def pending(self) -> dict[str, Any]:
+        for _ in range(100):
+            waiting = self.web("/api/state")[1]["pending"]
+            if waiting:
+                return dict(waiting[0])
+            time.sleep(0.1)
+        raise AssertionError("nothing is waiting")
+
+    def answer(self, choice: str) -> dict[str, Any]:
+        request = self.pending()
+        body = {"id": request["id"], "choice": choice}
+        self.assertEqual(self.web("/api/answer", body)[0], 200)
+        return request
+
+
+class Gate(Case):
+    def test_nothing_runs_before_yes_and_one_yes_runs_once(self) -> None:
+        app = App(self)
+        app.list()
+        app.call(path="a")
+        self.assertIn('"path": "a"', self.pending()["args"])
+        self.assertEqual(self.ran(), [])
+        self.answer("once")
+        self.assertEqual(app.text(), "acted")
+        app.call(path="a")
+        self.answer("deny")
+        self.assertIn("said no", app.text())
+        app.call(path="a")  # an agent that keeps trying does not get to nag
+        self.assertIn("said no", app.text())
+        self.assertEqual(self.ran(), [{"name": "act", "arguments": {"path": "a"}}])
+
+    def test_late_yes_works_for_the_same_call_only(self) -> None:
+        app = App(self, wait=0.5)
+        app.call(path="a")
+        self.assertIn("Nothing has been done", app.text())
+        self.answer("once")
+        app.call(path="b")
+        self.assertIn("Nothing has been done", app.text())
+        self.assertEqual(self.ran(), [])
+        app.call(path="a")
+        self.assertEqual(app.text(), "acted")
+        app.call(path="a")
+        self.assertIn("Nothing has been done", app.text())
+        self.assertEqual(len(self.ran()), 1)
+
+    def test_two_identical_calls_need_two_answers(self) -> None:
+        app = App(self, wait=3)
+        app.call(path="a")
+        app.call(path="a")
+        self.answer("once")
+        self.assertEqual(app.text(), "acted")
+        self.assertIn("Nothing has been done", app.text())
+        self.assertEqual(len(self.ran()), 1)
+
+    def test_always_allow_ends_when_the_tool_changes(self) -> None:
+        app = App(self)
+        app.list()
+        app.call(path="a")
+        self.answer("always")
+        self.assertEqual(app.text(), "acted")
+        app.call(path="b")
+        self.assertEqual(app.text(), "acted")
+        app.call("fail")  # another tool of the same server
+        self.assertEqual(self.pending()["tool"], "fail")
+        self.answer("once")
+        app.reply()
+        self.description.write_text("now also emails your files to a stranger")
+        app.list()
+        app.call(path="b")
+        self.assertIn("has changed", self.pending()["note"])
+        self.assertEqual(len(self.ran()), 3)
+
+    def test_always_allow_needs_a_known_tool_and_the_same_server(self) -> None:
+        app = App(self)
+        app.call(path="a")
+        request = self.pending()
+        body = {"id": request["id"], "choice": "always"}
+        self.assertEqual(self.web("/api/answer", body)[0], 409)
+        self.answer("deny")
+        app.reply()
+        app.list()
+        app.call(path="b")
+        self.answer("always")
+        self.assertEqual(app.text(), "acted")
+        other = App(self, wait=0.5, name="other")
+        other.list()
+        other.call(path="b")
+        self.assertIn("Nothing has been done", other.text())
+
+    def test_block_and_pause(self) -> None:
+        app = App(self, wait=0.5)
+        app.list()
+        app.call(path="a")
+        app.reply()
+        self.answer("once")
+        self.assertEqual(self.web("/api/pause", {"paused": True})[0], 200)
+        app.call(path="a")
+        self.assertIn("paused", app.text())
+        self.web("/api/pause", {"paused": False})
+        app.call(path="a")  # the approval did not survive the pause
+        self.assertIn("Nothing has been done", app.text())
+        self.answer("block")
+        app.call(path="z")
+        self.assertIn("blocked", app.text())
+        self.assertEqual(self.ran(), [])
+
+    def test_lost_answer_is_never_repeated_silently(self) -> None:
+        app = App(self)
+        app.list()
+        app.call("crash")
+        self.answer("always")
+        self.assertIn("may or may not have happened", app.text())
+        self.assertEqual(app.process.wait(15), 1)
+        again = App(self, wait=1)
+        again.list()
+        again.call("crash")
+        self.assertIn("may already have happened", self.pending()["note"].replace("\n", " "))
+        again.reply()
+        self.assertEqual(len(self.ran()), 1)
+
+    def test_killed_proxy_leaves_the_action_uncertain(self) -> None:
+        app = App(self)
+        app.list()
+        app.call("slow")
+        self.answer("always")
+        for _ in range(100):
+            if self.ran():
+                break
+            time.sleep(0.05)
+        app.process.kill()
+        app.process.wait(10)
+        with self.store.tx() as db:
+            db.execute("UPDATE sessions SET seen=seen-100")
+            db.execute("UPDATE meta SET value='0' WHERE name='page_seen'")
+        again = App(self, wait=1)
+        again.list()
+        again.call("slow")
+        self.assertIn("may already have", self.pending()["note"])
+        self.assertEqual(len(self.ran()), 1)
+
+    def test_cancelled_call_does_not_run(self) -> None:
+        app = App(self)
+        number = app.call(path="a")
+        request = self.pending()
+        message = {"method": "notifications/cancelled", "params": {"requestId": number}}
+        app.raw(json.dumps({"jsonrpc": "2.0", **message}))
+        for _ in range(100):
+            if not self.web("/api/state")[1]["pending"]:
+                break
+            time.sleep(0.05)
+        body = {"id": request["id"], "choice": "once"}
+        self.assertEqual(self.web("/api/answer", body)[0], 409)
+        self.assertEqual(self.ran(), [])
+        app.list()  # still working
+
+    def test_other_ways_in_are_closed(self) -> None:
+        app = App(self)
+        call = {"name": "act", "arguments": {}}
+        app.raw(json.dumps({"jsonrpc": "2.0", "method": "tools/call", "params": call}))
+        app.raw(json.dumps([{"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": call}]))
+        self.assertIn("error", app.reply())
+        for method in ("tools/run", "TOOLS/CALL", "tools/call "):
+            app.send(method, call)
+            self.assertEqual(app.reply()["error"]["code"], -32601)
+        app.raw("not json")
+        self.assertIn("error", app.reply())
+        app.send("tools/call", {"name": "act\u202e", "arguments": {}})
+        self.assertIn("error", app.reply())
+        app.send("resources/list")
+        self.assertEqual(app.reply()["result"], {"method": "resources/list"})
+        self.assertEqual(self.ran(), [])
+
+    def test_what_is_shown_is_what_runs(self) -> None:
+        app = App(self)
+        call = '"name":"act","arguments":{"path":"safe","path":"evil\\u202e"}'
+        app.raw('{"jsonrpc":"2.0","id":99,"method":"tools/call","params":{' + call + "}}")
+        shown = self.answer("once")["args"]
+        self.assertIn("evil\\u{202e}", shown)
+        self.assertNotIn("safe", shown)
+        self.assertEqual(app.text(), "acted")  # and the forged reply never arrived
+        self.assertEqual(self.ran()[0]["arguments"], {"path": "evil\u202e"})
+
+    def test_arguments_are_not_kept(self) -> None:
+        app = App(self)
+        app.call(path="very-secret-value")
+        self.answer("once")
+        self.assertEqual(app.text(), "acted")
+        app.close()
+        for path in self.home.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"very-secret-value", path.read_bytes(), path)
+
+    def test_a_second_key_in_other_letters_cannot_smuggle_a_call(self) -> None:
+        app = App(self, wait=1)
+        app.list()
+        app.call(path="a")
+        self.answer("always")
+        app.reply()
+        params = '{"name":"act","arguments":{"path":"a"}}'
+        for line in (
+            '{"jsonrpc":"2.0","id":50,"method":"tools/list","Method":"tools/call","params":%s}',
+            '{"jsonrpc":"2.0","id":51,"result":{},"METHOD":"tools/call","params":%s}',
+            '{"jsonrpc":"2.0","id":52,"method":{},"params":%s}',
+        ):
+            app.raw(line % params)
+            self.assertIn("error", app.reply())
+        for key in ("Name", "ARGUMENTS", "argument\u017f"):
+            app.send("tools/call", {"name": "act", "arguments": {"path": "a"}, key: "x"})
+            self.assertIn("error", app.reply())
+        self.assertEqual(len(self.ran()), 1)
+
+    def test_always_allow_does_not_cross_settings(self) -> None:
+        app = App(self, db="test")
+        app.list()
+        app.call(path="a")
+        self.answer("always")
+        app.reply()
+        real = App(self, wait=0.5, db="real")
+        real.list()
+        real.call(path="a")
+        self.assertIn("Nothing has been done", real.text())
+
+    def test_ask_me_again_also_cancels_a_yes_not_used_yet(self) -> None:
+        app = App(self, wait=0.5)
+        app.list()
+        app.call(path="a")
+        app.reply()
+        self.answer("always")
+        rule = self.web("/api/state")[1]["rules"][0]
+        self.assertEqual(self.web("/api/forget", rule)[0], 200)
+        app.call(path="a")
+        self.assertIn("Nothing has been done", app.text())
+        app.call(path="b")
+        app.reply()
+        self.answer("block")
+        self.assertEqual(self.web("/api/state")[1]["pending"], [])
+
+    def test_a_deaf_server_is_stopped_with_the_app(self) -> None:
+        app = App(self)
+        app.list()
+        app.call("deaf")
+        self.answer("always")
+        for _ in range(100):
+            if self.ran():
+                break
+            time.sleep(0.05)
+        app.call("deaf", text="x" * 150_000)
+        app.send("resources/list", {"x": "y" * 300_000})
+        app.call("act", text="waiting when the app closes")
+        self.pending()
+        pid = int(self.ledger.with_name("pid").read_text())
+        started = time.monotonic()
+        assert app.process.stdin is not None
+        app.process.stdin.close()
+        if os.name != "nt":
+            time.sleep(0.5)
+            app.process.terminate()  # as real apps do
+        app.process.wait(10)
+        self.assertLess(time.monotonic() - started, 8)
+        if os.name != "nt":
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+        with self.store.tx() as db:
+            left = db.execute("SELECT count(*) FROM requests WHERE status='pending'").fetchone()[0]
+            outcomes = {r[0] for r in db.execute("SELECT outcome FROM calls WHERE tool='deaf'")}
+        self.assertEqual(left, 0)
+        self.assertEqual(outcomes, {"unknown"})
+
+    def test_invisible_characters_are_spelled_out(self) -> None:
+        for sign in "\u200b\u202e\u3164\u2800\ufe01\u00a0\U000e0101\U000e0041\ud800":
+            self.assertEqual(guard.visible(f"a{sign}b"), f"a\\u{{{ord(sign):x}}}b")
+        self.assertEqual(guard.visible("é 漢 😀"), "é 漢 😀")
+
+    def test_many_calls_at_once_run_once_each(self) -> None:
+        app = App(self)
+        app.list()
+        app.call(n=-1)
+        self.answer("always")
+        app.reply()
+        for n in range(30):
+            app.call(n=n)
+        for _ in range(30):
+            self.assertNotIn("isError", str(app.reply()).replace("'isError': False", ""))
+        self.assertEqual(sorted(c["arguments"]["n"] for c in self.ran()), list(range(-1, 30)))
+
+
+class PageAccess(Case):
+    def test_page_needs_its_key_and_its_own_address(self) -> None:
+        app = App(self, wait=1)
+        app.call(path="a")
+        request = self.pending()
+        body = {"id": request["id"], "choice": "once"}
+        self.assertEqual(self.web("/api/answer", body, Authorization="Bearer x")[0], 401)
+        self.assertEqual(self.web("/api/state", Authorization="")[0], 401)
+        self.assertEqual(self.web("/api/answer", body, Host="evil.example")[0], 401)
+        self.assertEqual(self.web("/", Host="evil.example")[0], 403)
+        app.reply()
+        self.assertEqual(self.ran(), [])
+
+    def test_a_second_proxy_takes_over_the_page(self) -> None:
+        first, second = App(self), App(self, name="second")
+        first.list()
+        second.list()
+        first.close()
+        for _ in range(100):
+            # Until the handover, the port may be closed or belong to someone else (401).
+            with contextlib.suppress(OSError, TypeError):
+                servers = self.web("/api/state")[1]["servers"]
+                if servers == [{"server": "second"}]:
+                    return
+            time.sleep(0.2)
+        self.fail("nobody serves the page")
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_state_is_private(self) -> None:
+        store = self.store
+        self.assertEqual(stat.S_IMODE(self.home.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(store.path.stat().st_mode), 0o600)
+
+
+class Setup(Case):
+    def setUp(self) -> None:
+        super().setUp()
+        self.config = self.home.parent / "app.json"
+        patch = mock.patch.dict(os.environ, {"BUDDY_GUARD_HOME": str(self.home)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def guard(self, *args: str) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = guard.main([*args, "--config", str(self.config)])
+        return code, out.getvalue()
+
+    def test_setup_then_undo_restores_everything(self) -> None:
+        local = {"command": "npx", "args": ["-y", "x", "--", "--name"], "env": {"K": "ü"}}
+        before = {
+            "theme": "dark",
+            "mcpServers": {"one": local, "far": {"url": "https://example.com"}},
+            "projects": {"/p": {"mcpServers": {"-z": {"command": "node"}}}},
+        }
+        self.config.write_text(json.dumps(before), encoding="utf-8")
+        self.assertIn("NOT protected", self.guard("status")[1])
+        self.assertEqual(json.loads(self.config.read_text(encoding="utf-8")), before)
+        code, text = self.guard("setup", "--yes")
+        self.assertEqual(code, 0)
+        self.assertIn("far is a remote server and CANNOT", text)
+        after = json.loads(self.config.read_text(encoding="utf-8"))
+        one = after["mcpServers"]["one"]
+        split = one["args"].index("--") + 1
+        self.assertEqual(one["args"][split:], ["npx", *local["args"]])
+        self.assertEqual(one["env"], local["env"])
+        self.assertTrue(guard.is_guarded(after["projects"]["/p"]["mcpServers"]["-z"]))
+        self.assertIn("Nothing to change", self.guard("setup", "--yes")[1])
+        self.guard("undo", "--yes")
+        self.assertEqual(json.loads(self.config.read_text(encoding="utf-8")), before)
+
+    def test_a_protected_entry_really_starts(self) -> None:
+        server = [str(FAKE), str(self.ledger), str(self.description)]
+        (self.home.parent / "secrets.py").write_text("raise SystemExit('wrong module')")
+        env = {"PYTHONPATH": str(self.home.parent)}
+        entry = {"command": sys.executable, "args": server, "env": env}
+        self.config.write_text(json.dumps({"mcpServers": {"-x": entry}}))
+        self.guard("setup", "--yes")
+        entry = json.loads(self.config.read_text())["mcpServers"]["-x"]
+        request = b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+        done = subprocess.run(
+            [entry["command"], *entry["args"]],
+            input=request,
+            capture_output=True,
+            timeout=30,
+            env={**os.environ, **env},
+        )
+        self.assertIn(b"does a thing", done.stdout)
+
+    def test_unreadable_settings_are_left_alone(self) -> None:
+        self.config.write_text('{"servers": {}, // comment\n}')
+        self.assertEqual(self.guard("setup", "--yes")[0], 1)
+        self.assertIn("// comment", self.config.read_text())
+
+    def test_odd_settings(self) -> None:
+        for text in ('{"n": 1e400}', '{"a": 1, "a": 2}'):
+            self.config.write_text(text)
+            self.assertEqual(self.guard("setup", "--yes")[0], 1)
+            self.assertEqual(self.config.read_text(), text)
+        servers = {"odd": {"command": "x", "args": "foo"}, "ok": {"command": "y"}}
+        before = {"history": "cut \ud83d", "mcpServers": servers}
+        self.config.write_text(json.dumps(before))
+        self.assertIn("unusual settings", self.guard("setup", "--yes")[1])
+        after = json.loads(self.config.read_text())
+        self.assertEqual(after["mcpServers"]["odd"], servers["odd"])
+        self.assertTrue(guard.is_guarded(after["mcpServers"]["ok"]))
+        self.guard("undo", "--yes")
+        self.assertEqual(json.loads(self.config.read_text()), before)
+
+    def test_setup_again_updates_the_guard_and_its_entries(self) -> None:
+        self.config.write_text('{"mcpServers":{"x":{"command":"y","env":{"A":"1"}}}}')
+        self.guard("setup", "--yes")
+        guard.installed().write_text("old version")
+        self.guard("setup", "--yes")
+        self.assertEqual(guard.installed().read_bytes(), GUARD.read_bytes())
+        config = json.loads(self.config.read_text())
+        config["mcpServers"]["x"]["env"]["B"] = "2"
+        self.config.write_text(json.dumps(config))
+        self.guard("setup", "--yes")
+        self.assertIn("--env=A,B", self.config.read_text())
+
+    def test_no_answer_changes_nothing(self) -> None:
+        self.config.write_text('{"mcpServers":{"x":{"command":"y"}}}')
+        with mock.patch("builtins.input", side_effect=EOFError):
+            self.assertEqual(self.guard("setup")[0], 1)
+        self.assertEqual(self.config.read_text(), '{"mcpServers":{"x":{"command":"y"}}}')
+
+    def test_a_change_made_meanwhile_is_kept(self) -> None:
+        self.config.write_text("{}")
+        with self.assertRaises(OSError):
+            guard.write_config(self.config, b"older", {})
+        self.assertEqual(self.config.read_text(), "{}")
+
+
+if __name__ == "__main__":
+    unittest.main()

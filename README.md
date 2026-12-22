@@ -1,3 +1,28 @@
+# Buddy
+
+**AI agents should ask before they act.** This repository has two things built on that idea:
+
+| | What it is | Status |
+|---|---|---|
+| **[Buddy Guard](guard/README.md)** | Shows you each action an AI app wants to take with its MCP tools, and runs it only if you say yes. One file, no packages, no account | Ready to use, version 0.1 |
+| **Buddy + child-ai** | A full assistant platform: goals, durable workflows, approvals, isolated agents and a learner that only advises | Development fixture. Not for production |
+
+## Use Buddy Guard now
+
+You need Python 3.9 or later. Try the harmless demo, then protect your own AI apps:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/somanath-10/Buddy-Child/main/guard/buddy_guard.py
+python3 buddy_guard.py demo
+python3 buddy_guard.py setup
+```
+
+`setup` finds Claude Desktop, Claude Code, Cursor, Windsurf and VS Code, shows what it will
+change, and asks first. `undo` reverses it. Read
+[what it does not protect](guard/README.md#what-it-does-not-do) before relying on it.
+
+Everything below is about the larger platform.
+
 # Buddy + child-ai
 
 Buddy turns a scoped owner request into a draft, an explicitly committed goal, and a

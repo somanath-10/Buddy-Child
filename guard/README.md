@@ -1,0 +1,99 @@
+# Buddy Guard
+
+**Ask a person before an AI agent acts.**
+
+AI agents can now delete files, change databases, send messages and spend money. Sometimes
+they get it wrong: agents have [wiped](https://www.eweek.com/news/replit-ai-coding-assistant-failure/)
+[production databases](https://www.tomshardware.com/tech-industry/artificial-intelligence/claude-powered-ai-coding-agent-deletes-entire-company-database-in-9-seconds-backups-zapped-after-cursor-tool-powered-by-anthropics-claude-goes-rogue),
+in the first case after being told to ask first. A sentence in a prompt is a request, not a lock.
+
+Buddy Guard stands between your AI app and its [MCP](https://modelcontextprotocol.io) tools.
+When the AI wants to use a tool, a page on your computer shows exactly what will be sent, and
+nothing happens until you say yes. It is one file, needs only Python 3.9 or later, installs no
+packages, has no account and sends nothing anywhere.
+
+## Start
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/somanath-10/Buddy-Child/main/guard/buddy_guard.py
+```
+
+Try it. A pretend agent asks to delete a pretend file, and you decide:
+
+```sh
+python3 buddy_guard.py demo
+```
+
+Protect your own apps. It lists what it will change and asks before changing it:
+
+```sh
+python3 buddy_guard.py setup
+```
+
+Then restart those apps. On Windows, type `py` instead of `python3`.
+
+`setup` knows Claude Desktop, Claude Code, Cursor, Windsurf and VS Code. For any other app, or
+for a project's own file, add `--config FILE`. Run it again whenever you add a server.
+`status` shows what is protected, `open` opens the page, and `undo` puts your settings back.
+
+## Your choices
+
+| Button | What it means |
+|---|---|
+| Allow once | This exact call may run one time, within five minutes. Change one character and you are asked again |
+| Don’t allow | It does not run. The same call is refused for five minutes, so the agent cannot nag |
+| Always allow this tool | No more questions for this tool. Good for tools that only read. Ends by itself if the tool's description changes |
+| Always block this tool | It never runs |
+| Pause all tools | Everything is refused until you resume. Approvals not used yet are cancelled |
+
+If you are away, the agent is told to wait. Answer when you are back and ask it to try again.
+
+If a tool stops before answering, nobody knows whether the action happened. Buddy Guard says
+so, and asks you before the same call can run again, even if you chose “always allow”.
+
+## What it does not do
+
+Please read this part. A lock you misunderstand is worse than none.
+
+- **It guards MCP tools started on your computer, and nothing else.** An agent's built-in
+  abilities, such as running shell commands or editing files in a coding app, do not pass
+  through it. Keep that app's own permission prompts on.
+- **Remote servers (those with a web address) are not covered yet.** `setup` and `status`
+  name each one it cannot protect.
+- **An agent that can run any command as you can get around it**, because it can change the
+  same files you can.
+- **It shows what is sent, not what the tool does with it.** A dishonest tool can lie. Only
+  install tools you trust.
+- Reading resources and prompts from a server is not held for approval.
+- It has not had an outside security audit, and it is new: its tests use stand-ins for the AI
+  app, not yet a full session with each real one. `undo` is always there.
+
+Keep backups, and give agents accounts that can do as little as possible.
+
+## Privacy
+
+Everything stays in `~/.buddy-guard`, readable only by you. What a call contains is stored only
+while it waits for you, then erased. The history keeps the tool, the names of the fields, your
+answer and the result for 90 days. `setup` keeps copies of the settings it changed in
+`backups`; those can contain keys that were in your settings.
+
+## Help with problems
+
+| You see | Do this |
+|---|---|
+| The app says a tool failed or timed out | Answer on the page, then ask the AI to repeat it. Some apps give up in under 45 seconds: add `BUDDY_GUARD_WAIT` = `20` to that server's `env` setting |
+| No page opens | Run `open` and use the address it prints. Treat that address like a password |
+| “Not plain JSON” | That settings file has comments in it. Edit it by hand: put `python3 -I ~/.buddy-guard/buddy_guard.py run --name=NAME --` before the server's command |
+| You want it gone | Run `undo`, restart your apps, delete `~/.buddy-guard` |
+
+## For developers
+
+It works with both older session-based MCP versions and the 2026-07-28 revision, over stdio.
+Unknown methods and batches are refused. The rules it follows are those of the wider
+[Buddy project](../README.md); the decision is recorded as A35 in the
+[ADR list](../docs/architecture/07-ADR.md). The tests start the real program, a real tool
+server and the real page, and need no packages:
+
+```sh
+python3 -m unittest discover -s guard/tests
+```

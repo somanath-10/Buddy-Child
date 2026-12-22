@@ -29,6 +29,7 @@ the original ZIP. P13 is blocked and P14 remains out of scope until separately a
 
 | Path | Purpose |
 |---|---|
+| `guard/` | Buddy Guard: standalone approval gate for other AI apps. Shares no code, data or credentials with Buddy |
 | `apps/web-console/`, `apps/mobile-app/` | Signal Desk in React/Vite and Expo/React Native, each with its own npm lock |
 | `src/buddy/`, `src/child_ai/` | Trusted Buddy domains and separately isolated learner |
 | `src/agent_runtime/`, `src/executor/`, `src/integrations/`, `src/common/` | Sealed fixture runner, protected-effect executor, integration ports/adapters, and shared contracts |

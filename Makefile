@@ -12,7 +12,7 @@ STACK = $(COMPOSE) -f infrastructure/compose/compose.yml --env-file "$(LOCAL_ENV
 export COMPOSE
 
 .PHONY: bootstrap dev-up dev-down dev-workflow-up dev-workflow-down dev-fake-executor-up dev-fake-executor-down migrate local-env lint typecheck test-unit test-integration \
-	test-contract test-security test-regression test-phase test-gate check check-package ci ci-portable release-prepare release-local
+	test-contract test-security test-regression test-phase test-gate check check-package test-guard ci ci-portable release-prepare release-local
 
 bootstrap:
 	$(UV) sync --locked
@@ -43,6 +43,8 @@ migrate: local-env
 	$(STACK) run --build --rm migrate
 
 lint:
+	$(RUN) ruff check guard
+	$(RUN) ruff format --check guard
 	$(RUN) ruff check src migrations tests scripts/local_env.py scripts/run_gates.py scripts/build_evaluation_fixture.py scripts/run_evaluation.py scripts/seal_release.py scripts/build_inventory.py scripts/signal_desk_local.py
 	$(RUN) ruff format --check src migrations tests scripts/local_env.py scripts/run_gates.py scripts/build_evaluation_fixture.py scripts/run_evaluation.py scripts/seal_release.py scripts/build_inventory.py scripts/signal_desk_local.py
 
@@ -60,6 +62,10 @@ test-contract:
 
 test-security:
 	$(RUN) pytest -q --require-no-skips -m security
+
+# Buddy Guard needs no packages, so its tests run on any Python from 3.9.
+test-guard:
+	python3 -m unittest discover -s guard/tests
 
 test-phase:
 	$(RUN) python scripts/run_gates.py phase "$(PHASE)"
