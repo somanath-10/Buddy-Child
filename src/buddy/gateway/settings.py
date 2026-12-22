@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     allowed_origin: str = "http://127.0.0.1:8000"
     request_limit_per_minute: int = Field(default=120, ge=1, le=10000)
     actor_limit_per_minute: int = Field(default=60, ge=1, le=10000)
+    # Owner-request connections per gateway process; denial audits use one more.
+    gateway_pool_size: int = Field(default=5, ge=1, le=32)
 
     # Comma-separated networks of a reverse proxy that overwrites X-Real-IP, for example
     # "172.20.0.0/24". Empty means the header is never read. List only addresses that no

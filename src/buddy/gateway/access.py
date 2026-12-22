@@ -63,7 +63,9 @@ def install_access(
     fixture_surface: FixtureSurface,
     artifact_store: "BlobStore | None" = None,
     allow_isolated_goals: bool = False,
+    audit_engine: AsyncEngine | None = None,
 ) -> None:
+    audit_engine = engine if audit_engine is None else audit_engine
     router = APIRouter(
         prefix="/api/v1",
         responses={
@@ -139,12 +141,15 @@ def install_access(
         if verified is not None and not actor_limit.allow(verified.subject):
             raise RequestRejected(429, "RATE_LIMITED", "Actor rate exceeded.")
         actor = None
-        async with engine.begin() as connection:
-            if verified is not None:
+        if verified is not None:
+            # A read-only lookup; it commits nothing.
+            async with engine.connect() as connection:
                 actor = await IdentityRepository(connection).resolve(verified)
-            if actor is None:
-                await append_audit(connection, trace_id(request), "identity_denied", "denied")
         if actor is None:
+            # Denials are written through their own small pool, so a flood of
+            # unauthenticated requests cannot hold the owners' connections.
+            async with audit_engine.begin() as connection:
+                await append_audit(connection, trace_id(request), "identity_denied", "denied")
             status = 403 if verified is not None else 401
             raise RequestRejected(
                 status, "IDENTITY_DENIED", "A verified owner identity is required."

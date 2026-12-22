@@ -32,6 +32,12 @@ direct-loopback rates to sustained traffic through Compose or turn on arbitrary
 forwarded-header trust to bypass the limit. Multi-replica limits and tenant fairness
 require a separate approved deployment design and measurement.
 
+The measurements above used a two-connection gateway pool. The gateway now
+defaults to five owner-request connections (`BUDDY_GATEWAY_POOL_SIZE`, 1 to 32)
+plus one separate connection that only writes identity-denial audits, so
+unauthenticated traffic cannot hold the connections that owners need. Identity
+lookups run read-only. Re-measure before relying on the table for a new pool size.
+
 ## PostgreSQL admission and actual Temporal workflow pressure
 
 Each table row committed through the same scoped gateway, started genuine Temporal

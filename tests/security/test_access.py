@@ -187,6 +187,38 @@ def test_p01_t01_verified_identity_only(phase, client, record_property):
     record_property("owner_id_in_body_status", 422)
 
 
+@pytest.mark.gate("P01-T04")
+def test_identity_denial_audits_cannot_hold_owner_connections(phase, monkeypatch):
+    from threading import Event
+
+    import buddy.gateway.access as access
+
+    entered, release = Event(), Event()
+    audit = access.append_audit
+
+    async def held(connection, trace, event, result, **kwargs):
+        if event == "identity_denied":
+            entered.set()
+            assert await asyncio.to_thread(release.wait, 10)
+        return await audit(connection, trace, event, result, **kwargs)
+
+    monkeypatch.setattr(access, "append_audit", held)
+    settings = phase.settings.model_copy(update={"gateway_pool_size": 1})
+    with TestClient(create_app(settings, phase.gateway, fixture_surface="p01")) as client:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            denied = pool.submit(client.get, "/api/v1/me")
+            try:
+                assert entered.wait(8)
+                # The only owner connection stays free while a denial audit is in flight.
+                assert client.get("/api/v1/me", headers=phase.auth("a")).status_code == 200
+            finally:
+                release.set()
+            assert denied.result(timeout=8).status_code == 401
+    assert phase.query("SELECT count(*) FROM audit.audit_events WHERE event='identity_denied'") == [
+        (1,)
+    ]
+
+
 @pytest.mark.gate("P01-T02")
 def test_p01_t02_scope_and_pagination(phase, client, record_property):
     projects = client.get("/api/v1/projects", headers=phase.auth("a")).json()["items"]

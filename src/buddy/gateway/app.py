@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from starlette.exceptions import HTTPException
 
 from buddy.gateway.access import FixtureSurface, install_access
@@ -61,18 +61,24 @@ def create_app(
     db = database or DatabaseSettings()
     if db.user != "buddy_gateway":
         raise ValueError("gateway requires its dedicated PostgreSQL identity")
-    engine = create_async_engine(
-        db.url(),
-        connect_args={
-            "connect_timeout": READY_TIMEOUT_SECONDS,
-            "options": "-c statement_timeout=1000",
-        },
-        pool_size=2,
-        max_overflow=0,
-        pool_timeout=READY_TIMEOUT_SECONDS,
-        pool_pre_ping=True,
-        hide_parameters=True,
-    )
+
+    def pool(size: int) -> AsyncEngine:
+        return create_async_engine(
+            db.url(),
+            connect_args={
+                "connect_timeout": READY_TIMEOUT_SECONDS,
+                "options": "-c statement_timeout=1000",
+            },
+            pool_size=size,
+            max_overflow=0,
+            pool_timeout=READY_TIMEOUT_SECONDS,
+            pool_pre_ping=True,
+            hide_parameters=True,
+        )
+
+    engine = pool(settings.gateway_pool_size)
+    # Identity-denial audits never compete with authenticated owner requests.
+    denial_engine = pool(1)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -80,6 +86,7 @@ def create_app(
             yield
         finally:
             await engine.dispose()
+            await denial_engine.dispose()
             if telemetry is not None:
                 telemetry.close()
 
@@ -188,5 +195,6 @@ def create_app(
             fixture_surface=fixture_surface,
             artifact_store=artifact_store,
             allow_isolated_goals=allow_isolated_goals,
+            audit_engine=denial_engine,
         )
     return app
