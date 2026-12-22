@@ -16,7 +16,7 @@ from buddy.plans.validation import (
     TaskProposal,
     ValidatedPlan,
 )
-from buddy.tasks import runtime
+from buddy.tasks import can_transition, runtime
 from buddy.verification.failures import record_failure
 from buddy.verification.fixture import fake_output, verify_fixture
 from buddy.verification.runtime import FailedReceipt, VerifiedReceipt, verify_runtime
@@ -25,13 +25,6 @@ from common.runtime_fixture import REGISTRY_ID, RunTaskSpec
 UNKNOWN = {"UNCERTAIN", "REQUIRES_REVIEW"}
 FINAL = {"COMPLETED", "FAILED", "DENIED", "CANCELLED", "EXPIRED", "SKIPPED", "REQUIRES_REVIEW"}
 MAX_ATTEMPTS = 3
-TRANSITIONS = {
-    "PENDING": {"READY"},
-    "READY": {"RUNNING"},
-    "RUNNING": {"VERIFYING", "RETRY_WAIT", "FAILED"},
-    "VERIFYING": {"COMPLETED", "FAILED"},
-    "RETRY_WAIT": {"READY"},
-}
 
 KEY = "project_id=:project AND goal_id=:goal AND revision=:revision AND task_id=:task"
 
@@ -164,8 +157,8 @@ class Execution:
         }
 
     async def move(self, item: Work, status: str, *, bump: int = 0) -> None:
-        if item.status in FINAL | UNKNOWN or (
-            status != "CANCELLED" and status not in TRANSITIONS.get(item.status, set())
+        if item.status in FINAL | UNKNOWN or not can_transition(
+            item.status, status, required=item.task.required
         ):
             raise PlanRejected("INVALID_TASK_TRANSITION")
         row = (

@@ -1,7 +1,21 @@
+import asyncio
+from types import SimpleNamespace
+from uuid import uuid4
+
 import pytest
 
 from buddy.capability_registry import CapabilityRejected, select_capability
-from buddy.tasks import Task, TaskConflict, TaskStatus, ready_tasks, transition
+from buddy.plans.validation import PlanContext, PlanRejected
+from buddy.tasks import (
+    Task,
+    TaskConflict,
+    TaskStatus,
+    can_transition,
+    execution,
+    ready_tasks,
+    transition,
+)
+from buddy.tasks.execution import Execution, Work
 
 pytestmark = pytest.mark.unit
 
@@ -72,3 +86,37 @@ def test_ready_tasks_require_verified_dependencies_even_when_optional_and_fence_
             active_revision=2,
             verified=True,
         )
+
+
+@pytest.mark.gate("P03-T04")
+def test_execution_uses_the_one_task_transition_table():
+    # The retry and cancellation edges used by Execution are part of the pure rules.
+    for current, target in (
+        (TaskStatus.RUNNING, TaskStatus.RETRY_WAIT),
+        (TaskStatus.RETRY_WAIT, TaskStatus.READY),
+        (TaskStatus.RETRY_WAIT, TaskStatus.CANCELLED),
+        (TaskStatus.VERIFYING, TaskStatus.CANCELLED),
+    ):
+        task = Task("inspect", 1, status=current)
+        assert transition(task, target, expected_version=1, active_revision=1).status == target
+    for current, target, required in (
+        ("PENDING", "RUNNING", True),
+        ("RETRY_WAIT", "RUNNING", True),
+        ("PENDING", "SKIPPED", True),
+        ("COMPLETED", "CANCELLED", True),
+        ("WAITING_OWNER", "READY", True),
+    ):
+        assert not can_transition(current, target, required=required)
+    assert can_transition("PENDING", "SKIPPED", required=False)
+    assert not hasattr(execution, "TRANSITIONS")
+
+    async def move(status: str, target: str, *, required: bool) -> None:
+        work = Execution(None, uuid4(), PlanContext(uuid4(), 1, "fixture_repo"), "d")  # type: ignore[arg-type]
+        task = SimpleNamespace(required=required)
+        item = Work(task, None, status, 1, 0)  # type: ignore[arg-type]
+        await work.move(item, target)
+
+    # Refused before any database access.
+    for status, target, required in (("PENDING", "SKIPPED", True), ("RETRY_WAIT", "RUNNING", True)):
+        with pytest.raises(PlanRejected, match="INVALID_TASK_TRANSITION"):
+            asyncio.run(move(status, target, required=required))

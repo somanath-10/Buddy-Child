@@ -1,4 +1,8 @@
-"""Pure task-state rules. No workers, leases or execution in P03."""
+"""Pure task-state rules: the one task transition table.
+
+Execution (buddy.tasks.execution) applies these same rules to stored tasks; it
+adds attempt fences and evidence, never another state machine.
+"""
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
@@ -9,6 +13,7 @@ class TaskStatus(StrEnum):
     PENDING = "PENDING"
     READY = "READY"
     RUNNING = "RUNNING"
+    RETRY_WAIT = "RETRY_WAIT"
     VERIFYING = "VERIFYING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
@@ -34,9 +39,32 @@ class Task:
 _TRANSITIONS = {
     TaskStatus.PENDING: frozenset({TaskStatus.READY, TaskStatus.CANCELLED, TaskStatus.SKIPPED}),
     TaskStatus.READY: frozenset({TaskStatus.RUNNING, TaskStatus.CANCELLED}),
-    TaskStatus.RUNNING: frozenset({TaskStatus.VERIFYING, TaskStatus.FAILED, TaskStatus.CANCELLED}),
-    TaskStatus.VERIFYING: frozenset({TaskStatus.COMPLETED, TaskStatus.FAILED}),
+    TaskStatus.RUNNING: frozenset(
+        {
+            TaskStatus.VERIFYING,
+            TaskStatus.RETRY_WAIT,
+            TaskStatus.FAILED,
+            TaskStatus.CANCELLED,
+        }
+    ),
+    TaskStatus.RETRY_WAIT: frozenset({TaskStatus.READY, TaskStatus.CANCELLED}),
+    TaskStatus.VERIFYING: frozenset(
+        {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}
+    ),
 }
+
+
+_BY_NAME: dict[str, frozenset[str]] = {
+    str(state): frozenset(str(target) for target in targets)
+    for state, targets in _TRANSITIONS.items()
+}
+
+
+def can_transition(current: str, target: str, *, required: bool) -> bool:
+    """Whether a stored status may move to another; versions and fences are checked apart."""
+    if target == TaskStatus.SKIPPED and required:
+        return False
+    return target in _BY_NAME.get(current, frozenset())
 
 
 def _dependencies_satisfied(task: Task, dependencies: Iterable[Task]) -> bool:
@@ -60,7 +88,7 @@ def transition(
 ) -> Task:
     if task.version != expected_version or task.revision != active_revision:
         raise TaskConflict("STALE_TASK_VERSION_OR_REVISION")
-    if target not in _TRANSITIONS.get(task.status, frozenset()):
+    if target not in _BY_NAME.get(task.status, frozenset()):
         raise TaskConflict("INVALID_TASK_TRANSITION")
     if target == TaskStatus.READY and not _dependencies_satisfied(task, dependencies):
         raise TaskConflict("TASK_DEPENDENCIES_UNSATISFIED")
