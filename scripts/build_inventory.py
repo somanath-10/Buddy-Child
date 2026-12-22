@@ -126,7 +126,7 @@ def inventory(family: str, identifier: str) -> dict[str, Any]:
         or image.get("Architecture") not in ("arm64", "amd64")
         or not layers
         or not all(_ID.fullmatch(layer) for layer in layers)
-        or (family != "edge" and image["Config"]["User"] != "65532:65532")
+        or image["Config"]["User"] != "65532:65532"
     ):
         raise ValueError("unexpected built image metadata")
     components = _packages(_inside(identifier, "/bin/sh", "-ec", _OS_PACKAGES), "operating-system")
