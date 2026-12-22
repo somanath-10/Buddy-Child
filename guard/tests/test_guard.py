@@ -152,7 +152,11 @@ class Gate(Case):
     def test_late_yes_works_for_the_same_call_only(self) -> None:
         app = App(self, wait=0.5)
         app.call(path="a")
-        self.assertIn("Nothing has been done", app.text())
+        told = app.text()
+        self.assertIn("Nothing has been done", told)
+        with self.store.tx() as db:
+            self.assertNotIn(str(guard.get_meta(db, "token")), told)
+        self.assertNotIn("buddy_guard.py", told)  # the agent is not led to the page
         self.answer("once")
         app.call(path="b")
         self.assertIn("Nothing has been done", app.text())

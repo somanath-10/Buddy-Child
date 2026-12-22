@@ -756,10 +756,10 @@ class Proxy:
             if time.monotonic() > deadline:
                 verdict, text = (
                     REFUSE,
+                    # No command or address here: the agent must not be led to the page itself.
                     "Waiting for the owner. Nothing has been done yet. Tell the owner to answer on "
-                    f"the Buddy Guard page (it opens with: {command_line('open')}). When they say "
-                    "they have answered, repeat exactly the same call; a changed call needs a new "
-                    "answer.",
+                    "their Buddy Guard page, then stop. When they say they have answered, repeat "
+                    "exactly the same call; a changed call needs a new answer.",
                 )
                 break
             cancelled.wait(0.25)
@@ -1142,15 +1142,18 @@ def change_configs(extra: list[str], *, undo: bool, yes: bool = False, look: boo
     return 1 if problems else 0
 
 
-def open_page() -> int:
+def open_page(show_address: bool) -> int:
     store = Store(home())
     page = Page(store, "open-" + secrets.token_hex(4))
     page.keep()
     show_page(store, force=True)
     with store.tx() as db:
         port, token = get_meta(db, "page_port"), get_meta(db, "token")
-    print(f"If no page opened, visit http://127.0.0.1:{port}/#{token}")
-    print("That address is a private key to your approvals. Do not share it.")
+    if show_address:
+        print(f"http://127.0.0.1:{port}/#{token}")
+        print("That address is a private key to your approvals. Do not share it.")
+    else:  # an agent may be able to read this terminal
+        print("The page is opening in your browser. If it does not, add --show-address.")
     if page.http is None:
         return 0
     print("Press Ctrl+C to close.")
@@ -1369,7 +1372,8 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--config", action="append", default=[], metavar="FILE")
         if verb != "status":
             sub.add_argument("--yes", action="store_true", help="do not ask for confirmation")
-    commands.add_parser("open", help="open the approval page")
+    page = commands.add_parser("open", help="open the approval page")
+    page.add_argument("--show-address", action="store_true", help="print its private address")
     run = commands.add_parser("run", help="protect one server: run --name NAME -- COMMAND ...")
     run.add_argument("--name", required=True)
     run.add_argument("--env", default="", help="settings that tell two servers apart: A,B")
@@ -1395,7 +1399,7 @@ def main(argv: list[str] | None = None) -> int:
     if options.verb == "demo-server":
         return demo_server(options.folder)
     if options.verb == "open":
-        return open_page()
+        return open_page(options.show_address)
     return change_configs(
         options.config,
         undo=options.verb == "undo",

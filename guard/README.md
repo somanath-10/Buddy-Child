@@ -65,8 +65,8 @@ Please read this part. A lock you misunderstand is worse than none.
 - **It shows what is sent, not what the tool does with it.** A dishonest tool can lie. Only
   install tools you trust.
 - Reading resources and prompts from a server is not held for approval.
-- It has not had an outside security audit, and it is new: its tests use stand-ins for the AI
-  app, not yet a full session with each real one. `undo` is always there.
+- It has not had an outside security audit, and it is new: it has been tried with
+  real Claude Code, but not yet with the other apps. `undo` is always there.
 
 Keep backups, and give agents accounts that can do as little as possible.
 
@@ -82,7 +82,7 @@ answer and the result for 90 days. `setup` keeps copies of the settings it chang
 | You see | Do this |
 |---|---|
 | The app says a tool failed or timed out | Answer on the page, then ask the AI to repeat it. Some apps give up in under 45 seconds: add `BUDDY_GUARD_WAIT` = `20` to that server's `env` setting |
-| No page opens | Run `open` and use the address it prints. Treat that address like a password |
+| No page opens | Run `open`. If that fails too, run `open --show-address` yourself, never through an AI, and treat the address like a password |
 | “Not plain JSON” | That settings file has comments in it. Edit it by hand: put `python3 -I ~/.buddy-guard/buddy_guard.py run --name=NAME --` before the server's command |
 | You want it gone | Run `undo`, restart your apps, delete `~/.buddy-guard` |
 
