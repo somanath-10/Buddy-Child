@@ -11,21 +11,12 @@ from psycopg.pq import TransactionStatus
 
 from child_ai.engine.rank import RankPolicy
 from child_ai.settings import database_parameters, require_learner_l0, required_secret
-from child_ai.snapshots import MAX_WATERMARKS, staged_model
+from child_ai.snapshots import staged_model, stream_scope
 from common.experience import canonical
 
 
 def _scope(streams: Sequence[str]) -> list[str]:
-    if (
-        isinstance(streams, str)
-        or not 1 <= len(streams) <= MAX_WATERMARKS
-        or any(
-            not isinstance(s, str) or not re.fullmatch(r"stream_[0-9a-f]{32}", s) for s in streams
-        )
-        or len(set(streams)) != len(streams)
-    ):
-        raise ValueError("INVALID_FRESHNESS_SCOPE")
-    return sorted(streams)
+    return stream_scope(streams, "INVALID_FRESHNESS_SCOPE")
 
 
 def inspect_freshness(conn: psycopg.Connection[Any], streams: Sequence[str]) -> dict[str, Any]:
@@ -75,7 +66,11 @@ def inspect_freshness(conn: psycopg.Connection[Any], streams: Sequence[str]) -> 
         if not data_as_of <= available_at <= now or candidate != "candidate_" + evidence_hash:
             raise ValueError("INVALID_RELEASE_RECEIPT")
         # Verifies the model's canonical bytes, aggregates and code/config/schema compatibility.
-        manifest, _ = staged_model(conn, version)
+        try:
+            manifest, _ = staged_model(conn, version)
+        except ValueError:
+            # Typically a model staged by different learner code: it cannot serve advice.
+            raise ValueError("REVIEWED_SNAPSHOT_INCOMPATIBLE") from None
         marks = {mark["stream_id"]: mark["seq"] for mark in manifest["watermarks"]}
         if cursors.keys() != marks.keys():
             return {**result, "status": "scope_mismatch"}
@@ -114,8 +109,20 @@ def main() -> None:
         print(canonical(inspect_freshness(conn, ids)).decode("utf-8"))
 
 
+def failure_reason(error: BaseException) -> str:
+    """A fixed, value-free reason: our own error codes or a PostgreSQL SQLSTATE only."""
+    if isinstance(error, ValueError) and re.fullmatch(r"[A-Z][A-Z_]{2,63}", str(error)):
+        return str(error)
+    if isinstance(error, psycopg.Error):
+        state = error.sqlstate
+        if state is not None and re.fullmatch(r"[0-9A-Z]{5}", state):
+            return f"DATABASE_ERROR_{state}"
+        return "DATABASE_UNAVAILABLE"
+    return "INVALID_CONFIGURATION"
+
+
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, RecursionError, psycopg.Error):
-        raise SystemExit("learner freshness check failed") from None
+    except (ValueError, OSError, RecursionError, psycopg.Error) as error:
+        raise SystemExit(f"learner freshness check failed: {failure_reason(error)}") from None

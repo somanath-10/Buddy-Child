@@ -36,7 +36,11 @@ For exact matches, the report includes the generation, model version, candidate 
 digest, snapshot data/state digests, actual per-stream marks, data cutoff and availability time.
 There are no raw events, task contents or statistics. Exit zero means the diagnostic ran, **not**
 that the release is current; interpret the JSON status. Bad input, incompatible manifests, denied
-access, or a failed/timed-out query exit nonzero rather than reporting a healthy model. Do not
+access, or a failed/timed-out query exit nonzero rather than reporting a healthy model. The error
+line ends with a fixed reason code and never a value: for example `INVALID_FRESHNESS_SCOPE`,
+`REVIEWED_SNAPSHOT_INCOMPATIBLE` (a reviewed model staged by different learner code; restage and
+review), `SNAPSHOT_AHEAD_OF_LOCAL_CURSOR`, `DATABASE_ERROR_<SQLSTATE>` (for example `57014` for the
+three-second timeout, `42501` for denied access) or `DATABASE_UNAVAILABLE`. Do not
 treat this readout as a release receipt or as input to Buddy's planner.
 
 The JSON explicitly marks upstream delivery and quarantine as unchecked. The snapshot operator

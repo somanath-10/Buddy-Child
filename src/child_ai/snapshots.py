@@ -201,19 +201,24 @@ def _verify(manifest: str, checksum: str) -> tuple[dict[str, Any], tuple[Statist
     return obj, rows
 
 
-def _capture(conn: psycopg.Connection[Any], streams: Sequence[str]) -> tuple[str, str, datetime]:
-    # The caller establishes a consistent repeatable-read transaction before
-    # taking this conservative data cutoff at a database-clock read.
+def stream_scope(streams: Sequence[str], error: str = "INVALID_SNAPSHOT_SCOPE") -> list[str]:
+    """1..MAX_WATERMARKS distinct explicit stream IDs, sorted; never a bare string."""
     if (
-        not 1 <= len(streams) <= MAX_WATERMARKS
-        or isinstance(streams, str)
+        isinstance(streams, str)
+        or not 1 <= len(streams) <= MAX_WATERMARKS
         or any(not isinstance(s, str) or not _STREAM.fullmatch(s) for s in streams)
         or len(set(streams)) != len(streams)
     ):
-        raise ValueError("INVALID_SNAPSHOT_SCOPE")
+        raise ValueError(error)
+    return sorted(streams)
+
+
+def _capture(conn: psycopg.Connection[Any], streams: Sequence[str]) -> tuple[str, str, datetime]:
+    # The caller establishes a consistent repeatable-read transaction before
+    # taking this conservative data cutoff at a database-clock read.
+    ids = stream_scope(streams)
     at = conn.execute("SELECT clock_timestamp()").fetchone()
     assert at is not None
-    ids = sorted(streams)
     cursors = conn.execute(
         """
         SELECT stream_id,through_seq FROM learner.cursors WHERE stream_id=ANY(%s::text[])

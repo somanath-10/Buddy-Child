@@ -77,7 +77,9 @@ def test_freshness_cli_is_explicit_scoped_and_read_only(learner_postgres):
         empty = state()
         assert cli().returncode != 0
         for ids in ([stream, stream], ["*"], ["stream_" + f"{i:032x}" for i in range(101)]):
-            assert cli(*ids).returncode != 0
+            refused = cli(*ids)
+            assert refused.returncode != 0
+            assert refused.stderr.strip().endswith(b": INVALID_FRESHNESS_SCOPE")
         assert cli(stream, level="L1").returncode != 0
         missing = inspect(stream)
         assert missing["status"] == "unknown_stream"
@@ -137,3 +139,23 @@ def test_freshness_cli_is_explicit_scoped_and_read_only(learner_postgres):
         assert blocked["status"] == "no_visible_reviewed_snapshot"
         assert "learner_version" not in blocked and "candidate_id" not in blocked
         assert state() == before
+
+
+@pytest.mark.unit
+def test_freshness_failure_reasons_are_fixed_codes_without_values():
+    import psycopg
+
+    from child_ai.shadow_freshness import failure_reason
+
+    assert failure_reason(ValueError("SNAPSHOT_AHEAD_OF_LOCAL_CURSOR")) == (
+        "SNAPSHOT_AHEAD_OF_LOCAL_CURSOR"
+    )
+    assert failure_reason(ValueError("invalid literal for int(): 'private'")) == (
+        "INVALID_CONFIGURATION"
+    )
+    timeout = psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
+    assert failure_reason(timeout) == "DATABASE_ERROR_57014"
+    assert failure_reason(psycopg.OperationalError("password for user x")) == (
+        "DATABASE_UNAVAILABLE"
+    )
+    assert failure_reason(OSError("/private/path")) == "INVALID_CONFIGURATION"
