@@ -106,7 +106,7 @@ def test_signal_desk_private_credentials(tmp_path, monkeypatch, filename):
     create(env)
     before = sha256(env.read_bytes()).hexdigest()
     assert stat.S_IMODE(env.stat().st_mode) == 0o600
-    assert len(env.read_bytes().splitlines()) == 23
+    assert len(env.read_bytes().splitlines()) == len(helpers["LOCAL_KEYS"]) == 25
     create(env)
     assert sha256(env.read_bytes()).hexdigest() == before
     env.chmod(0o644)
