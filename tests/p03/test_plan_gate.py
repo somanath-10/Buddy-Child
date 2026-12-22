@@ -22,7 +22,9 @@ def proposal():
 def test_validated_dag_deterministically_orders_parallel_siblings_and_copies_payload():
     context, payload = proposal()
     sibling = copy.deepcopy(payload["tasks"][0])
-    sibling.update(task_id="baseline", required=False)
+    # The sibling is required: a required task may not depend on an optional
+    # one (see test_required_task_cannot_depend_on_optional_task).
+    sibling.update(task_id="baseline", required=True)
     payload["tasks"].append(sibling)
     payload["tasks"][1]["depends_on"].append("baseline")
     validated = validate_plan(payload, context)
@@ -31,6 +33,24 @@ def test_validated_dag_deterministically_orders_parallel_siblings_and_copies_pay
     watered = validated.payload
     watered["tasks"].clear()
     assert len(validated.payload["tasks"]) == 3
+
+
+@pytest.mark.gate("P03-T02")
+def test_required_task_cannot_depend_on_optional_task():
+    """A failed optional parent would block its required child and fail the goal."""
+    context, payload = proposal()
+    optional = copy.deepcopy(payload["tasks"][0])
+    optional.update(task_id="optional", required=False)
+    payload["tasks"].append(optional)
+    payload["tasks"][1]["depends_on"].append("optional")
+    with pytest.raises(PlanRejected, match="PLAN_OPTIONAL_DEPENDENCY"):
+        validate_plan(payload, context)
+    # An optional child of an optional parent, or of a required one, stays valid.
+    payload["tasks"][1]["depends_on"].remove("optional")
+    child = copy.deepcopy(optional)
+    child.update(task_id="optional_child", depends_on=["optional", "inspect"])
+    payload["tasks"].append(child)
+    assert validate_plan(payload, context).order[-1] == "verify"
 
 
 @pytest.mark.gate("P03-T02")

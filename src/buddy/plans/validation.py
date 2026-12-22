@@ -363,6 +363,11 @@ def validate_plan(
         task = table[task_id]
         if len(set(task.input_refs)) != len(task.input_refs):
             raise PlanRejected("PLAN_INPUT_SCOPE")
+        # An optional task may fail without failing the goal, but a dependent
+        # never becomes ready without verified parents. A required child of an
+        # optional parent would make that parent silently required.
+        if task.required and any(not table[up].required for up in task.depends_on):
+            raise PlanRejected("PLAN_OPTIONAL_DEPENDENCY")
         allowed_refs = {context.target_ref}
         for upstream in task.depends_on:
             allowed_refs.update(c.evidence_ref for c in table[upstream].success_criteria)
