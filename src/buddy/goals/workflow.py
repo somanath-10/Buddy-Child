@@ -312,27 +312,33 @@ async def locked_goal(engine: AsyncEngine, goal_id: str) -> AsyncIterator[GoalSt
                     "SELECT to_regnamespace('policy') IS NOT NULL OR to_regclass('goals.fixture_publish_requirements') IS NOT NULL"
                 )
             )
+            scope_locked = False
             if has_publication:
-                await conn.execute(
-                    text("""
+                scope_locked = (
+                    await conn.execute(
+                        text("""
                         SELECT policy.lock_scope(g.project_id,g.actor_id,g.id)
                         FROM goals.goals g JOIN goals.fixture_publish_requirements f ON f.goal_id=g.id
                         WHERE g.id=:goal
                     """),
-                    {"goal": UUID(goal_id)},
-                )
+                        {"goal": UUID(goal_id)},
+                    )
+                ).first() is not None
             has_github = await conn.scalar(
                 text("SELECT to_regclass('goals.github_publish_requirements') IS NOT NULL")
             )
             if has_github:
-                await conn.execute(
-                    text("""
+                github_locked = (
+                    await conn.execute(
+                        text("""
                         SELECT policy.lock_scope(g.project_id,g.actor_id,g.id)
                         FROM goals.goals g JOIN goals.github_publish_requirements f ON f.goal_id=g.id
                         WHERE g.id=:goal
                     """),
-                    {"goal": UUID(goal_id)},
-                )
+                        {"goal": UUID(goal_id)},
+                    )
+                ).first() is not None
+                scope_locked = scope_locked or github_locked
             # Non-SDK calls exist only in isolated repository/Activity tests.
             row = (
                 (
@@ -377,6 +383,11 @@ async def locked_goal(engine: AsyncEngine, goal_id: str) -> AsyncIterator[GoalSt
                 text("SELECT 1 FROM goals.github_publish_requirements WHERE goal_id=:goal"),
                 {"goal": g.id},
             )
+            if (pinned or github) and not scope_locked:
+                # The opt-in committed while this transaction waited for the
+                # goal lock, after the scope lock was skipped. Never continue
+                # out of lock order; a retry takes the scope lock first.
+                raise ApplicationError("GOAL_SCOPE_LOCK_RETRY", type="TRANSIENT")
             yield GoalState(
                 conn,
                 g,
