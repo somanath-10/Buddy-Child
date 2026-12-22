@@ -25,7 +25,11 @@ class Statistic:
 def read_statistics(
     conn: psycopg.Connection, streams: Sequence[str] | None = None
 ) -> tuple[Statistic, ...]:
-    """Use within the caller's repeatable-read snapshot for data cutoffs."""
+    """Use within the caller's repeatable-read snapshot for data cutoffs.
+
+    Text keys sort bytewise ("C"), the order snapshot manifests are verified in,
+    whatever the database's default collation is.
+    """
     selected = list(streams) if streams is not None else None
     with conn.cursor() as cur:
         cur.execute(
@@ -34,8 +38,9 @@ def read_statistics(
                    verification_rule_version,strategy_id,strategy_version,trials,successes,excluded
             FROM learner.strategy_stats
             WHERE %s::text[] IS NULL OR stream_id=ANY(%s::text[])
-            ORDER BY stream_id,task_type,complexity,environment,agent_major_version,
-                     selector_version,verification_rule_version,strategy_id,strategy_version
+            ORDER BY stream_id COLLATE "C",task_type COLLATE "C",complexity COLLATE "C",
+                     environment COLLATE "C",agent_major_version,selector_version,
+                     verification_rule_version,strategy_id COLLATE "C",strategy_version
             """,
             (selected, selected),
         )
