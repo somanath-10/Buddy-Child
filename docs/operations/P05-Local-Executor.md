@@ -30,7 +30,8 @@ never sends again.
   allowed before `MANUAL_REVIEW`. Only a real answer does.
 - **Goal already ended.** The Executor process rereads unresolved actions of ended goals about
   once a minute, backing off to once an hour. Proof of the exact effect settles the record and
-  frees the target. It has no way to send.
+  frees the target. It has no way to send. If the provider has still not answered an hour after
+  the attempt started, the action moves to `MANUAL_REVIEW` so that the owner can act.
 
 To reread one action immediately, run this in the isolated Executor service:
 
@@ -50,7 +51,8 @@ When proof will never come, the owner can free the target for other work.
 3. In the web console, open the action and choose **Release target**. The API is
    `GET` and `POST /api/v1/actions/{action_id}/release?project_id=…`.
 4. The Executor reads the provider once more. Proof still wins. Otherwise it frees the target
-   within about a minute.
+   within about a minute. If the provider does not answer, it keeps trying for 30 minutes and
+   then relies on your own check.
 
 A release is not an approval. It lasts one hour, covers one exact attempt, and never sends,
 undoes or confirms anything. The action stays `MANUAL_REVIEW`. The mobile app does not offer it.

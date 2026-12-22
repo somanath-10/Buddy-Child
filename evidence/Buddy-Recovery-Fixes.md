@@ -17,6 +17,22 @@ No phase status or owner acceptance changed, and P13 stays BLOCKED.
 | Owner release and erasure (0026) | The owner can free a stuck target without claiming an outcome, and can erase test conversations on request |
 | Monitoring and CI | Alert for stopped relay commands. CI no longer runs twice for a pull request. Informational dependency audit |
 
+## Follow-up review of commit `41dfedc`
+
+Two independent reviews, one for security and one for reliability, found no critical or high
+defect and no route to a second send. These smaller defects were fixed, each with a test:
+
+| Severity | Defect | Fix |
+|---|---|---|
+| Medium | An effect whose provider never answers stayed `UNKNOWN`, so the owner could not release it | Moves to `MANUAL_REVIEW` an hour after the attempt started, once the goal has ended |
+| Low | A release went ahead when the last proof read got no answer | Waits up to 30 minutes for an answer |
+| Low | The erase command skipped rows in use and still reported success | Counts again and fails if text remains |
+| Low | Text added to an erased draft could never be erased (0027) | The marker is cleared on new text |
+| Low | A lost reply to a slow START could still end the goal | The run waits about 19 minutes for its binding |
+| Low | Behind a trusted proxy, one IPv6 client could fill the rate-limit table | One bucket per /56 |
+| Low | Correcting a memory fact between pages repeated rows | A fact keeps its first position |
+| Low | One failing action delayed others in the late check | Errors and back-off are per action |
+
 ## Checks on the final tree
 
 Tests ran on a copy of the working tree with real native PostgreSQL and Temporal.
@@ -26,7 +42,7 @@ Tests ran on a copy of the working tree with real native PostgreSQL and Temporal
 | `ruff check`, `ruff format --check` (Makefile scope) | PASS |
 | `mypy src` | PASS, 202 files |
 | `scripts/check_package.py` | PASS |
-| Python tests | 633 collected: **571 passed, 62 could not run here** |
+| Python tests | 640 collected: **578 passed, 62 could not run here** |
 | Web console | 22 tests PASS, type check PASS, production build PASS |
 | Mobile app | 33 tests PASS, type check PASS |
 
@@ -44,6 +60,9 @@ The 62 tests that could not run:
 in-process stand-in for the sandbox image, and 41 passed, including the browser end-to-end
 tests. The other four need real containers. The remaining seven test the sandbox itself, so a
 stand-in would prove nothing.
+
+Hosted CI passed its portable P00–P11 job, which builds the images, on commit `41dfedc`. The
+follow-up fixes above are newer than that run.
 
 ## Not run or blocked
 
@@ -69,7 +88,7 @@ stand-in would prove nothing.
 ## Rollback
 
 Revert the commit. A database that was not upgraded needs nothing else. After
-an upgrade, migrations 0023 to 0026 refuse to downgrade so that evidence is kept. Drain open
+an upgrade, migrations 0023 to 0027 refuse to downgrade so that evidence is kept. Drain open
 workflows and stop the workers before restoring older binaries, because older code cannot
 replay the new workflow histories. Stop the `retention` service to pause erasure; erased text
 can only come from a backup.

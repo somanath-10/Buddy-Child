@@ -22,6 +22,7 @@ BATCH = 100
 MAX_BATCHES = 50
 POLL_SECONDS = 3600.0
 RETRY_SECONDS = 30.0
+ERASE_RETRY_SECONDS = (1.0, 3.0)
 # Memory facts are not included: the owner approved inbox and conversation text only.
 # Each function owns its predicate, uses the database clock and commits one batch.
 _JOBS = {
@@ -87,13 +88,21 @@ class RetentionWorker:
                 row = (await conn.execute(text("SELECT * FROM conversation.erasable_text()"))).one()
             return {"messages": row.messages, "drafts": row.drafts}
         erased = dict.fromkeys(_ON_REQUEST, 0)
-        for name, function in _ON_REQUEST.items():
-            more = True
-            while more:
-                count, more = await self._drain(function)
-                erased[name] += count
-        _report(logging.INFO, "conversation_text_erased", **erased)
-        return erased
+        for wait in (*ERASE_RETRY_SECONDS, None):
+            for name, function in _ON_REQUEST.items():
+                more = True
+                while more:
+                    count, more = await self._drain(function)
+                    erased[name] += count
+            # A batch skips rows in use, so only a recount proves that nothing is left.
+            left = await self.conversations(apply=False)
+            if not any(left.values()):
+                _report(logging.INFO, "conversation_text_erased", **erased)
+                return erased
+            if wait is not None:
+                await asyncio.sleep(wait)
+        _report(logging.ERROR, "conversation_text_remains", **left)
+        raise SweepIncomplete
 
     async def run(self, stop: asyncio.Event) -> None:
         failures = 0

@@ -172,6 +172,28 @@ def test_memory_lists_newest_first_and_survives_an_erased_cursor(client, phase):
     assert unknown == {"items": [], "next_cursor": None}
 
 
+def test_correcting_the_cursor_fact_neither_repeats_nor_skips(client, phase):
+    path = f"/api/v1/projects/{phase.a}/facts"
+    facts = [
+        client.post(
+            path, headers=phase.auth("a"), json={"topic": f"note_{n}", "content": "demo"}
+        ).json()["id"]
+        for n in range(6)
+    ]
+    expected = spread(phase, "memory.facts", "created_at", facts)
+    cursor = client.get(path, headers=phase.auth("a"), params={"limit": 2}).json()["next_cursor"]
+    assert cursor == expected[1]
+    changed = client.put(
+        f"{path}/{cursor}",
+        headers=phase.auth("a"),
+        json={"content": "corrected", "expected_version": 1},
+    )
+    assert changed.status_code == 200, changed.text
+    rest = client.get(path, headers=phase.auth("a"), params={"limit": 2, "cursor": cursor}).json()
+    assert [item["id"] for item in rest["items"]] == expected[2:4]
+    assert pages(client, phase, path) == expected
+
+
 def test_list_indexes_serve_the_ordering(phase):
     with connect(phase.database) as admin:
         admin.execute("SET enable_seqscan=off")

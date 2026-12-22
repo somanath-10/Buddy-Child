@@ -13,6 +13,8 @@ from integrations.fake_provider import receipt_digest
 from integrations.github.reconcile import external_ref
 
 MAX_READS = 2
+# Half of the one-hour life of an owner release.
+UNREAD_RELEASE_SECONDS = 1800
 LEASE_SECONDS = 30
 
 _EVENTS: dict[str, AuditEvent] = {
@@ -249,8 +251,11 @@ async def move(
     return True
 
 
-async def release_target(conn: AsyncConnection, claim: Claim) -> bool:
-    """Free a quarantined target on a live owner decision. The outcome stays unknown."""
+async def release_target(conn: AsyncConnection, claim: Claim, *, answered: bool) -> bool:
+    """Free a quarantined target on a live owner decision. The outcome stays unknown.
+
+    If the last read got no answer, keep trying before relying on the owner's check alone.
+    """
     released = await conn.scalar(
         text("""
         UPDATE executor.action_ledger l SET released_by=r.id, updated_at=clock_timestamp()
@@ -262,10 +267,12 @@ async def release_target(conn: AsyncConnection, claim: Claim) -> bool:
           AND r.id=(SELECT id FROM policy.target_releases
                     WHERE action_id=:action_id AND action_hash=:action_hash
                       AND attempt_no=:attempt_no AND expires_at>clock_timestamp()
+                      AND (:answered OR created_at
+                           < clock_timestamp()-make_interval(secs=>:unread_wait))
                     ORDER BY created_at,id LIMIT 1)
         RETURNING l.fence
         """),
-        claim.parameters(),
+        {**claim.parameters(), "answered": answered, "unread_wait": UNREAD_RELEASE_SECONDS},
     )
     if released is None:
         return False

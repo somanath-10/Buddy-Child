@@ -39,8 +39,9 @@ def source_key(request: Request, proxies: Sequence[IPv4Network | IPv6Network]) -
     if client is None:
         return peer
     if isinstance(client, IPv6Address):
-        # One host usually controls a whole /64; do not give each address its own bucket.
-        return str(IPv6Network((client, 64), strict=False))
+        # One customer usually holds a /56. Smaller buckets would let one client fill the
+        # bounded table, which then refuses every new client.
+        return str(IPv6Network((client, 56), strict=False))
     return str(client)
 
 

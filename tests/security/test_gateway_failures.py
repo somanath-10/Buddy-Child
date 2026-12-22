@@ -110,6 +110,13 @@ def test_real_ip_needs_a_configured_peer_and_one_valid_value():
     assert source_key(_request("fd00::2", "2001:db8::1"), proxies) == source_key(
         _request("fd00::2", "2001:db8::2"), proxies
     )
+    # A whole /48 is 256 buckets, far too few to fill the bounded table.
+    assert (
+        len(
+            {source_key(_request("fd00::2", f"2001:db8:0:{n:x}::1"), proxies) for n in range(65536)}
+        )
+        == 256
+    )
     assert source_key(_request("198.51.100.1", "203.0.113.9"), proxies) == "198.51.100.1"
     for names in ((), ("a", "b"), ("203.0.113.9", "203.0.113.9"), ("not-an-ip",), ("fe80::1%e0",)):
         assert source_key(_request("172.20.0.2", *names), proxies) == "172.20.0.2"

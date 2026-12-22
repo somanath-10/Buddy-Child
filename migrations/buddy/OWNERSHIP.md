@@ -322,3 +322,9 @@ refused, to preserve failure evidence and the operator audit.
 
 **Rollback:** stop the Executor and restore the previous binaries. The downgrade is refused, to
 preserve release decisions and erasure records. Erased text can only come from a backup.
+
+## Edits after an erasure (0027)
+
+`conversation.mark_new_text` is a trigger owned by `buddy_conversation_owner`. It clears
+`text_erased_at` when new text is written to an erased draft, so the next erasure includes it.
+No role gains a grant. **Rollback:** restore the previous binaries; the trigger is harmless to them.

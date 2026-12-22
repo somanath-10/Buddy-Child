@@ -24,7 +24,7 @@ export function TargetReleasePanel({ api, project, preview }: Pick<Screen, "api"
     <ErrorNotice error={mutation.error || status.error} refresh={status.refresh} />
     {shown?.state === "UNAVAILABLE" && <p>The target stays reserved. It can be released only after this goal ends.</p>}
     {shown?.state === "WAITING" && <p>The target stays reserved while a late result could still arrive. You can release it after {stamp(shown.available_at)}.</p>}
-    {shown?.state === "AUTHORIZED" && <p role="status">Release recorded. Buddy checks for proof once more, then frees the target.</p>}
+    {shown?.state === "AUTHORIZED" && <p role="status">Release recorded. Buddy checks for proof once more, then frees the target. If the provider does not answer, this can take about 30 minutes.</p>}
     {shown?.state === "RELEASED" && <p role="status">You released this target. Whether the action took effect is still not known.</p>}
     {available && <>
       <p>Buddy could not prove whether this action took effect. Look at the target yourself before you release it for other work.</p>

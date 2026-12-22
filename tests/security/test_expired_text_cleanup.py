@@ -377,3 +377,54 @@ def test_conversations_are_erased_only_on_request(phase, service):
     assert phase.query(
         "SELECT count(*) FROM audit.audit_events WHERE event='conversation_text_erased'"
     ) == [(5,)]
+
+
+def erase_conversations(service, **options):
+    async def scenario():
+        engine = create_async_engine(service.url(), hide_parameters=True)
+        try:
+            return await retention.RetentionWorker(engine).conversations(**options)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(scenario())
+
+
+def draft(client, phase):
+    return client.post(
+        "/api/v1/intent-drafts",
+        headers=phase.auth("a"),
+        json={"project_id": str(phase.a), "owner_words": MARKER},
+    ).json()
+
+
+def test_text_in_use_is_reported_as_remaining_not_as_erased(phase, service, monkeypatch, caplog):
+    monkeypatch.setattr(retention, "ERASE_RETRY_SECONDS", (0.0,))
+    with TestClient(create_app(phase.settings, phase.gateway)) as client:
+        draft(client, phase)
+    with connect(phase.database) as holder:
+        holder.execute("SELECT FROM conversation.messages FOR UPDATE")
+        with pytest.raises(retention.SweepIncomplete):
+            erase_conversations(service, apply=True)
+    assert '"messages": 1' in caplog.text and MARKER not in caplog.text
+    assert erase_conversations(service, apply=True) == {"messages": 1, "drafts": 0}
+
+
+def test_text_added_after_an_erasure_can_be_erased_again(phase, service):
+    with TestClient(create_app(phase.settings, phase.gateway)) as client:
+        made = draft(client, phase)
+        assert erase_conversations(service, apply=True) == {"messages": 1, "drafts": 1}
+        edited = client.patch(
+            f"/api/v1/intent-drafts/{made['id']}",
+            headers=phase.auth("a"),
+            params={"project_id": str(phase.a)},
+            json={
+                "expected_version": made["version"] + 1,
+                "intent": "clarify",
+                "criteria": [MARKER],
+            },
+        )
+        assert edited.status_code == 200, edited.text
+    assert erase_conversations(service, apply=False) == {"messages": 0, "drafts": 1}
+    assert erase_conversations(service, apply=True) == {"messages": 0, "drafts": 1}
+    assert phase.query("SELECT criteria FROM conversation.intent_drafts") == [([],)]

@@ -19,7 +19,7 @@ Run `make test-phase PHASE=P04` and `make test-regression THROUGH=P04` with Dock
 
 ## Relay recovery
 
-Transient delivery failures get eight fast attempts. After that a command is recorded as EXHAUSTED and the relay keeps trying it in a slow lane, at most once every five minutes, so a long Temporal outage delays a command instead of losing it. Operators can request an extra attempt at any time, and as often as needed, for its exact command UUID by running `python -m buddy.workflows.relay --redrive-exhausted <command-uuid>` inside the isolated relay service. It checks the same stable workflow and pinned run, never creates a replacement for a conflict, and does not retry rejected commands. Run it only against the intended disposable stack and exact durable command, not a guessed ID.
+Transient delivery failures get eight fast attempts. After that a command is recorded as EXHAUSTED and the relay keeps trying it in a slow lane, at most once every five minutes, so a long Temporal outage delays a command instead of losing it. A run whose START acknowledgement was lost waits about 19 minutes for it, long enough for three slow attempts. Operators can request an extra attempt at any time, and as often as needed, for its exact command UUID by running `python -m buddy.workflows.relay --redrive-exhausted <command-uuid>` inside the isolated relay service. It checks the same stable workflow and pinned run, never creates a replacement for a conflict, and does not retry rejected commands. Run it only against the intended disposable stack and exact durable command, not a guessed ID.
 
 ## Admission, finalization and replay
 

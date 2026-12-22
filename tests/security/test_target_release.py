@@ -15,7 +15,9 @@ from security.test_late_reconciliation import Reader, quarantine
 
 from buddy.audit.repository import AuditEvent
 from buddy.gateway.app import create_app
+from executor import late
 from executor.late import LateReconciler
+from integrations.provider_types import ReadUnavailable
 
 pytestmark = [pytest.mark.security, pytest.mark.integration, pytest.mark.gate("P05-T05")]
 STATE = "SELECT state,released_by IS NOT NULL FROM executor.action_ledger WHERE action_id=%s"
@@ -134,6 +136,75 @@ def test_release_frees_the_target_but_the_outcome_stays_unknown(stuck):
     run(db, provider, scenario)
     assert len([args for args in provider.sends if args[0] == owner.action]) == 1
     assert len(provider.sends) == len(effects(db)) == 2
+
+
+def test_release_waits_for_an_answer_but_not_forever(stuck):
+    db, provider, owner = stuck
+    end_goal(db, owner.action)
+    age(db)
+    assert owner.send(owner.body()).status_code == 202
+    provider.answer = ReadUnavailable()
+    poll(db, provider)
+    assert rows(db, STATE, owner.action) == [("MANUAL_REVIEW", False)]
+    with connect(db.admin) as conn:
+        conn.execute(
+            "UPDATE policy.target_releases SET created_at=clock_timestamp()-interval '31 minutes'"
+        )
+    poll(db, provider)
+    assert rows(db, STATE, owner.action) == [("MANUAL_REVIEW", True)]
+
+
+def test_effect_that_can_never_be_read_reaches_the_owner(database):
+    db = database
+    action = create_action(db, approved=True)
+    provider = Reader(db)
+
+    async def lose_reply(service):
+        assert await service.execute(str(action)) == "UNKNOWN"
+        provider.answer = ReadUnavailable()
+        assert await service.reconcile(str(action)) == "UNKNOWN"
+
+    run(db, provider, lose_reply)
+    end_goal(db, action)
+    age(db)
+    poll(db, provider)
+    assert rows(db, STATE, action) == [("UNKNOWN", False)]
+    with connect(db.admin) as conn:
+        conn.execute("SET LOCAL session_replication_role=replica")
+        conn.execute("UPDATE executor.action_attempts SET started_at=now()-interval '2 hours'")
+    age(db)
+    poll(db, provider)
+    assert rows(db, STATE, action) == [("MANUAL_REVIEW", False)]
+    assert rows(db, "SELECT quarantined FROM executor.resource_claims") == [(True,)]
+    age(db)
+    with TestClient(create_app(db.settings, db.gateway)) as client:
+        owner = Owner(db, client, action)
+        assert owner.status().json()["state"] == "AVAILABLE"
+    assert len(provider.sends) == 1
+
+
+def test_one_failing_action_does_not_block_the_others(database, monkeypatch):
+    db = database
+    actions = sorted(create_action(db, owner, approved=True) for owner in ("a", "b"))
+    provider = Reader(db)
+    seen = []
+
+    async def failing(executor, action):
+        seen.append(action)
+        raise ValueError("adapter text")
+
+    async def scenario(service):
+        for action in actions:
+            assert await service.execute(str(action)) == "UNKNOWN"
+            end_goal(db, action)
+        age(db)
+        monkeypatch.setattr(late, "recheck", failing)
+        worker = LateReconciler(service)
+        await worker.poll()
+        await worker.poll()  # both are backing off now
+
+    run(db, provider, scenario)
+    assert seen == actions
 
 
 def test_proof_wins_over_a_release(stuck):

@@ -45,6 +45,9 @@ RECONCILE_BACKOFF = (0, 2, 30, 60, 120, 300, 600, 900, 1800, 3600)
 TARGET_BACKOFF = (15, 30, 60, 120, 300)
 OUTAGE_PATCH = "p04-outage-recovery-v1"
 ADMISSION_BACKOFF = (5, 15, 45, 60)
+# A stalled START is retried every five minutes. Outlast three lost replies.
+LATE_ADMISSION_BACKOFF = (330, 330, 330)
+LATE_ADMISSION_PATCH = "p04-late-start-binding-v1"
 RETRY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
     maximum_interval=timedelta(seconds=2),
@@ -167,15 +170,21 @@ class GoalWorkflow:
     async def _initial_plan(self, goal_id: str) -> PlanSnapshot:
         # START is delivered over two systems. A Temporal worker can get its
         # task before relay commits the exact run ID or repairs a lost ACK.
-        for backoff in (*ADMISSION_BACKOFF, None):
+        waits = [*ADMISSION_BACKOFF]
+        extended = False
+        while True:
             try:
                 return await self._load(goal_id, initial=True)
             except ActivityError as error:
                 cause = error.cause
                 if not isinstance(cause, ApplicationError) or cause.type != "START_NOT_CONFIRMED":
                     raise
-                if backoff is not None:
-                    await workflow.sleep(backoff, summary="Await committed relay run binding")
+                if not waits and not extended and workflow.patched(LATE_ADMISSION_PATCH):
+                    extended = True
+                    waits = [*LATE_ADMISSION_BACKOFF]
+                if not waits:
+                    break
+                await workflow.sleep(waits.pop(0), summary="Await committed relay run binding")
         raise ApplicationError("START_NOT_CONFIRMED", type="DENIED", non_retryable=True)
 
     async def _run_batch(self, goal_id: str, batch: list[str]) -> bool:

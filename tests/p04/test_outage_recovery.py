@@ -83,16 +83,16 @@ def test_stalled_command_keeps_a_slow_lane_and_never_retries_a_rejection(recover
 class Faulty(GoalActivities):
     """Raise the transport failure a lost database gives, for a fixed number of calls."""
 
-    def __init__(self, engine, *, loads=0, tasks=0):
+    def __init__(self, engine, *, loads=0, tasks=0, error="TRANSIENT"):
         super().__init__(engine)
-        self.loads, self.tasks = loads, tasks
+        self.loads, self.tasks, self.error = loads, tasks, error
         self.load_calls = self.task_calls = 0
 
     @activity.defn(name="load_plan")
     async def load_plan(self, goal_id: str):
         self.load_calls += 1
         if self.load_calls <= self.loads:
-            raise ApplicationError("FIXTURE_STORAGE_UNAVAILABLE", type="TRANSIENT")
+            raise ApplicationError("FIXTURE_LOAD_REFUSED", type=self.error)
         return await super().load_plan(goal_id)
 
     @activity.defn(name="run_task")
@@ -104,7 +104,12 @@ class Faulty(GoalActivities):
         return await super().run_task(request)
 
 
-@pytest.mark.parametrize("fault", [{"loads": 7}, {"tasks": 6}], ids=["plan-load", "task-claim"])
+# 15 refused loads outlast the first two minutes, so only a slow-lane START confirms the run.
+@pytest.mark.parametrize(
+    "fault",
+    [{"loads": 7}, {"tasks": 6}, {"loads": 15, "error": "START_NOT_CONFIRMED"}],
+    ids=["plan-load", "task-claim", "late-start-binding"],
+)
 def test_goal_completes_after_an_outage_longer_than_three_tries(
     recovered, temporal_address, fault, record_property
 ):

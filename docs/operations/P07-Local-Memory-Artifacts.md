@@ -62,4 +62,6 @@ python -m buddy.retention.worker --erase-conversations
 ~~~
 
 That only counts them. Add `--apply` to erase the text **permanently**. Drafts that became
-goals are kept, along with IDs and audit history.
+goals are kept, along with IDs and audit history. The command counts again at the end and exits
+with an error if any text is left, for example because a row was in use. Text added to a draft
+afterwards is counted and erased by the next run.
