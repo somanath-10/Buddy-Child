@@ -9,7 +9,15 @@ from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from run_gates import MAX_SCAN_BYTES, RELEASE_FAMILIES, ROOT, read_manifest, select, source_sha256
+from run_gates import (
+    MAX_SCAN_BYTES,
+    RELEASE_FAMILIES,
+    ROOT,
+    read_manifest,
+    read_pinned,
+    select,
+    source_sha256,
+)
 
 _SCAN_TEST = (
     "tests/p13/test_scan_attestation.py::"
@@ -127,6 +135,7 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
         if record.get("id") != gate or record.get("status") != "NOT RUN":
             raise ValueError("optional integration/research is outside this release")
     expected_source = None if historical else source_sha256(ROOT)
+    pinned = {} if historical else read_pinned()
     context = None
     records = []
     android = False
@@ -194,6 +203,7 @@ def verify(directory: Path, phase: str, *, historical: bool = False) -> dict[str
                 or len(nodeids) != count
                 or not all(isinstance(node, str) and node.startswith("tests/") for node in nodeids)
                 or sorted(set(nodeids)) != nodeids
+                or not set(pinned.get(gate, [])) <= set(nodeids)
                 or record.get("release_source_sha256") != expected_source
                 or record.get("release_source_unchanged") is not True
                 or record.get("release_candidate_sha256") != expected_bundle

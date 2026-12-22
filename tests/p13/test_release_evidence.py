@@ -122,6 +122,7 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
     module = importlib.import_module("seal_release")
     sha = "1" * 64
     monkeypatch.setattr(module, "source_sha256", lambda _root: sha)
+    monkeypatch.setattr(module, "read_pinned", lambda: {})
     manifest = json.loads((ROOT / "traceability/gates.json").read_bytes())["gates"]
     at = datetime.now(UTC).isoformat()
     claims = {}
@@ -312,6 +313,10 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
         with pytest.raises(ValueError):
             module.verify(dataset, "P13")
     selected.write_text(original)
+    monkeypatch.setattr(module, "read_pinned", lambda: {"P13-T11": ["tests/p13/pinned_but_absent"]})
+    with pytest.raises(ValueError, match="release input or collection mismatch: P13-T11"):
+        module.verify(dataset, "P13")
+    monkeypatch.setattr(module, "read_pinned", lambda: {})
     android = dataset / "P12-T07.json"
     android_before = android.read_text()
     values = {"real_android_sdk": 37, "verified_external_effects": 0}
@@ -333,7 +338,7 @@ def test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence(
         broken.write(b" ")
     with pytest.raises(ValueError, match="inventory and accepted gate evidence disagree"):
         module.verify(dataset, "P13")
-    record_property("negative_seal_cases", 28)
+    record_property("negative_seal_cases", 29)
 
 
 @pytest.mark.gate("P13-T06")
@@ -482,6 +487,33 @@ def test_gate_records_real_switches_and_release_needs_clean_commit(tmp_path, mon
         argv = ["regression", "P13", "--output-dir", str(tmp_path), "--release-report", str(report)]
         assert module.main(argv) == 2
     assert not any(tmp_path.glob("P??-T??.json"))
+
+
+@pytest.mark.gate("P13-T12")
+@pytest.mark.contract
+def test_pinned_gate_tests_are_current_and_a_missing_one_blocks(tmp_path, monkeypatch):
+    check = subprocess.run(
+        [sys.executable, "scripts/run_gates.py", "pin", "all", "--check"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert check.returncode == 0, check.stderr
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    module = importlib.import_module("run_gates")
+    gate = {"id": "P00-T02", "phase": "P00", "mandatory": True, "requirements": []}
+    results = module.GateResults({"P00-T02"}, [gate])
+    results.items["P00-T02"] = {"tests/a.py::one"}
+    fields = {"when": "call", "passed": True, "skipped": False, "failed": False}
+    report = type("Report", (), {**fields, "user_properties": []})
+    results.reports["tests/a.py::one"] = [report()]
+    pinned = {"P00-T02": ["tests/a.py::one", "tests/a.py::two"]}
+    summary = results.summarize(gate, 0, pinned)
+    assert summary["status"] == "BLOCKED"
+    assert summary["missing_pinned_tests"] == ["tests/a.py::two"]
+    assert results.summarize(gate, 0, {"P00-T02": ["tests/a.py::one"]})["status"] == "PASS"
+    assert results.summarize(gate, 0, {})["status"] == "BLOCKED"
 
 
 @pytest.mark.gate("P13-T06")

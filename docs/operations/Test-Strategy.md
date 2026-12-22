@@ -24,7 +24,10 @@ Replace P00 with the intended phase after preparing its fixtures. Use the regist
 gate IDs for chaos, browser/native, load, and restore checks; do not assume there are
 separate Make targets for those suites. The Makefile also exposes marker suites with
 `test-unit`, `test-integration`, `test-contract`, and `test-security`. Portable CI uses
-`make ci-portable` through P11, not a full release. Bare `make check` selects the P13
+`make ci-portable` through P11, not a full release.
+`traceability/gate-tests.json` pins the exact tests each checkpoint must run; a gate whose
+pinned test is missing, or that has no pinned tests, is BLOCKED rather than PASS. After
+adding, renaming or removing a gate-marked test, run `make pin-gate-tests` and review the diff. Bare `make check` selects the P13
 regression by default. The [release workflow](P13-Local-Release.md) additionally binds
 the exact prepared images to an independent scan and same-run records.
 

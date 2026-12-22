@@ -12,7 +12,7 @@ STACK = $(COMPOSE) -f infrastructure/compose/compose.yml --env-file "$(LOCAL_ENV
 export COMPOSE
 
 .PHONY: bootstrap dev-up dev-down dev-workflow-up dev-workflow-down dev-fake-executor-up dev-fake-executor-down migrate local-env lint typecheck test-unit test-integration \
-	test-contract test-security test-regression test-phase test-gate check check-package test-guard ci ci-portable release-prepare release-local
+	test-contract test-security test-regression test-phase test-gate check check-package test-guard pin-gate-tests ci ci-portable release-prepare release-local
 
 bootstrap:
 	$(UV) sync --locked
@@ -78,6 +78,10 @@ test-regression:
 
 check-package:
 	$(RUN) python scripts/check_package.py
+
+# Re-pin after adding, renaming or removing a gate-marked test; a gate must run its pinned tests.
+pin-gate-tests:
+	$(RUN) python scripts/run_gates.py pin all
 
 check: lint typecheck check-package test-regression
 

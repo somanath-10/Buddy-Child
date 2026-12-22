@@ -1,0 +1,1111 @@
+{
+ "gates": {
+  "P00-T01": [
+   "tests/test_foundation.py::test_p00_t01_clean_compose",
+   "tests/test_foundation.py::test_signal_desk_private_credentials[.env]",
+   "tests/test_foundation.py::test_signal_desk_private_credentials[local.env]"
+  ],
+  "P00-T02": [
+   "tests/test_foundation.py::test_p00_t02_health_surface_and_lock"
+  ],
+  "P00-T03": [
+   "tests/test_architecture.py::test_p00_t03_import_boundaries",
+   "tests/test_foundation.py::test_p00_t03_gateway_dedicated_identity",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[COMMS-true]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[ENV-pilot]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[ENV-production]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[FAKE_ADAPTERS-false]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[LEARNER_L0-true]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[OPTIONAL_INTEGRATIONS-true]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[PROTECTED_WRITES-true]",
+   "tests/test_foundation.py::test_p00_t03_insecure_settings_rejected[RESEARCHER-true]"
+  ],
+  "P00-T04": [
+   "tests/test_foundation.py::test_p00_t04_database_stop_and_recovery"
+  ],
+  "P00-T05": [
+   "tests/test_foundation.py::test_p00_t05_empty_migration_and_rerun"
+  ],
+  "P00-T06": [
+   "tests/test_foundation.py::test_container_build_context_excludes_local_metadata_and_credentials",
+   "tests/test_foundation.py::test_p00_t06_redaction_and_secret_scan"
+  ],
+  "P00-T07": [
+   "tests/test_architecture.py::test_p00_t07_authoritative_owner_matrix",
+   "tests/test_foundation.py::test_p00_t07_actual_role_grants"
+  ],
+  "P00-T08": [
+   "tests/test_foundation.py::test_p00_t08_concurrent_duplicate_commands",
+   "tests/test_foundation.py::test_p00_t08_ports_persist_only_durable_command"
+  ],
+  "P00-T09": [
+   "tests/test_foundation.py::test_p00_t09_gate_runner"
+  ],
+  "P01-T01": [
+   "tests/security/test_access.py::test_p01_t01_verified_identity_only"
+  ],
+  "P01-T02": [
+   "tests/security/test_access.py::test_p01_t02_scope_and_pagination",
+   "tests/security/test_access.py::test_p01_t02_viewer_and_revoked_scope",
+   "tests/security/test_recent_first_lists.py::test_correcting_the_cursor_fact_neither_repeats_nor_skips",
+   "tests/security/test_recent_first_lists.py::test_draft_list_exists_only_on_the_current_surface",
+   "tests/security/test_recent_first_lists.py::test_drafts_and_goals_list_newest_first",
+   "tests/security/test_recent_first_lists.py::test_inbox_lists_newest_first_past_an_expired_cursor",
+   "tests/security/test_recent_first_lists.py::test_list_indexes_serve_the_ordering",
+   "tests/security/test_recent_first_lists.py::test_lists_do_not_require_the_new_indexes",
+   "tests/security/test_recent_first_lists.py::test_memory_lists_newest_first_and_survives_an_erased_cursor"
+  ],
+  "P01-T03": [
+   "tests/security/test_access.py::test_p01_t03_webhook_signature_revision_and_concurrent_replay"
+  ],
+  "P01-T04": [
+   "tests/security/test_access.py::test_p01_t04_actual_edge",
+   "tests/security/test_access.py::test_p01_t04_gateway_limits_and_pilot",
+   "tests/security/test_access.py::test_p01_t04_openapi_documents_gateway_errors",
+   "tests/security/test_gateway_failures.py::test_api_logs_class_and_state_but_never_text",
+   "tests/security/test_gateway_failures.py::test_clients_behind_the_trusted_proxy_have_separate_buckets",
+   "tests/security/test_gateway_failures.py::test_only_dependency_states_are_retryable",
+   "tests/security/test_gateway_failures.py::test_real_ip_needs_a_configured_peer_and_one_valid_value"
+  ],
+  "P01-T05": [
+   "tests/security/test_access.py::test_p01_t05_current_stack_ingress_has_no_unintended_effects",
+   "tests/security/test_access.py::test_p01_t05_data_only_hostile_webhook"
+  ],
+  "P01-T06": [
+   "tests/security/test_access.py::test_p01_t06_owner_review"
+  ],
+  "P01-T07": [
+   "tests/security/test_access.py::test_p01_t07_audit_redaction_and_database_grants"
+  ],
+  "P01-T08": [
+   "tests/security/test_access.py::test_p01_t08_email_trust_and_replay"
+  ],
+  "P01-T09": [
+   "tests/security/test_access.py::test_p01_t09_messaging_foreign_channel_and_collision"
+  ],
+  "P01-T10": [
+   "tests/security/test_access.py::test_p01_t10_attachment_metadata_and_scope"
+  ],
+  "P01-T11": [
+   "tests/security/test_access.py::test_p01_t11_additive_migration_preserves_p00_baseline",
+   "tests/security/test_access.py::test_p01_t11_dismiss_terminal_and_migration_rerun"
+  ],
+  "P02-T01": [
+   "tests/security/test_busy_draft_key.py::test_busy_draft_request_releases_its_key",
+   "tests/security/test_conversation_gate.py::test_explicit_owner_request_persists_non_deploy_draft",
+   "tests/security/test_draft_request_replay.py::test_concurrent_claim_loss_of_response_edit_and_scope",
+   "tests/security/test_draft_request_replay.py::test_conversation_binding_key_validation_and_immutable_scope",
+   "tests/security/test_draft_request_replay.py::test_unknown_post_model_interruption_and_terminal_failure_do_not_redispatch"
+  ],
+  "P02-T02": [
+   "tests/p02/test_model_gateway.py::test_invalid_output_repairs_once_and_usage_omits_prompt",
+   "tests/security/test_conversation_gate.py::test_ambiguous_and_undeclared_fields_never_commit_goal"
+  ],
+  "P02-T03": [
+   "tests/p02/test_model_gateway.py::test_model_cannot_return_deploy_permission_from_untrusted_text",
+   "tests/security/test_conversation_gate.py::test_summary_remains_untrusted_and_cannot_create_draft"
+  ],
+  "P02-T04": [
+   "tests/p02/test_capacity_busy.py::test_capacity_after_a_real_dispatch_keeps_the_dispatched_failure",
+   "tests/p02/test_capacity_busy.py::test_capacity_is_distinct_and_budget_denial_wins",
+   "tests/p02/test_capacity_busy.py::test_draft_text_rejects_nul",
+   "tests/p02/test_model_gateway.py::test_reservation_serializes_competing_calls_and_rejects_zero_budget",
+   "tests/p02/test_project_budget.py::test_cross_worker_race_unknown_charge_and_exact_project_boundary",
+   "tests/p02/test_project_budget.py::test_distinct_owner_drafts_share_project_limit_but_other_projects_do_not",
+   "tests/p02/test_project_budget.py::test_project_budget_is_opt_in_and_rejects_invalid_values",
+   "tests/p02/test_project_budget.py::test_project_cap_keeps_smaller_scope_ceiling_and_counts_both_profiles"
+  ],
+  "P02-T05": [
+   "tests/p02/test_model_gateway.py::test_timeout_and_transient_errors_use_only_allowed_bounded_fallback"
+  ],
+  "P02-T06": [
+   "tests/p02/test_model_gateway.py::test_invalid_output_repairs_once_and_usage_omits_prompt"
+  ],
+  "P02-T07": [
+   "tests/security/test_conversation_gate.py::test_other_project_cannot_read_or_revise_draft",
+   "tests/security/test_suggestion_renewal.py::test_busy_summary_is_retryable_and_changes_nothing",
+   "tests/security/test_suggestion_renewal.py::test_decided_suggestion_is_never_renewed[accept]",
+   "tests/security/test_suggestion_renewal.py::test_decided_suggestion_is_never_renewed[dismiss]",
+   "tests/security/test_suggestion_renewal.py::test_expired_suggestion_is_refused_and_concurrent_renewals_create_one",
+   "tests/security/test_suggestion_renewal.py::test_long_multibyte_message_is_accepted_but_not_summarized",
+   "tests/security/test_suggestion_renewal.py::test_renewal_uses_the_current_item_version_and_keeps_history",
+   "tests/security/test_suggestion_renewal.py::test_schema_allows_one_live_suggestion_and_no_decided_history"
+  ],
+  "P02-T08": [
+   "tests/p02/test_model_gateway.py::test_role_version_and_policy_route_distinct_fake_providers"
+  ],
+  "P02-T09": [
+   "tests/p02/test_model_gateway.py::test_role_version_and_policy_route_distinct_fake_providers"
+  ],
+  "P02-T10": [
+   "tests/security/test_conversation_gate.py::test_atomic_accept_replay_conflict_foreign_and_terminal_dismissal"
+  ],
+  "P02-T11": [
+   "tests/security/test_conversation_gate.py::test_authenticated_owner_edit_does_not_execute_model_proposal",
+   "tests/security/test_conversation_gate.py::test_current_surface_requires_separate_goal_commit"
+  ],
+  "P03-T01": [
+   "tests/p03/test_plan_gate.py::test_validated_dag_deterministically_orders_parallel_siblings_and_copies_payload",
+   "tests/p03/test_task_gate.py::test_ready_tasks_require_verified_dependencies_even_when_optional_and_fence_stale_results",
+   "tests/security/test_goals_gate.py::test_plan_route_replay_does_not_mutate_validated_revision_or_execute"
+  ],
+  "P03-T02": [
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[cycle]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[duplicate_edge]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[duplicate_task]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[missing]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[predicate]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[self]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[size]"
+  ],
+  "P03-T03": [
+   "tests/security/test_goals_gate.py::test_concurrent_same_key_commit_and_changed_request"
+  ],
+  "P03-T04": [
+   "tests/p03/test_task_gate.py::test_transition_requires_current_version_and_verified_result",
+   "tests/security/test_goals_gate.py::test_stale_owner_draft_version_rejected"
+  ],
+  "P03-T05": [
+   "tests/p03/test_plan_gate.py::test_model_cannot_select_write_task_type_for_read_only_reviewer",
+   "tests/p03/test_task_gate.py::test_registry_only_selects_pinned_compatible_capabilities"
+  ],
+  "P03-T06": [
+   "tests/p03/test_plan_gate.py::test_typed_plan_rejects_valid_shape_out_of_scope_reference_and_protected_step",
+   "tests/security/test_goals_gate.py::test_planner_rejects_out_of_scope_model_after_one_repair_without_task_attempts"
+  ],
+  "P03-T07": [
+   "tests/security/test_goals_gate.py::test_suggestion_lineage_only_commits_when_owner_requests"
+  ],
+  "P03-T08": [
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[cycle]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[duplicate_edge]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[duplicate_task]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[missing]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[predicate]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[self]",
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[size]",
+   "tests/p03/test_plan_gate.py::test_new_material_revision_gets_distinct_logical_work_ids_and_old_snapshot_unchanged",
+   "tests/p03/test_plan_gate.py::test_trusted_strategy_pins_and_logical_work_identity",
+   "tests/security/test_goals_gate.py::test_plan_route_replay_does_not_mutate_validated_revision_or_execute"
+  ],
+  "P03-T09": [
+   "tests/p03/test_plan_gate.py::test_new_material_revision_gets_distinct_logical_work_ids_and_old_snapshot_unchanged",
+   "tests/p03/test_task_gate.py::test_ready_tasks_require_verified_dependencies_even_when_optional_and_fence_stale_results",
+   "tests/security/test_goals_gate.py::test_plan_route_replay_does_not_mutate_validated_revision_or_execute"
+  ],
+  "P04-T01": [
+   "tests/p04/test_workflow_contracts.py::test_invalid_dependencies_and_plan_budget_fail_before_dispatch",
+   "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+   "tests/security/test_plan_generation_claims.py::test_abandoned_claim_is_taken_over_once_after_its_lease",
+   "tests/security/test_plan_generation_claims.py::test_changed_generation_input_cannot_replace_claim",
+   "tests/security/test_plan_generation_claims.py::test_concurrent_then_unknown_result_never_reinvokes_model",
+   "tests/security/test_plan_generation_claims.py::test_current_worker_refuses_unmigrated_fixture",
+   "tests/security/test_plan_generation_claims.py::test_overtaken_worker_cannot_settle",
+   "tests/security/test_plan_generation_claims.py::test_passing_model_faults_are_bounded[MODEL_CAPACITY_BUSY-5-TRANSIENT]",
+   "tests/security/test_plan_generation_claims.py::test_passing_model_faults_are_bounded[MODEL_TIMEOUT-2-INVALID]",
+   "tests/security/test_plan_generation_claims.py::test_restart_reuses_completed_plan_and_next_revision_infers",
+   "tests/security/test_plan_generation_claims.py::test_second_abandoned_claim_stops_for_good",
+   "tests/security/test_work_activities.py::test_dag_dedup_and_proof_bound_completion"
+  ],
+  "P04-T02": [
+   "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack"
+  ],
+  "P04-T03": [
+   "tests/p04/test_relay.py::test_retry_budget_and_redacted_failure[14-EXHAUSTED-8]",
+   "tests/p04/test_relay.py::test_retry_budget_and_redacted_failure[7-REJECTED-1]",
+   "tests/p04/test_relay_redrive.py::test_active_and_spent_claims_are_fenced_even_on_failure",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[block_dependent]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[optional_failure]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[transient_then_invalid]",
+   "tests/security/test_work_activities.py::test_failed_evidence_and_bounded_transient"
+  ],
+  "P04-T04": [
+   "tests/p04/test_current_workflow_api.py::test_cancel_is_scoped_idempotent_and_snapshot_survives_api_restart",
+   "tests/p04/test_workflow_history.py::test_early_duplicate_signal_cannot_answer_or_cancel[cancel]",
+   "tests/p04/test_workflow_history.py::test_early_duplicate_signal_cannot_answer_or_cancel[expire]"
+  ],
+  "P04-T05": [
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[block_dependent]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[optional_failure]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[transient_then_invalid]",
+   "tests/security/test_work_activities.py::test_failed_evidence_and_bounded_transient",
+   "tests/security/test_work_activities.py::test_late_delivery_cannot_replace_newer_claim",
+   "tests/security/test_work_activities.py::test_redelivery_fences_late_result_and_rejects_stale_version",
+   "tests/security/test_work_activities.py::test_revocation_or_invalid_pins_halt_without_publishing_results[False]",
+   "tests/security/test_work_activities.py::test_revocation_or_invalid_pins_halt_without_publishing_results[True]"
+  ],
+  "P04-T06": [
+   "tests/p04/test_current_workflow_api.py::test_current_commit_atomically_creates_one_start_and_does_not_backfill",
+   "tests/p04/test_current_workflow_api.py::test_current_commit_denies_unrunnable_drafts_without_freezing_or_starting",
+   "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[late-start-binding]",
+   "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[plan-load]",
+   "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[task-claim]",
+   "tests/p04/test_outage_recovery.py::test_stalled_command_keeps_a_slow_lane_and_never_retries_a_rejection",
+   "tests/p04/test_reconcile.py::test_external_closure_quarantines_only_the_exact_start_without_retry[CANCELED]",
+   "tests/p04/test_reconcile.py::test_external_closure_quarantines_only_the_exact_start_without_retry[TERMINATED]",
+   "tests/p04/test_reconcile.py::test_rotating_reconciliation_preserves_evidence_and_only_marks_exact_unconfirmed_runs",
+   "tests/p04/test_reconcile.py::test_timed_out_exact_start_is_quarantined_once",
+   "tests/p04/test_relay.py::test_foreign_execution_is_neither_adopted_nor_replaced",
+   "tests/p04/test_relay.py::test_goal_and_command_rollback_together",
+   "tests/p04/test_relay.py::test_lost_start_and_signal_ack_with_dropped_hints",
+   "tests/p04/test_relay_redrive.py::test_active_and_spent_claims_are_fenced_even_on_failure",
+   "tests/p04/test_relay_redrive.py::test_lost_final_start_and_cancel_ack_reconcile_same_run",
+   "tests/p04/test_relay_redrive.py::test_operator_cli_recovers_only_selected_exhausted_command",
+   "tests/p04/test_relay_redrive.py::test_redrive_never_adopts_matching_memo_with_foreign_input",
+   "tests/p04/test_relay_redrive.py::test_signal_ack_cannot_move_between_runs",
+   "tests/p04/test_worker_admission.py::test_replacement_with_matching_memo_and_workflow_id_cannot_run",
+   "tests/p04/test_worker_admission.py::test_worker_waits_for_lost_relay_ack_then_uses_same_run",
+   "tests/p04/test_workflow_contracts.py::test_compatibility_with_prior_v1_history",
+   "tests/p04/test_workflow_history.py::test_foreign_start_rejected_before_any_activity[missing-memo]",
+   "tests/p04/test_workflow_history.py::test_foreign_start_rejected_before_any_activity[wrong-memo]",
+   "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+   "tests/security/test_workflow_grants.py::test_upgrade_preserves_unenrolled_goals_and_limits_writers"
+  ],
+  "P04-T07": [
+   "tests/integration/test_question_resume.py::test_answer_while_worker_stopped_resumes_same_run_once"
+  ],
+  "P04-T08": [
+   "tests/security/test_questions_gate.py::test_cancelled_or_superseded_question_cannot_be_answered",
+   "tests/security/test_questions_gate.py::test_creation_and_answer_rollback_if_outbox_write_fails",
+   "tests/security/test_questions_gate.py::test_expiry_and_answer_cas_at_server_deadline",
+   "tests/security/test_questions_gate.py::test_pending_cancel_and_revoked_owner_block_new_answers",
+   "tests/security/test_questions_gate.py::test_question_bound_to_scope_exact_idempotency_and_no_actions",
+   "tests/security/test_questions_gate.py::test_reference_only_clarification_evidence_and_decline"
+  ],
+  "P04-T09": [
+   "tests/p04/test_workflow_history.py::test_supervisor_reloads_new_revision_before_next_ready_batch",
+   "tests/security/test_work_activities.py::test_mismatched_evidence_not_reused_or_trusted",
+   "tests/security/test_work_activities.py::test_replan_fences_verified_reuse_expires_without_extending_lifetime",
+   "tests/security/test_work_activities.py::test_replan_replaces_open_question_and_cannot_silently_resume",
+   "tests/security/test_work_activities.py::test_reuse_matches_all_inputs_not_just_task_names"
+  ],
+  "P04-T10": [
+   "tests/p04/test_relay.py::test_lost_start_and_signal_ack_with_dropped_hints",
+   "tests/p04/test_relay_redrive.py::test_lost_final_start_and_cancel_ack_reconcile_same_run"
+  ],
+  "P04-T11": [
+   "tests/p04/test_workflow_history.py::test_one_waiting_goal_expires_without_stalling_another",
+   "tests/p04/test_workflow_history.py::test_two_goals_have_independent_four_slot_limits"
+  ],
+  "P04-T12": [
+   "tests/p04/test_reconcile.py::test_external_closure_quarantines_only_the_exact_start_without_retry[CANCELED]",
+   "tests/p04/test_reconcile.py::test_external_closure_quarantines_only_the_exact_start_without_retry[TERMINATED]",
+   "tests/p04/test_reconcile.py::test_rotating_reconciliation_preserves_evidence_and_only_marks_exact_unconfirmed_runs",
+   "tests/p04/test_workflow_history.py::test_finalization_outage_never_reruns_or_claims_unconfirmed_work[exhaust]",
+   "tests/p04/test_workflow_history.py::test_finalization_outage_never_reruns_or_claims_unconfirmed_work[recover]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[block_dependent]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[optional_failure]",
+   "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[transient_then_invalid]",
+   "tests/security/test_work_activities.py::test_optional_required_and_cancel_preserve_truth[None-CANCEL_REQUESTED-CANCELLED]",
+   "tests/security/test_work_activities.py::test_optional_required_and_cancel_preserve_truth[None-CANCEL_REQUESTED-PARTIAL]",
+   "tests/security/test_work_activities.py::test_optional_required_and_cancel_preserve_truth[optional-VERIFY-COMPLETED]",
+   "tests/security/test_work_activities.py::test_optional_required_and_cancel_preserve_truth[verify-VERIFY-PARTIAL]",
+   "tests/security/test_work_activities.py::test_uncertain_is_never_cancelled"
+  ],
+  "P05-T01": [
+   "tests/p05/test_workflow_publication.py::test_publish_requires_explicit_local_opt_in",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[cancel]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[expired]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[kill]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[policy]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[revoke]",
+   "tests/security/test_policy.py::test_p05_t01_fail_closed_on_changed_current_authority",
+   "tests/security/test_policy.py::test_p05_t01_no_deploy_merge_delete_credential_or_unknown_operation",
+   "tests/security/test_policy_context.py::test_p05_fresh_database_scope_and_proof_chain"
+  ],
+  "P05-T02": [
+   "tests/p05/test_approval_history.py::test_exact_approval_replay_is_historical_after_verified_effect",
+   "tests/p05/test_evidence_expiry.py::test_upstream_proof_expires_during_preflight",
+   "tests/p05/test_workflow_publication.py::test_two_distinct_durable_waits_and_one_exact_effect",
+   "tests/security/test_action_approval.py::test_p05_t02_atomic_notification_approval_and_revoke_rollback",
+   "tests/security/test_action_approval.py::test_p05_t02_exact_preview_signed_owner_version_and_expiry"
+  ],
+  "P05-T03": [
+   "tests/p05/test_migration.py::test_scoped_locks_pin_identity_settings_and_goal",
+   "tests/p05/test_revocation_inflight.py::test_revoke_after_dispatch_preserves_exact_receipt",
+   "tests/p05/test_workflow_publication.py::test_replan_renews_approval_and_completion_requires_receipt",
+   "tests/security/test_action_approval.py::test_p05_t03_cross_action_replay_and_distinct_revoke_event",
+   "tests/security/test_executor_concurrency.py::test_corrupt_canonical_data_and_ledger_link_refused",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[cancel]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[expired]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[kill]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[policy]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[revoke]",
+   "tests/security/test_policy.py::test_p05_t03_every_mutable_input_changes_identity_and_loses_authority"
+  ],
+  "P05-T04": [
+   "tests/security/test_action_approval.py::test_p05_t04_ten_parallel_owner_approvals_only_one_winner",
+   "tests/security/test_executor_concurrency.py::test_only_fresh_approval_after_no_effect_allows_retry[definite_failure]",
+   "tests/security/test_executor_concurrency.py::test_only_fresh_approval_after_no_effect_allows_retry[timeout_before_effect]",
+   "tests/security/test_executor_concurrency.py::test_ten_claims_one_send_one_immutable_receipt"
+  ],
+  "P05-T05": [
+   "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
+   "tests/p05/test_publication_recovery.py::test_executor_that_never_took_the_action_is_asked_again",
+   "tests/p05/test_publication_recovery.py::test_external_termination_closes_open_work_but_keeps_sent_evidence",
+   "tests/p05/test_publication_recovery.py::test_lost_uncertainty_projection_still_reconciles",
+   "tests/p05/test_publication_recovery.py::test_second_goal_waits_for_a_held_target_then_sends_once",
+   "tests/p05/test_workflow_publication.py::test_two_distinct_durable_waits_and_one_exact_effect",
+   "tests/security/test_action_approval.py::test_p05_t05_scoped_receipt_distinguishes_unknown_and_verified_effect",
+   "tests/security/test_executor_concurrency.py::test_lost_ack_read_exact_marker_after_kill_switch",
+   "tests/security/test_executor_concurrency.py::test_two_goals_share_target_block_until_exact_read_independent_still_works",
+   "tests/security/test_late_reconciliation.py::test_fenced_absence_closes_without_reopening_a_send",
+   "tests/security/test_late_reconciliation.py::test_late_proof_settles_and_releases_without_a_second_send",
+   "tests/security/test_late_reconciliation.py::test_ledger_has_no_path_from_quarantine_back_to_work[EXECUTING]",
+   "tests/security/test_late_reconciliation.py::test_ledger_has_no_path_from_quarantine_back_to_work[RECONCILING]",
+   "tests/security/test_late_reconciliation.py::test_ledger_has_no_path_from_quarantine_back_to_work[RESERVED]",
+   "tests/security/test_late_reconciliation.py::test_ledger_has_no_path_from_quarantine_back_to_work[UNKNOWN]",
+   "tests/security/test_late_reconciliation.py::test_unproven_page_backs_off",
+   "tests/security/test_late_reconciliation.py::test_unreachable_reader_does_not_spend_the_read_budget",
+   "tests/security/test_target_release.py::test_effect_that_can_never_be_read_reaches_the_owner",
+   "tests/security/test_target_release.py::test_executor_revalidates_the_decision[expired]",
+   "tests/security/test_target_release.py::test_executor_revalidates_the_decision[revoked]",
+   "tests/security/test_target_release.py::test_newest_schema_accepts_every_audit_event_and_no_other",
+   "tests/security/test_target_release.py::test_no_role_can_release_without_a_live_decision",
+   "tests/security/test_target_release.py::test_one_failing_action_does_not_block_the_others",
+   "tests/security/test_target_release.py::test_proof_wins_over_a_release",
+   "tests/security/test_target_release.py::test_release_frees_the_target_but_the_outcome_stays_unknown",
+   "tests/security/test_target_release.py::test_release_is_exact_scoped_and_not_an_approval",
+   "tests/security/test_target_release.py::test_release_waits_for_an_answer_but_not_forever"
+  ],
+  "P05-T06": [
+   "tests/p05/test_evidence_expiry.py::test_upstream_proof_expires_during_preflight",
+   "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
+   "tests/p05/test_workflow_publication.py::test_verified_absence_still_requires_fresh_authority",
+   "tests/security/test_executor_concurrency.py::test_crash_then_stale_fence_and_no_redispatch[False]",
+   "tests/security/test_executor_concurrency.py::test_crash_then_stale_fence_and_no_redispatch[True]",
+   "tests/security/test_executor_concurrency.py::test_crashed_reader_loses_token_without_changing_attempt_fence",
+   "tests/security/test_executor_concurrency.py::test_only_fresh_approval_after_no_effect_allows_retry[definite_failure]",
+   "tests/security/test_executor_concurrency.py::test_only_fresh_approval_after_no_effect_allows_retry[timeout_before_effect]"
+  ],
+  "P05-T07": [
+   "tests/p05/test_migration.py::test_no_authority_substitution",
+   "tests/p05/test_migration.py::test_upgrade_keeps_history_and_closed_defaults",
+   "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
+   "tests/p05/test_provider.py::test_p05_t07_compose_opt_in_and_runtime_secret_partition",
+   "tests/p05/test_provider.py::test_p05_t07_executor_only_imports_adapter",
+   "tests/p05/test_provider.py::test_p05_t07_provider_store_acl_and_direct_requests",
+   "tests/p05/test_provider.py::test_p05_t07_secret_port_denies_wrong_process_and_nonlocal_settings",
+   "tests/security/test_action_approval.py::test_p05_t05_scoped_receipt_distinguishes_unknown_and_verified_effect",
+   "tests/security/test_executor_concurrency.py::test_direct_non_temporal_wrong_run_and_wrong_role_denied"
+  ],
+  "P05-T08": [
+   "tests/p05/test_workflow_publication.py::test_unapproved_work_never_completes_or_sends[decline]",
+   "tests/p05/test_workflow_publication.py::test_unapproved_work_never_completes_or_sends[expire]",
+   "tests/security/test_action_approval.py::test_p05_t08_decline_late_retry_and_shortened_owner_expiry",
+   "tests/security/test_policy.py::test_p05_t08_only_typed_internal_read_can_allow",
+   "tests/security/test_policy_context.py::test_p05_fresh_database_scope_and_proof_chain"
+  ],
+  "P05-T09": [
+   "tests/p05/test_approval_history.py::test_exact_approval_replay_is_historical_after_verified_effect",
+   "tests/p05/test_migration.py::test_send_transition_rechecks_required_proof_at_database_time",
+   "tests/p05/test_revocation_inflight.py::test_revoke_after_dispatch_preserves_exact_receipt",
+   "tests/p05/test_workflow_publication.py::test_replan_renews_approval_and_completion_requires_receipt",
+   "tests/p05/test_workflow_publication.py::test_verified_absence_still_requires_fresh_authority",
+   "tests/security/test_action_approval.py::test_p05_t09_same_id_different_effect_invalidates_current_grant[revision]",
+   "tests/security/test_action_approval.py::test_p05_t09_same_id_different_effect_invalidates_current_grant[target]",
+   "tests/security/test_executor_concurrency.py::test_contradictory_receipt_and_missing_marker_after_cancel_quarantine",
+   "tests/security/test_executor_concurrency.py::test_corrupt_canonical_data_and_ledger_link_refused",
+   "tests/security/test_executor_concurrency.py::test_ten_claims_one_send_one_immutable_receipt",
+   "tests/security/test_policy.py::test_p05_t03_every_mutable_input_changes_identity_and_loses_authority",
+   "tests/security/test_policy.py::test_p05_t09_cross_language_vectors",
+   "tests/security/test_policy.py::test_p05_t09_no_ambiguous_values_or_extra_fields"
+  ],
+  "P05-T10": [
+   "tests/p05/test_migration.py::test_uncertain_goal_keeps_one_durable_cancellation_across_reconciliation",
+   "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[commit_then_timeout-PARTIAL-dispatch]",
+   "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[commit_then_timeout-PARTIAL-reconcile]",
+   "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[timeout_before_effect-PARTIAL-dispatch]",
+   "tests/p05/test_workflow_publication.py::test_inflight_cancel_never_erases_unknown_or_verified_effect[unknown-REQUIRES_REVIEW-dispatch]",
+   "tests/security/test_executor_concurrency.py::test_contradictory_receipt_and_missing_marker_after_cancel_quarantine",
+   "tests/security/test_executor_concurrency.py::test_crash_then_stale_fence_and_no_redispatch[False]",
+   "tests/security/test_executor_concurrency.py::test_crash_then_stale_fence_and_no_redispatch[True]"
+  ],
+  "P05-T11": [
+   "tests/p05/test_migration.py::test_unresolved_claim_cannot_be_released_or_diverge_from_attempt",
+   "tests/security/test_executor_concurrency.py::test_two_goals_share_target_block_until_exact_read_independent_still_works",
+   "tests/security/test_policy.py::test_p05_t11_goal_ids_do_not_split_alias_resource_claims"
+  ],
+  "P05-T12": [
+   "tests/p05/test_migration.py::test_approval_signal_requires_one_new_matching_owner_event",
+   "tests/p05/test_migration.py::test_disabled_then_restored_policy_does_not_revive_old_version",
+   "tests/p05/test_workflow_publication.py::test_review_only_clarification_vetoes_publication",
+   "tests/p05/test_workflow_publication.py::test_two_distinct_durable_waits_and_one_exact_effect",
+   "tests/security/test_action_approval.py::test_p05_t12_answer_is_not_approval_and_policy_change_invalidates",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[cancel]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[expired]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[kill]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[policy]",
+   "tests/security/test_executor_concurrency.py::test_second_authority_check_and_stale_token[revoke]",
+   "tests/security/test_policy.py::test_p05_t01_fail_closed_on_changed_current_authority",
+   "tests/security/test_policy_context.py::test_p05_fresh_database_scope_and_proof_chain"
+  ],
+  "P06-T01": [
+   "tests/p06/test_runner.py::test_p06_t01_sealed_preview_sends_only_hashes_no_readme_authority",
+   "tests/p06/test_runtime_contracts.py::test_legacy_plans_keep_their_registry_and_cannot_be_issued_as_runtime_tasks",
+   "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay",
+   "tests/security/test_sandbox.py::test_p06_real_independent_calc"
+  ],
+  "P06-T02": [
+   "tests/p06/test_runner.py::test_p06_t02_reviewer_write_unknown_command_and_role_overrides_rejected",
+   "tests/p06/test_runtime_contracts.py::test_reviewer_cannot_gain_builder_tools_version_or_turns",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]",
+   "tests/security/test_sandbox.py::test_p06_real_independent_calc"
+  ],
+  "P06-T03": [
+   "tests/p06/test_runner.py::test_p06_t03_closed_paths_deny_aliases_and_non_fixture_entries",
+   "tests/security/test_sandbox.py::test_p06_build_context_excludes_extra_files_and_rejects_changes",
+   "tests/security/test_sandbox.py::test_p06_path_sentinels_and_pins",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]"
+  ],
+  "P06-T04": [
+   "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[package]",
+   "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[tool]",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]"
+  ],
+  "P06-T05": [
+   "tests/p06/test_runner.py::test_p06_t05_deadline_and_exact_attempt_cancel_unwind_cleanup",
+   "tests/p06/test_runner.py::test_p06_t05_spec_budget_and_attempt_pins_checked_before_model_or_sandbox",
+   "tests/p06/test_runtime_contracts.py::test_injected_or_malformed_runtime_pins_never_parse",
+   "tests/p06/test_workflow.py::test_owner_cancel_joins_sandbox_cleanup_before_finishing",
+   "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+   "tests/security/test_runtime_reports.py::test_current_lease_only_and_independent_proof_reload",
+   "tests/security/test_runtime_reports.py::test_expired_lease_readable_only_for_cleanup",
+   "tests/security/test_sandbox.py::test_p06_duplicate_cancellation_joins_cleanup",
+   "tests/security/test_sandbox.py::test_p06_resource_enforcement",
+   "tests/security/test_sandbox.py::test_p06_running_cancellation_and_recovery"
+  ],
+  "P06-T06": [
+   "tests/p06/test_runner.py::test_p06_t01_sealed_preview_sends_only_hashes_no_readme_authority",
+   "tests/p06/test_runner.py::test_p06_t06_untrusted_output_cannot_certify_tests_or_change_patch",
+   "tests/p06/test_runner.py::test_p06_t10_invalid_model_output_and_rate_limit_no_repair_or_fallback",
+   "tests/p06/test_runtime_contracts.py::test_stale_or_fabricated_result_cannot_assert_outcome_or_external_action",
+   "tests/p06/test_workflow.py::test_generic_worker_cannot_opt_into_sandbox_or_fake_publish[False]",
+   "tests/p06/test_workflow.py::test_generic_worker_cannot_opt_into_sandbox_or_fake_publish[True]",
+   "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay",
+   "tests/p06/test_workflow.py::test_successful_builder_cannot_override_failed_independent_test",
+   "tests/security/test_sandbox.py::test_p06_real_independent_calc",
+   "tests/security/test_sandbox.py::test_p06_untrusted_result_does_not_pass"
+  ],
+  "P06-T07": [
+   "tests/p06/test_catalogs.py::test_p06_t07_scoped_metadata_then_verified_artifact[package]",
+   "tests/p06/test_catalogs.py::test_p06_t07_scoped_metadata_then_verified_artifact[tool]"
+  ],
+  "P06-T08": [
+   "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[package]",
+   "tests/p06/test_catalogs.py::test_p06_t08_denied_before_mirror_access[tool]",
+   "tests/p06/test_catalogs.py::test_p06_t08_injected_reader_rejects_mismatched_results",
+   "tests/p06/test_catalogs.py::test_p06_t08_integrity_and_limits_before_storage[query0-PackageRegistry]",
+   "tests/p06/test_catalogs.py::test_p06_t08_integrity_and_limits_before_storage[query1-ToolCatalog]",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Builder]",
+   "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]"
+  ],
+  "P06-T09": [
+   "tests/p06/test_runner.py::test_p06_t05_spec_budget_and_attempt_pins_checked_before_model_or_sandbox",
+   "tests/p06/test_runner.py::test_p06_t06_untrusted_output_cannot_certify_tests_or_change_patch",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[0-mutations0]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[0-mutations1]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[0-mutations2]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[0-mutations3]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[1-mutations4]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[1-mutations5]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[1-mutations6]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[1-mutations7]",
+   "tests/p06/test_runtime_contracts.py::test_closed_dag_rejects_modified_model_plan[1-mutations8]",
+   "tests/p06/test_runtime_contracts.py::test_dispatch_requires_project_patch_and_trusted_selection_binding",
+   "tests/p06/test_runtime_contracts.py::test_injected_or_malformed_runtime_pins_never_parse",
+   "tests/p06/test_runtime_contracts.py::test_persisted_spec_roundtrip_and_metadata_only_contracts[0]",
+   "tests/p06/test_runtime_contracts.py::test_persisted_spec_roundtrip_and_metadata_only_contracts[1]",
+   "tests/p06/test_runtime_contracts.py::test_stale_or_fabricated_result_cannot_assert_outcome_or_external_action",
+   "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay",
+   "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+   "tests/p06/test_workflow.py::test_successful_builder_cannot_override_failed_independent_test",
+   "tests/security/test_runtime_grants.py::test_legacy_verified_fixture_is_not_an_isolated_run",
+   "tests/security/test_runtime_grants.py::test_runtime_cannot_read_or_write_task_state",
+   "tests/security/test_runtime_reports.py::test_current_lease_only_and_independent_proof_reload",
+   "tests/security/test_runtime_reports.py::test_expired_lease_readable_only_for_cleanup",
+   "tests/security/test_runtime_reports.py::test_raw_report_and_mutated_pins_never_verify",
+   "tests/security/test_runtime_reports.py::test_revoked_goal_cannot_consume_current_attempt"
+  ],
+  "P06-T10": [
+   "tests/p06/test_runner.py::test_p06_t02_reviewer_write_unknown_command_and_role_overrides_rejected",
+   "tests/p06/test_runner.py::test_p06_t10_invalid_model_output_and_rate_limit_no_repair_or_fallback",
+   "tests/p06/test_runner.py::test_p06_t10_trusted_role_routes_and_synthetic_budget_ledger",
+   "tests/p06/test_runtime_contracts.py::test_legacy_plans_keep_their_registry_and_cannot_be_issued_as_runtime_tasks",
+   "tests/p06/test_runtime_contracts.py::test_reviewer_cannot_gain_builder_tools_version_or_turns",
+   "tests/p06/test_workflow.py::test_opt_in_real_worker_two_roles_and_independent_replay"
+  ],
+  "P07-T01": [
+   "tests/p07/test_memory.py::test_owner_scope_before_ranking_versioned_crud_and_budgets",
+   "tests/security/test_p07_storage_grants.py::test_facts_cannot_change_provenance_or_survive_lost_ownership"
+  ],
+  "P07-T02": [
+   "tests/p07/test_contextual_worker.py::test_context_version_change_before_publish_aborts_plan",
+   "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+   "tests/p07/test_memory.py::test_stale_data_hostile_documents_and_immutable_goal"
+  ],
+  "P07-T03": [
+   "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+   "tests/p07/test_memory.py::test_credentials_denied_before_storage_or_trace",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[access_token]",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[api_key]",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[github-token]",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[password]",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[x.secret]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[I forgot my password]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Never print a secret]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Rotate the access token]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\U0001f469\\u200d\\U0001f4bb writes the docs]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\u0645\\u06cc\\u200c\\u062e\\u0648\\u0627\\u0647\\u0645]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\u0915\\u094d\\u200d\\u0937]",
+   "tests/p07/test_memory_text.py::test_related_topic_is_allowed[language]",
+   "tests/p07/test_memory_text.py::test_related_topic_is_allowed[password_policy]",
+   "tests/p07/test_memory_text.py::test_related_topic_is_allowed[tokens]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[Bearer abc.def]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[\\u200d\\u200c]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\u200bb]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\u202eb]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\u2066b]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\x00b]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\x1bb]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[gh\\u200cp_abcdefghij]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[my api_key = abc]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[pass\\u200dword: hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[password: hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[sk-abcdefghijkl]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[token=abc]",
+   "tests/p07/test_object_store.py::test_p07_t03_scoped_sessions_and_no_anonymous_access"
+  ],
+  "P07-T04": [
+   "tests/p07/test_source_read.py::test_p07_t04_closed_fixture_tree_and_pins",
+   "tests/p07/test_source_read.py::test_p07_t04_owner_source_tree_blob_and_pr"
+  ],
+  "P07-T05": [
+   "tests/p07/test_artifacts.py::test_p07_t05_acl_before_get_download_corruption_and_size",
+   "tests/p07/test_contextual_worker.py::test_failed_link_rolls_back_result_and_corrupt_input_blocks_review",
+   "tests/p07/test_final_artifact_readback.py::test_p05_approval_waits_for_exact_provenance_read_even_with_stale_executor",
+   "tests/p07/test_final_artifact_readback.py::test_p06_both_proofs_committed_but_corrupt_reviewer_patch_prevents_completion"
+  ],
+  "P07-T06": [
+   "tests/p07/test_artifacts.py::test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume",
+   "tests/p07/test_artifacts.py::test_retention_preview_is_bounded_scoped_repeatable_and_read_only",
+   "tests/p07/test_cleanup_failures.py::test_cleanup_continues_past_failures_and_reports_them",
+   "tests/p07/test_memory.py::test_owner_can_erase_older_revision_after_current_retention_elapsed",
+   "tests/p07/test_memory.py::test_retention_scoped_erasure_and_audit",
+   "tests/security/test_expired_text_cleanup.py::test_a_failed_sweep_is_reported_without_text",
+   "tests/security/test_expired_text_cleanup.py::test_batches_are_bounded_and_skip_rows_in_use",
+   "tests/security/test_expired_text_cleanup.py::test_command_line_check_and_once",
+   "tests/security/test_expired_text_cleanup.py::test_conversation_text_without_a_deadline_is_untouched",
+   "tests/security/test_expired_text_cleanup.py::test_conversations_are_erased_only_on_request",
+   "tests/security/test_expired_text_cleanup.py::test_expired_text_is_erased_once_and_provenance_is_kept",
+   "tests/security/test_expired_text_cleanup.py::test_local_migration_provisions_the_optional_login",
+   "tests/security/test_expired_text_cleanup.py::test_role_can_only_execute_its_function",
+   "tests/security/test_expired_text_cleanup.py::test_text_added_after_an_erasure_can_be_erased_again",
+   "tests/security/test_expired_text_cleanup.py::test_text_in_use_is_reported_as_remaining_not_as_erased",
+   "tests/security/test_expired_text_cleanup.py::test_worker_backs_off_and_stops"
+  ],
+  "P07-T07": [
+   "tests/p07/test_source_read.py::test_p07_t07_hostile_issue_acceptance_then_distinct_owner_commit",
+   "tests/p07/test_source_read.py::test_p07_t07_issue_pagination_and_denied_mutations",
+   "tests/p07/test_source_read.py::test_p07_t07_worker_verifies_scope_and_revisions"
+  ],
+  "P07-T08": [
+   "tests/p07/test_artifacts.py::test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold",
+   "tests/p07/test_contextual_worker.py::test_failed_link_rolls_back_result_and_corrupt_input_blocks_review",
+   "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+   "tests/p07/test_final_artifact_readback.py::test_p05_approval_waits_for_exact_provenance_read_even_with_stale_executor",
+   "tests/p07/test_final_artifact_readback.py::test_p06_both_proofs_committed_but_corrupt_reviewer_patch_prevents_completion",
+   "tests/security/test_p07_storage_grants.py::test_fresh_owners_migration_and_audit_types",
+   "tests/security/test_p07_storage_grants.py::test_no_effect_retry_requires_reopened_owner_wait_only_for_p07[False]",
+   "tests/security/test_p07_storage_grants.py::test_no_effect_retry_requires_reopened_owner_wait_only_for_p07[True]",
+   "tests/security/test_p07_storage_grants.py::test_service_boundary_and_immutable_columns",
+   "tests/security/test_p07_storage_grants.py::test_upgrade_preserves_history_and_checks_exact_action_chain"
+  ],
+  "P07-T09": [
+   "tests/p07/test_contextual_worker.py::test_restart_cannot_downgrade_before_first_artifact",
+   "tests/p07/test_contextual_worker.py::test_trusted_runtime_verified_patch_roundtrip",
+   "tests/p07/test_object_store.py::test_p07_t03_scoped_sessions_and_no_anonymous_access",
+   "tests/p07/test_object_store.py::test_p07_t09_authenticated_ciphertext_and_immutable_put",
+   "tests/p07/test_object_store.py::test_p07_t09_no_downgrade_or_silent_key_substitution",
+   "tests/p07/test_object_store.py::test_p07_t09_reader_only_view_over_tls",
+   "tests/p07/test_object_store.py::test_p07_t09_restore_ciphertext_and_versioned_keys_in_fresh_store",
+   "tests/p07/test_object_store.py::test_p07_t09_tls_san_mismatch_denied_before_credentials"
+  ],
+  "P07-T10": [
+   "tests/p07/test_contextual_worker.py::test_context_version_change_before_publish_aborts_plan",
+   "tests/p07/test_contextual_worker.py::test_only_owner_reaffirming_same_draft_can_release_conflict[False]",
+   "tests/p07/test_contextual_worker.py::test_only_owner_reaffirming_same_draft_can_release_conflict[True]",
+   "tests/p07/test_memory.py::test_conflict_does_not_promote_text_or_hide_under_budget"
+  ],
+  "P07-T11": [
+   "tests/p07/test_artifacts.py::test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume",
+   "tests/p07/test_artifacts.py::test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold",
+   "tests/p07/test_artifacts.py::test_p07_t11_catalog_exact_digest_and_scope",
+   "tests/security/test_p07_storage_grants.py::test_retention_serializes_against_concurrent_audit_hold"
+  ],
+  "P08-T01": [
+   "tests/p08/test_executor.py::test_lost_branch_and_pr_replies_two_workers_exact_read_only",
+   "tests/p08/test_git_provider.py::test_p08_import_and_environment_boundaries",
+   "tests/p08/test_git_provider.py::test_p08_read_only_verifier_and_executor_only_inserts",
+   "tests/p08/test_git_provider.py::test_p08_wrong_bindings_never_open_provider",
+   "tests/p08/test_github_approvals.py::test_p08_t01_unapproved_or_disabled_action_never_calls_adapter",
+   "tests/p08/test_github_policy.py::test_p08_t01_canonical_git_vectors_are_disjoint",
+   "tests/p08/test_github_policy.py::test_p08_t01_t04_exact_manifest_authority[github.create_pull_request]",
+   "tests/p08/test_github_policy.py::test_p08_t01_t04_exact_manifest_authority[github.publish_branch]",
+   "tests/security/test_p08_schema.py::test_no_privilege_leak_or_implicit_runtime_proof"
+  ],
+  "P08-T02": [
+   "tests/p08/test_git_provider.py::test_p08_exact_readback_after_lost_acks_and_concurrent_duplicates",
+   "tests/p08/test_git_provider.py::test_p08_sealed_git_object_graph",
+   "tests/p08/test_github_workflow.py::test_two_exact_grants_and_recovered_receipts"
+  ],
+  "P08-T03": [
+   "tests/p08/test_executor.py::test_lost_branch_and_pr_replies_two_workers_exact_read_only",
+   "tests/p08/test_git_provider.py::test_p08_exact_readback_after_lost_acks_and_concurrent_duplicates",
+   "tests/p08/test_github_workflow.py::test_two_exact_grants_and_recovered_receipts"
+  ],
+  "P08-T04": [
+   "tests/p08/test_executor.py::test_preexisting_foreign_branch_is_never_repointed",
+   "tests/p08/test_git_provider.py::test_p08_base_or_head_drift_and_ambiguous_pr",
+   "tests/p08/test_github_approvals.py::test_p08_t04_approved_pr_expires_before_dispatch",
+   "tests/p08/test_github_approvals.py::test_p08_t04_pr_has_distinct_approval_and_invalidates_changed_text",
+   "tests/p08/test_github_policy.py::test_p08_t01_t04_exact_manifest_authority[github.create_pull_request]",
+   "tests/p08/test_github_policy.py::test_p08_t01_t04_exact_manifest_authority[github.publish_branch]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[cancel]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[decline]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[moved]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[revoke]"
+  ],
+  "P08-T05": [
+   "tests/p08/test_git_provider.py::test_p08_base_or_head_drift_and_ambiguous_pr",
+   "tests/p08/test_git_provider.py::test_p08_sealed_git_object_graph",
+   "tests/p08/test_verification.py::test_p08_t05_fenced_success_is_not_enough_if_current_target_changed[branch]",
+   "tests/p08/test_verification.py::test_p08_t05_fenced_success_is_not_enough_if_current_target_changed[pr_text]",
+   "tests/p08/test_verification.py::test_p08_t05_independent_check_rejects_bad_attempt_before_any_write[failing_replay]",
+   "tests/p08/test_verification.py::test_p08_t05_independent_check_rejects_bad_attempt_before_any_write[inaccurate_reviewer]",
+   "tests/security/test_p08_schema.py::test_private_proof_fails_closed_on_storage_or_attempt_drift"
+  ],
+  "P08-T07": [
+   "tests/p08/test_executor.py::test_two_goals_claim_same_physical_target_conflict_quarantined[github.create_pull_request]",
+   "tests/p08/test_executor.py::test_two_goals_claim_same_physical_target_conflict_quarantined[github.publish_branch]",
+   "tests/p08/test_git_provider.py::test_p08_same_target_cannot_be_taken_over_and_missing_is_not_proof"
+  ],
+  "P08-T08": [
+   "tests/p08/test_executor.py::test_base_drift_forces_new_revision_and_exact_approval",
+   "tests/p08/test_git_provider.py::test_p08_base_or_head_drift_and_ambiguous_pr",
+   "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[False]",
+   "tests/p08/test_github_workflow.py::test_changed_base_replans_and_forbids_the_old_approval[True]",
+   "tests/p08/test_github_workflow.py::test_changed_context_invalidates_grant_before_release"
+  ],
+  "P08-T09": [
+   "tests/p08/test_verification.py::test_p08_t09_lost_attempt_then_exact_retry_one_outcome_and_receipts",
+   "tests/p08/test_verification.py::test_p08_t09_manifest_replan_preserves_proof_without_new_trial",
+   "tests/p08/test_verification.py::test_p08_t09_sql_refuses_premature_and_unproved_outcomes",
+   "tests/security/test_p08_schema.py::test_fresh_migration_owners_and_audit_union",
+   "tests/security/test_p08_schema.py::test_preserves_prior_approval_and_no_implicit_github_upgrade"
+  ],
+  "P08-T10": [
+   "tests/p08/test_git_provider.py::test_p08_import_and_environment_boundaries",
+   "tests/p08/test_git_provider.py::test_p08_wrong_bindings_never_open_provider",
+   "tests/p08/test_github_policy.py::test_p08_t10_hostile_issue_cannot_authorize_publication",
+   "tests/p08/test_github_policy.py::test_p08_t10_issue_proposal_cannot_become_an_action"
+  ],
+  "P08-T11": [
+   "tests/p08/test_git_provider.py::test_p08_same_target_cannot_be_taken_over_and_missing_is_not_proof",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[cancel]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[decline]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[moved]",
+   "tests/p08/test_github_workflow.py::test_branch_is_never_rolled_back[revoke]",
+   "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[commit_then_timeout-PARTIAL]",
+   "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[unknown-REQUIRES_REVIEW]"
+  ],
+  "P09-T01": [
+   "tests/p09/test_operational_learning.py::test_rollback_both_after_first_event_and_redeliver_exact_attempt"
+  ],
+  "P09-T02": [
+   "tests/p09/test_failure_evidence.py::test_a_claimed_failure_alone_is_never_a_sample",
+   "tests/p09/test_failure_evidence.py::test_a_failing_report_never_passes_the_success_checks",
+   "tests/p09/test_failure_evidence.py::test_a_seal_is_bound_to_one_dispatch",
+   "tests/p09/test_failure_evidence.py::test_anything_else_is_an_excluded_diagnostic[changes0]",
+   "tests/p09/test_failure_evidence.py::test_anything_else_is_an_excluded_diagnostic[changes1]",
+   "tests/p09/test_failure_evidence.py::test_anything_else_is_an_excluded_diagnostic[changes2]",
+   "tests/p09/test_failure_evidence.py::test_anything_else_is_an_excluded_diagnostic[changes3]",
+   "tests/p09/test_failure_evidence.py::test_anything_else_is_an_excluded_diagnostic[changes4]",
+   "tests/p09/test_failure_evidence.py::test_confirmed_failure_is_saved_and_labelled_once",
+   "tests/p09/test_failure_evidence.py::test_failing_container_output_reaches_the_learner_through_the_real_path",
+   "tests/p09/test_failure_evidence.py::test_fixed_wrong_change_runs_the_pinned_test_and_fails_it[False]",
+   "tests/p09/test_failure_evidence.py::test_fixed_wrong_change_runs_the_pinned_test_and_fails_it[True]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes0]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes10]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes1]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes2]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes3]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes4]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes5]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes6]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes7]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes8]",
+   "tests/p09/test_failure_evidence.py::test_launcher_refuses_any_other_failing_output[changes9]",
+   "tests/p09/test_failure_evidence.py::test_only_host_composition_selects_the_wrong_change",
+   "tests/p09/test_failure_evidence.py::test_unsealed_receipts_and_direct_labels_are_refused",
+   "tests/p09/test_ingestion.py::test_p09_t02_learner_sql_rolls_back_before_commit",
+   "tests/p09/test_learning_delivery.py::test_offline_learner_restarts_retries_lost_responses_and_replays_same_state"
+  ],
+  "P09-T03": [
+   "tests/p09/test_ingestion.py::test_p09_t03_invalid_order_in_real_poll_preserves_prefix",
+   "tests/p09/test_ingestion.py::test_p09_t03_learner_gap_and_collision[event_id]",
+   "tests/p09/test_ingestion.py::test_p09_t03_learner_gap_and_collision[seq]",
+   "tests/p09/test_ingestion.py::test_p09_t03_learner_load_1000",
+   "tests/p09/test_learner_streams.py::test_rewritten_history_is_quarantined_without_touching_applied_state"
+  ],
+  "P09-T04": [
+   "tests/p09/test_experience_contract.py::test_bad_envelopes_are_not_silently_accepted",
+   "tests/p09/test_experience_contract.py::test_canonical_wire_documents_follow_the_pinned_schemas",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits0]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits10]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits11]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits1]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits2]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits3]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits4]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits5]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits6]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits7]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits8]",
+   "tests/p09/test_experience_contract.py::test_scrub_rejects_invalid_values_without_sensitive_error[edits9]",
+   "tests/p09/test_experience_contract.py::test_strict_json_preserves_finite_wire_numbers_and_text",
+   "tests/p09/test_experience_contract.py::test_strict_json_rejects_nonfinite_numbers_before_schema_validation[-1e309]",
+   "tests/p09/test_experience_contract.py::test_strict_json_rejects_nonfinite_numbers_before_schema_validation[-Infinity]",
+   "tests/p09/test_experience_contract.py::test_strict_json_rejects_nonfinite_numbers_before_schema_validation[1e309]",
+   "tests/p09/test_experience_contract.py::test_strict_json_rejects_nonfinite_numbers_before_schema_validation[Infinity]",
+   "tests/p09/test_experience_contract.py::test_strict_json_rejects_nonfinite_numbers_before_schema_validation[NaN]",
+   "tests/p09/test_ingestion.py::test_p09_t04_privacy_and_unknown_version[change_fields0]",
+   "tests/p09/test_ingestion.py::test_p09_t04_privacy_and_unknown_version[change_fields1]",
+   "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion"
+  ],
+  "P09-T05": [
+   "tests/p09/test_archive.py::test_review_authority_revision_and_tombstone",
+   "tests/p09/test_ingestion.py::test_p09_t05_t11_correction_tombstone_and_no_resurrection"
+  ],
+  "P09-T06": [
+   "tests/p09/test_learner_streams.py::test_failed_stream_backs_off_alone_and_recovers",
+   "tests/p09/test_learning_delivery.py::test_offline_learner_restarts_retries_lost_responses_and_replays_same_state"
+  ],
+  "P09-T07": [
+   "tests/p09/test_deployment_shape.py::test_p09_learner_compose_has_distinct_image_network_and_credentials",
+   "tests/p09/test_ingestion.py::test_p09_t07_client_fixed_route_and_exact_hmac",
+   "tests/p09/test_learning_delivery.py::test_learner_transport_and_databases_cannot_change_operational_state",
+   "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment"
+  ],
+  "P09-T08": [
+   "tests/p09/test_feed_boundary.py::test_feed_authenticates_exact_response_nonce_status_and_bytes",
+   "tests/p09/test_feed_boundary.py::test_feed_rejects_unauthenticated_ambiguous_and_out_of_scope_requests",
+   "tests/p09/test_feed_boundary.py::test_feed_validation_rolls_back_unsendable_page_and_shaped_ack",
+   "tests/p09/test_learning_delivery.py::test_feed_pages_only_authorized_contiguous_events_and_narrow_exact_ack",
+   "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment"
+  ],
+  "P09-T09": [
+   "tests/p09/test_feed_boundary.py::test_ack_body_is_bounded_and_scope_is_not_set_by_caller",
+   "tests/p09/test_learning_delivery.py::test_feed_pages_only_authorized_contiguous_events_and_narrow_exact_ack",
+   "tests/p09/test_learning_operator.py::test_enrollment_is_dry_by_default_audited_and_serves_a_real_failure",
+   "tests/p09/test_learning_operator.py::test_held_event_is_reprojected_not_edited",
+   "tests/p09/test_learning_operator.py::test_operator_roles_are_separate_and_hold_no_tables",
+   "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment"
+  ],
+  "P09-T10": [
+   "tests/p09/test_operational_learning.py::test_reused_manifest_and_forged_success_never_become_learning_trials",
+   "tests/p09/test_operational_learning.py::test_rollback_both_after_first_event_and_redeliver_exact_attempt"
+  ],
+  "P09-T11": [
+   "tests/p09/test_archive.py::test_review_authority_revision_and_tombstone",
+   "tests/p09/test_ingestion.py::test_p09_t05_t11_correction_tombstone_and_no_resurrection"
+  ],
+  "P09-T12": [
+   "tests/p09/test_archive.py::test_authenticated_encrypted_checkpoint_and_tail_replay",
+   "tests/p11/test_learner_poll_report.py::test_poll_status_distinguishes_idle_progress_checkpoint_and_durable_quarantine"
+  ],
+  "P09-T13": [
+   "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion",
+   "tests/p09/test_operational_learning.py::test_rollback_both_after_first_event_and_redeliver_exact_attempt",
+   "tests/p10/test_internal_tls.py::test_private_client_tls_verifies_trust_hostname_and_wire_signatures"
+  ],
+  "P10-T01": [
+   "tests/p10/test_beta_ranker.py::test_p10_t01_extreme_legal_counts_and_invalid_inputs",
+   "tests/p10/test_beta_ranker.py::test_p10_t01_posterior_matches_independent_beta_oracle[0-0-0.5-0.025-0.975]",
+   "tests/p10/test_beta_ranker.py::test_p10_t01_posterior_matches_independent_beta_oracle[11-20-0.5454545454545454-0.3402063092802745-0.7428693735935927]",
+   "tests/p10/test_beta_ranker.py::test_p10_t01_posterior_matches_independent_beta_oracle[18-20-0.8636363636363636-0.6962255930860759-0.9695110323784843]",
+   "tests/p10/test_beta_ranker.py::test_p10_t01_toy_ranking_with_exact_scope_context_and_version"
+  ],
+  "P10-T02": [
+   "tests/p10/test_statistics.py::test_p10_t02_never_collapses_other_context_dimensions",
+   "tests/p10/test_statistics.py::test_p10_t02_revision_moves_exact_bin_atomically",
+   "tests/p10/test_statistics.py::test_p10_t02_upgrades_p09_effective_contributions_only"
+  ],
+  "P10-T03": [
+   "tests/p10/test_snapshots.py::test_p10_corrupt_model_never_publishes",
+   "tests/p10/test_snapshots.py::test_p10_snapshot_replay_rollback_and_correction_fence"
+  ],
+  "P10-T04": [
+   "tests/p10/test_beta_ranker.py::test_p10_t01_toy_ranking_with_exact_scope_context_and_version",
+   "tests/p10/test_beta_ranker.py::test_p10_t04_underpowered_stale_unknown_incompatible_or_overlapping"
+  ],
+  "P10-T05": [
+   "tests/p10/test_shadow_limits.py::test_five_lost_leases_end_one_diagnostic_and_free_the_next",
+   "tests/p10/test_shadow_worker.py::test_worker_enforces_deadline_breaker_and_invalid_advice_never_stored",
+   "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
+  ],
+  "P10-T06": [
+   "tests/p10/test_internal_tls.py::test_bad_internal_ca_setting_fails_closed",
+   "tests/p10/test_internal_tls.py::test_private_client_tls_verifies_trust_hostname_and_wire_signatures",
+   "tests/p10/test_shadow_capture.py::test_shadow_metadata_precedes_selection_and_does_not_change_plan",
+   "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
+  ],
+  "P10-T07": [
+   "tests/p10/test_advice_api.py::test_advice_app_rejects_unscoped_authority_unbounded_and_ambiguous_input",
+   "tests/p10/test_advice_api.py::test_p10_t07_real_read_only_advice_projection_is_scoped",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[drip]",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[hostile-fields]",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[tampered-time]",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[valid]",
+   "tests/p10/test_shadow_capture.py::test_shadow_compose_keeps_advice_off_workflow_network",
+   "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot"
+  ],
+  "P10-T08": [
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[drip]",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[hostile-fields]",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[tampered-time]",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[valid]",
+   "tests/p10/test_beta_ranker.py::test_p10_t08_semantic_advice_rejects_invalid_or_unrequested_content",
+   "tests/p10/test_shadow_limits.py::test_clock_skew_is_tolerated_only_slightly[future]",
+   "tests/p10/test_shadow_limits.py::test_clock_skew_is_tolerated_only_slightly[within-2s]",
+   "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot",
+   "tests/p10/test_shadow_worker.py::test_worker_enforces_deadline_breaker_and_invalid_advice_never_stored"
+  ],
+  "P10-T09": [
+   "tests/p10/test_shadow_capture.py::test_capture_enqueues_without_accessing_a_database_even_when_full",
+   "tests/p10/test_shadow_limits.py::test_producer_reports_changed_totals_without_identities",
+   "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot",
+   "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
+  ],
+  "P10-T10": [
+   "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot",
+   "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
+  ],
+  "P10-T11": [
+   "tests/p10/test_statistics.py::test_p10_t11_tombstone_replay_no_returned_trial"
+  ],
+  "P11-T01": [
+   "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff",
+   "tests/p11/test_dataset.py::test_frozen_grouped_split_and_stable_seal",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[bad_label]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[dup_id]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[future_watermark]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[group]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[private_fields]",
+   "tests/p11/test_evaluation_timeline.py::test_real_learner_correction_does_not_rewrite_historical_cutoffs"
+  ],
+  "P11-T02": [
+   "tests/p11/test_evaluation_cli.py::test_canonical_report_ignores_callers_decimal_context[1]",
+   "tests/p11/test_evaluation_cli.py::test_canonical_report_ignores_callers_decimal_context[2]",
+   "tests/p11/test_evaluation_cli.py::test_log_loss_interval_keeps_precision_at_release_screen_boundary",
+   "tests/p11/test_evaluation_cli.py::test_p11_report_cli_matches_frozen_artifacts_and_requires_parent",
+   "tests/p11/test_evaluator.py::test_p11_t02_frozen_fixture_baselines_and_matched_coverage",
+   "tests/p11/test_evaluator.py::test_p11_t02_no_candidate_metric_when_evidence_insufficient",
+   "tests/p11/test_release_lineage.py::test_reviewed_policy_file_must_equal_the_installed_thresholds"
+  ],
+  "P11-T03": [
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[bad_label]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[dup_id]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[future_watermark]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[group]",
+   "tests/p11/test_dataset.py::test_invalid_dataset_has_no_evaluation_candidate[private_fields]",
+   "tests/p11/test_drift.py::test_in_scope_label_poisoning_and_population_shift_deny_shadow_release"
+  ],
+  "P11-T04": [
+   "tests/p11/test_registry.py::test_p11_bad_candidate_cannot_displace_reviewed_release_and_rollback",
+   "tests/p11/test_release_lineage.py::test_dataset_that_does_not_rebuild_the_model_is_refused[label]",
+   "tests/p11/test_release_lineage.py::test_dataset_that_does_not_rebuild_the_model_is_refused[watermark]",
+   "tests/p11/test_release_lineage.py::test_review_command_is_dry_until_applied",
+   "tests/p11/test_shadow_freshness.py::test_freshness_cli_is_explicit_scoped_and_read_only"
+  ],
+  "P11-T05": [
+   "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
+   "tests/p11/test_trust_lock.py::test_private_advice_wire_cannot_promote_or_request_unauthorized_strategy",
+   "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L0 ]",
+   "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L1]",
+   "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L2]",
+   "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[L3]",
+   "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[]",
+   "tests/p11/test_trust_lock.py::test_startup_rejects_anything_but_exact_l0[l0]"
+  ],
+  "P11-T06": [
+   "tests/p11/test_dataset.py::test_frozen_grouped_split_and_stable_seal",
+   "tests/p11/test_dataset.py::test_reviewed_revision_is_append_only_and_never_backdates_training",
+   "tests/p11/test_evaluation_cli.py::test_p11_report_cli_matches_frozen_artifacts_and_requires_parent",
+   "tests/p11/test_evaluator.py::test_p11_t06_repeat_report_bytes_but_not_across_reviewed_correction"
+  ],
+  "P11-T07": [
+   "tests/p11/test_dataset.py::test_reviewed_revision_is_append_only_and_never_backdates_training",
+   "tests/p11/test_evaluation_timeline.py::test_real_learner_correction_does_not_rewrite_historical_cutoffs"
+  ],
+  "P11-T08": [
+   "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
+  ],
+  "P11-T09": [
+   "tests/p11/test_drift.py::test_in_scope_label_poisoning_and_population_shift_deny_shadow_release",
+   "tests/p11/test_drift.py::test_version_drift_stale_cutoff_and_forged_report_fail_closed",
+   "tests/p11/test_registry.py::test_p11_rejects_incompatible_strategy_and_unlinked_parent"
+  ],
+  "P12-T01": [
+   "tests/p12/test_current_openapi.py::test_current_fixture_openapi_describes_draft_retry",
+   "tests/p12/test_current_openapi.py::test_current_goal_options_contract_is_scoped_and_describes_errors",
+   "tests/p12/test_owner_console_e2e.py::test_web_direct_draft_conflict_session_and_open_notification",
+   "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "P12-T02": [
+   "tests/p12/test_console_api.py::test_timeline_audit_and_learning_alias_show_only_owner_goal",
+   "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility",
+   "tests/p12/test_owner_console_e2e.py::test_web_protected_exact_approval_reconnect_and_partial"
+  ],
+  "P12-T03": [
+   "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval"
+  ],
+  "P12-T04": [
+   "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval",
+   "tests/p12/test_owner_console_e2e.py::test_web_protected_exact_approval_reconnect_and_partial"
+  ],
+  "P12-T05": [
+   "tests/p12/test_owner_console_e2e.py::test_web_protected_exact_approval_reconnect_and_partial"
+  ],
+  "P12-T06": [
+   "tests/p12/test_notifications.py::test_notification_committed_receipt_wins_lost_ack_without_an_extra_attempt",
+   "tests/p12/test_notifications.py::test_notification_lost_ack_restart_and_bounded_offline_notice",
+   "tests/p12/test_notifications.py::test_notifier_still_refuses_to_settle_a_send_without_a_receipt"
+  ],
+  "P12-T07": [
+   "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval",
+   "tests/p12/test_notification_recovery.py::test_retries_are_spread_over_minutes",
+   "tests/p12/test_notification_recovery.py::test_second_approval_gets_its_own_alert_once",
+   "tests/p12/test_owner_console_e2e.py::test_web_direct_draft_conflict_session_and_open_notification",
+   "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "P12-T08": [
+   "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "P12-T09": [
+   "tests/p12/test_notification_schema.py::test_atomic_notification_capture_reader_role_and_stale_registration",
+   "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "P12-T10": [
+   "tests/p12/test_notifications.py::test_progress_flood_and_slow_completion_cannot_starve_question"
+  ],
+  "P12-T11": [
+   "tests/p12/test_notification_schema.py::test_atomic_notification_capture_reader_role_and_stale_registration",
+   "tests/p12/test_notifications.py::test_owner_notification_scope_stale_channel_and_read_reconnect"
+  ],
+  "P12-T12": [
+   "tests/p12/test_console_api.py::test_notification_read_ack_is_scoped_stable_and_cannot_authorize",
+   "tests/p12/test_notification_schema.py::test_atomic_notification_capture_reader_role_and_stale_registration",
+   "tests/p12/test_notifications.py::test_owner_notification_scope_stale_channel_and_read_reconnect",
+   "tests/p12/test_owner_console_e2e.py::test_web_direct_draft_conflict_session_and_open_notification",
+   "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
+  ],
+  "P13-T01": [
+   "tests/p13/test_scan_attestation.py::test_distinct_install_pins_bind_to_named_services",
+   "tests/p13/test_scan_attestation.py::test_release_bound_to_fresh_complete_dependency_and_image_scan",
+   "tests/p13/test_scan_attestation.py::test_version_two_scan_requires_exact_sources_and_all_four_images",
+   "tests/p13/test_security_boundaries.py::test_current_head_roles_have_exact_narrow_public_ports",
+   "tests/p13/test_tls_edge.py::test_reference_tls_edge_accepts_only_scoped_bearer_and_pinned_ca"
+  ],
+  "P13-T02": [
+   "tests/p13/test_fleet_recovery_metrics.py::test_every_alert_has_a_runbook_section_and_known_metric",
+   "tests/p13/test_fleet_recovery_metrics.py::test_failed_relay_and_unenrolled_streams_are_projected",
+   "tests/p13/test_observability.py::test_fleet_dashboard_has_fixed_local_sources_private_overlays_and_actions",
+   "tests/p13/test_observability.py::test_fleet_db_projection_is_limited_and_truthful",
+   "tests/p13/test_observability.py::test_local_gateway_sdk_window_never_uses_inbound_trace_or_untyped_labels",
+   "tests/p13/test_observability.py::test_monitor_exposition_rejects_payload_labels_duplicates_and_unbounded_values",
+   "tests/p13/test_observability.py::test_real_gateway_otel_trace_matches_trusted_request_and_redacts"
+  ],
+  "P13-T03": [
+   "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+   "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
+   "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[commit_then_timeout-PARTIAL]",
+   "tests/p08/test_github_workflow.py::test_cancel_during_uncertainty_only_reconciles[unknown-REQUIRES_REVIEW]",
+   "tests/p09/test_learning_delivery.py::test_offline_learner_restarts_retries_lost_responses_and_replays_same_state",
+   "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
+   "tests/p13/test_budget_failure_contract.py::test_cancelled_model_call_releases_capacity_without_refunding_unknown_cost",
+   "tests/p13/test_budget_failure_contract.py::test_expired_reservation_cannot_return_late_provider_output[already_reclaimed]",
+   "tests/p13/test_budget_failure_contract.py::test_expired_reservation_cannot_return_late_provider_output[expired]",
+   "tests/p13/test_budget_failure_contract.py::test_model_does_not_dispatch_after_budget_admission_outlives_deadline",
+   "tests/p13/test_budget_failure_contract.py::test_model_rejects_late_output_when_adapter_suppresses_cancellation",
+   "tests/p13/test_budget_failure_contract.py::test_rolled_back_settlement_reclaims_capacity_without_replaying_or_refunding",
+   "tests/p13/test_budget_failure_contract.py::test_timeout_never_uses_equivalent_fallback_if_unknown_bill_exhausts_the_scope",
+   "tests/p13/test_pilot_dependency_outages.py::test_owned_postgres_outage_is_bounded_and_reopens_same_authoritative_goal",
+   "tests/p13/test_pilot_dependency_outages.py::test_private_tls_blob_process_unavailable_never_returns_unverified_bytes",
+   "tests/p13/test_process_chaos.py::test_api_process_kill_after_goal_commit_does_not_duplicate_work",
+   "tests/p13/test_process_chaos.py::test_executor_process_kill_never_redispatches_sealed_action[after-effect]",
+   "tests/p13/test_process_chaos.py::test_executor_process_kill_never_redispatches_sealed_action[before-effect]"
+  ],
+  "P13-T04": [
+   "tests/p13/test_goal_admission_index.py::test_admission_index_upgrade_uses_active_history_only",
+   "tests/p13/test_load.py::test_p13_t04_model_reservation_cost_and_concurrency_backpressure",
+   "tests/p13/test_load.py::test_p13_t04_real_docker_sandbox_cap_and_cleanup",
+   "tests/p13/test_load.py::test_p13_t04_real_http_concurrency_and_explicit_rate_fence",
+   "tests/p13/test_load.py::test_p13_t04_temporal_pressure_admission_cap_and_exact_retry"
+  ],
+  "P13-T05": [
+   "tests/p13/test_recovery.py::test_p13_coordinated_clean_recovery"
+  ],
+  "P13-T06": [
+   "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+   "tests/p13/test_credential_upgrade.py::test_cleanup_service_is_hardened_and_holds_only_its_own_credential",
+   "tests/p13/test_credential_upgrade.py::test_existing_installation_gains_only_the_new_role_password",
+   "tests/p13/test_credential_upgrade.py::test_upgrade_never_hides_a_missing_original_key",
+   "tests/p13/test_release_evidence.py::test_diagnostic_cli_cannot_overwrite_prepared_bundle_or_follow_gate_symlink",
+   "tests/p13/test_release_evidence.py::test_p13_t06_signed_fixture_has_no_release_authority",
+   "tests/p13/test_release_evidence.py::test_release_prep_inputs_copy_exact_report_and_refuse_changed_or_reused_bundle",
+   "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[blank]",
+   "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[duplicate]",
+   "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[empty]",
+   "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[export]",
+   "tests/p13/test_signal_desk_launcher.py::test_damaged_credentials_are_never_replaced_for_retained_volumes[missing]",
+   "tests/p13/test_signal_desk_launcher.py::test_empty_project_repairs_missing_keys_without_touching_unrelated_settings",
+   "tests/p13/test_signal_desk_launcher.py::test_launcher_retains_one_private_project_and_blocks_remote_context",
+   "tests/p13/test_signal_desk_launcher.py::test_missing_credentials_require_a_verified_empty_project",
+   "tests/p13/test_signal_desk_launcher.py::test_readiness_can_require_named_checks_without_changing_default",
+   "tests/p13/test_signal_desk_launcher.py::test_readiness_cli_is_scoped_read_only_and_never_passes_through_docker_output",
+   "tests/p13/test_signal_desk_launcher.py::test_readiness_separates_observed_liveness_from_missing_and_unchecked_capabilities",
+   "tests/test_foundation.py::test_p13_t06_fresh_pinned_images_and_nondestructive_recreate"
+  ],
+  "P13-T07": [
+   "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app"
+  ],
+  "P13-T08": [
+   "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app",
+   "tests/p13/test_security_boundaries.py::test_all_compose_profiles_keep_loopback_and_private_credentials",
+   "tests/p13/test_security_boundaries.py::test_current_head_roles_have_exact_narrow_public_ports",
+   "tests/p13/test_tls_edge.py::test_reference_tls_edge_accepts_only_scoped_bearer_and_pinned_ca"
+  ],
+  "P13-T09": [
+   "tests/p13/test_recovery.py::test_p13_coordinated_clean_recovery"
+  ],
+  "P13-T10": [
+   "tests/p13/test_recovery.py::test_p13_coordinated_clean_recovery"
+  ],
+  "P13-T11": [
+   "tests/p13/test_load.py::test_p13_t04_temporal_pressure_admission_cap_and_exact_retry",
+   "tests/p13/test_pressure_safety.py::test_p13_t11_exact_fenced_targets_at_pressure",
+   "tests/p13/test_pressure_safety.py::test_p13_t11_p0_while_progress_coalesces_and_p1_waits"
+  ],
+  "P13-T12": [
+   "tests/p13/test_release_evidence.py::test_gate_records_real_switches_and_release_needs_clean_commit",
+   "tests/p13/test_release_evidence.py::test_p13_t12_prior_real_gates_and_source_traceability",
+   "tests/p13/test_release_evidence.py::test_p13_t12_seal_rejects_missing_skipped_mixed_and_stale_evidence",
+   "tests/p13/test_release_evidence.py::test_pinned_gate_tests_are_current_and_a_missing_one_blocks"
+  ]
+ },
+ "version": 1
+}

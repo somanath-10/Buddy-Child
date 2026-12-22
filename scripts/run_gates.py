@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from contextlib import redirect_stdout
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -20,6 +21,7 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_FAMILIES = ("edge", "foundation", "learner", "sandbox")
+PINNED_TESTS = ROOT / "traceability" / "gate-tests.json"
 MAX_SCAN_BYTES = 4 * 1024 * 1024
 
 
@@ -293,8 +295,13 @@ class GateResults:
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         self.reports[report.nodeid].append(report)
 
-    def summarize(self, gate: Gate, exit_code: int) -> dict[str, object]:
+    def summarize(
+        self, gate: Gate, exit_code: int, pinned: dict[str, list[str]] | None = None
+    ) -> dict[str, object]:
         ids = sorted(self.items[gate["id"]])
+        # A gate must run every test pinned for it, not merely any one marked test.
+        missing = [] if pinned is None else sorted(set(pinned.get(gate["id"], [])) - set(ids))
+        unpinned = pinned is not None and not pinned.get(gate["id"])
         reports = [report for node in ids for report in self.reports[node]]
         calls = [report for report in reports if report.when == "call"]
         passed = sum(report.passed and not hasattr(report, "wasxfail") for report in calls)
@@ -304,7 +311,7 @@ class GateResults:
             status = "NOT RUN"
         elif failed:
             status = "FAIL"
-        elif passed < len(ids) or skipped or exit_code not in (0, 1):
+        elif passed < len(ids) or skipped or exit_code not in (0, 1) or missing or unpinned:
             status = "BLOCKED"
         else:
             status = "PASS"
@@ -314,6 +321,7 @@ class GateResults:
             "mandatory": gate["mandatory"],
             "requirements": gate["requirements"],
             "test_nodeids": ids,
+            **({"missing_pinned_tests": missing} if pinned is not None else {}),
             "collected": len(ids),
             "executed": len(calls),
             "passed": passed,
@@ -327,18 +335,59 @@ class GateResults:
         }
 
 
+def read_pinned(path: Path = PINNED_TESTS) -> dict[str, list[str]]:
+    document = json.loads(path.read_text())
+    pinned = document.get("gates") if document.get("version") == 1 else None
+    if not isinstance(pinned, dict) or not all(
+        isinstance(nodes, list) and nodes == sorted(set(nodes)) and nodes
+        for nodes in pinned.values()
+    ):
+        raise ValueError("invalid pinned gate test list")
+    return pinned
+
+
+def pin(gates: dict[str, Gate], tests: Path, *, check: bool) -> int:
+    """Write (or check) the exact tests each checkpoint must run."""
+    plugin = GateResults(set(gates), list(gates.values()))
+    args = ["-q", "--collect-only", "-p", "no:cacheprovider", "-c", str(ROOT / "pyproject.toml")]
+    with open(os.devnull, "w") as quiet, redirect_stdout(quiet):
+        collected = int(pytest.main([*args, str(tests)], plugins=[plugin]))
+    if collected != 0:
+        print("Collection failed; nothing pinned.", file=sys.stderr)
+        return 2
+    current = {gate: sorted(nodes) for gate, nodes in sorted(plugin.items.items()) if nodes}
+    payload = json.dumps({"version": 1, "gates": current}, indent=1, sort_keys=True) + "\n"
+    if check:
+        stale = PINNED_TESTS.read_text() != payload
+        if stale:
+            print(
+                "traceability/gate-tests.json is stale; run: make pin-gate-tests", file=sys.stderr
+            )
+        return int(stale)
+    PINNED_TESTS.write_text(payload)
+    print(f"Pinned {sum(map(len, current.values()))} tests for {len(current)} checkpoints")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("gate", "phase", "regression"))
+    parser.add_argument("mode", choices=("gate", "phase", "regression", "pin"))
     parser.add_argument("value")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "evidence" / ".run")
     parser.add_argument("--tests", type=Path, default=ROOT / "tests")
     parser.add_argument("--release-report", type=Path)
+    parser.add_argument("--check", action="store_true", help="with pin: fail if stale")
     args = parser.parse_args(argv)
+    if args.mode == "pin":
+        if args.value != "all" or args.tests.resolve() != ROOT / "tests":
+            parser.error("pin takes 'all' and the repository test directory")
+        return pin(read_manifest(), args.tests, check=args.check)
     try:
         gates = read_manifest()
         selected = select(gates, args.mode, args.value)
-    except ValueError as error:
+        repository_tests = args.tests.resolve() == ROOT / "tests"
+        pinned = read_pinned() if repository_tests else None
+    except (OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 2
 
@@ -410,7 +459,7 @@ def main(argv: list[str] | None = None) -> int:
     run_context["command"] = [
         str(part).replace(str(ROOT) + "/", "") for part in run_context["command"]
     ]
-    results = [plugin.summarize(gate, pytest_exit) for gate in selected]
+    results = [plugin.summarize(gate, pytest_exit, pinned) for gate in selected]
     for result in results:
         if not same_source and result["status"] == "PASS":
             result["status"] = "BLOCKED"
