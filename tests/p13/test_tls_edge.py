@@ -33,6 +33,10 @@ def test_reference_tls_edge_accepts_only_scoped_bearer_and_pinned_ca(
     ca = _certs(credentials, "127.0.0.1")
     (credentials / "private.key").rename(credentials / "buddy_tls_key")
     (credentials / "public.crt").rename(credentials / "buddy_tls_certificate")
+    # The edge runs as an unprivileged user; this disposable key is readable inside the copy.
+    credentials.chmod(0o755)
+    for item in credentials.iterdir():
+        item.chmod(0o644)
     edge = run([*compose, "images", "-q", "edge"])
     assert edge
     run(
@@ -51,6 +55,7 @@ def test_reference_tls_edge_accepts_only_scoped_bearer_and_pinned_ca(
         ]
     )
     try:
+        run(["docker", "network", "connect", f"{project}_gateway", name])
         run(["docker", "cp", str(credentials), f"{name}:/run/"])
         run(
             [

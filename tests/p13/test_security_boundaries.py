@@ -182,8 +182,17 @@ def test_all_compose_profiles_keep_loopback_and_private_credentials(
         assert cfg.get("pid") != "host" and cfg.get("network_mode") != "host", name
         assert not cfg.get("devices"), name
         assert not any(vol.get("type") == "bind" for vol in cfg.get("volumes", [])), name
-    for segment in ("database", "workflow", "learning-wire", "learning-store", "shadow-wire"):
+    for segment in (
+        "gateway",
+        "database",
+        "workflow",
+        "learning-wire",
+        "learning-store",
+        "shadow-wire",
+    ):
         assert data["networks"][segment].get("internal") is True, segment
+    assert {name for name, cfg in services.items() if "ingress" in cfg["networks"]} == {"edge"}
+    assert set(services["api"]["networks"]) == {"gateway", "database"}
     assert set(services["notifier"]["networks"]) == {"database"}
     assert set(services["child-pull"]["networks"]) == {"learning-store", "learning-wire"}
     assert set(services["child-advice"]["networks"]) == {"learning-store", "shadow-wire"}
@@ -191,6 +200,12 @@ def test_all_compose_profiles_keep_loopback_and_private_credentials(
     for name in ("child-pull", "child-advice", "child-snapshot", "child-migrate", "child-db"):
         assert not any(key.startswith("BUDDY_DB_") for key in services[name].get("environment", {}))
     for name in (
+        "api",
+        "migrate",
+        "worker",
+        "relay",
+        "edge",
+        "child-migrate",
         "learning-feed",
         "child-pull",
         "child-advice",
@@ -202,6 +217,10 @@ def test_all_compose_profiles_keep_loopback_and_private_credentials(
         assert cfg.get("read_only") is True
         assert "ALL" in cfg.get("cap_drop", [])
         assert any(option.startswith("no-new-privileges") for option in cfg.get("security_opt", []))
+    for name, cfg in services.items():
+        assert "ALL" in cfg.get("cap_drop", []), name
+        assert any(option.startswith("no-new-privileges") for option in cfg.get("security_opt", []))
+        assert cfg.get("pids_limit") and cfg.get("mem_limit"), name
     assert all(
         cfg.get("environment", {}).get("BUDDY_NOTIFIER_FAKE_PASSWORD") is None
         for name, cfg in services.items()
@@ -210,3 +229,26 @@ def test_all_compose_profiles_keep_loopback_and_private_credentials(
     record_property("profiles_inspected_services", len(services))
     record_property("published_containers", 1)
     record_property("learner_direct_operational_networks", 0)
+
+
+@pytest.mark.gate("P13-T08")
+@pytest.mark.security
+@pytest.mark.unit
+def test_compose_source_hardens_every_service_without_docker():
+    # A text check of compose.yml that runs without Docker; the config test above is authoritative.
+    import re
+
+    text = (ROOT / "infrastructure/compose/compose.yml").read_text()
+    anchor = text.split("x-workflow-process: &workflow-process\n", 1)[1].split("\n\n", 1)[0]
+    body = text.split("\nservices:\n", 1)[1].split("\nvolumes:\n", 1)[0]
+    blocks = re.split(r"\n  (?=[a-z][a-z0-9-]*:\n)", "\n" + body)
+    services = {block.split(":", 1)[0].strip(): block for block in blocks if block.strip()}
+    assert len(services) >= 16
+    for name, block in services.items():
+        effective = block + (anchor if "<<: *workflow-process" in block else "")
+        for required in ("cap_drop: [ALL]", "no-new-privileges:true", "pids_limit:", "mem_limit:"):
+            assert required in effective, (name, required)
+        published = re.search(r"\n    networks: \[[^\]]*\bingress\b", block) is not None
+        assert published == (name == "edge"), name
+    assert "user nginx" not in (ROOT / "infrastructure/proxy/nginx.conf").read_text()
+    assert "\nUSER 65532:65532\n" in (ROOT / "infrastructure/proxy/Dockerfile").read_text()

@@ -1090,6 +1090,7 @@
   "P13-T08": [
    "tests/p13/test_pilot_e2e.py::test_pilot_whole_scope_committed_to_verified_experience_in_app",
    "tests/p13/test_security_boundaries.py::test_all_compose_profiles_keep_loopback_and_private_credentials",
+   "tests/p13/test_security_boundaries.py::test_compose_source_hardens_every_service_without_docker",
    "tests/p13/test_security_boundaries.py::test_current_head_roles_have_exact_narrow_public_ports",
    "tests/p13/test_tls_edge.py::test_reference_tls_edge_accepts_only_scoped_bearer_and_pinned_ca"
   ],

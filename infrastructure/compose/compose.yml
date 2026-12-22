@@ -2,6 +2,12 @@ name: buddy-p00
 
 x-workflow-process: &workflow-process
   profiles: [workflow]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  pids_limit: 512
+  mem_limit: 1g
   image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
   pull_policy: never
   networks: [database, workflow]
@@ -26,6 +32,12 @@ x-child-db-settings: &child-db-settings
 
 services:
   db:
+    cap_drop: [ALL]
+    # The postgres entrypoint needs these to prepare its data directory as root.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 2g
     image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
     environment:
       POSTGRES_USER: buddy_bootstrap
@@ -41,6 +53,12 @@ services:
       retries: 30
 
   migrate:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    pids_limit: 512
+    mem_limit: 1g
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
     build:
       context: ../..
@@ -74,6 +92,12 @@ services:
     networks: [database]
 
   api:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    pids_limit: 512
+    mem_limit: 1g
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
     build:
       context: ../..
@@ -86,7 +110,7 @@ services:
       BUDDY_DB_HOST: db
       BUDDY_DB_NAME: buddy_dev
       BUDDY_ALLOWED_ORIGIN: "${BUDDY_CONSOLE_ORIGIN:-http://127.0.0.1:${BUDDY_API_PORT:-8000}}"
-      # Off unless set: this project's ingress subnet is assigned by Docker, so it is not
+      # Off unless set: this project's gateway subnet is assigned by Docker, so it is not
       # known here. See trusted_proxy_networks in buddy/gateway/settings.py.
       BUDDY_TRUSTED_PROXY_NETWORKS: "${BUDDY_TRUSTED_PROXY_NETWORKS:-}"
       BUDDY_DB_USER: buddy_gateway
@@ -96,7 +120,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-    networks: [ingress, database]
+    # Not on the published ingress network: only the edge can reach the gateway.
+    networks: [gateway, database]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
       interval: 3s
@@ -106,6 +131,10 @@ services:
   # Local-only dev server. Its history belongs to this Compose project, not to
   # the application database. No UI, host listener or outbound network.
   temporal:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 2g
     profiles: [workflow, fake-executor]
     image: temporalio/temporal:1.10.2@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00
     command: [server, start-dev, --headless, --ip, "0.0.0.0", --db-filename, /home/temporal/history.sqlite]
@@ -184,6 +213,8 @@ services:
 
   # P09 local fixture profile. Neither feed nor child publishes a host port.
   learning-feed:
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [learning]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
     pull_policy: never
@@ -211,6 +242,12 @@ services:
       retries: 15
 
   child-db:
+    cap_drop: [ALL]
+    # The postgres entrypoint needs these to prepare its data directory as root.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 2g
     profiles: [learning, shadow, shadow-admin]
     image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
     environment:
@@ -226,6 +263,12 @@ services:
       retries: 20
 
   child-migrate:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [learning, shadow, shadow-admin]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
     build:
@@ -244,6 +287,8 @@ services:
     networks: [learning-store]
 
   child-pull:
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [learning]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
     pull_policy: never
@@ -275,6 +320,8 @@ services:
 
   # Shadow observation has no network edge to the planner.
   child-advice:
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [shadow]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
     pull_policy: never
@@ -304,6 +351,8 @@ services:
       start_interval: 2s
 
   child-snapshot:
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [shadow-admin]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-learner
     pull_policy: never
@@ -324,6 +373,8 @@ services:
     networks: [learning-store]
 
   shadow-observer:
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [shadow]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
     pull_policy: never
@@ -354,6 +405,8 @@ services:
       retries: 15
 
   notifier:
+    pids_limit: 512
+    mem_limit: 1g
     profiles: [notifications]
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-foundation
     pull_policy: never
@@ -387,6 +440,8 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 1g
     environment:
       BUDDY_ENV: dev
       BUDDY_DB_HOST: db
@@ -406,6 +461,12 @@ services:
       start_interval: 2s
 
   edge:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/run/nginx, /var/lib/nginx/tmp, /var/log/nginx, /tmp]
+    pids_limit: 128
+    mem_limit: 256m
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-edge
     build:
       context: ../..
@@ -413,7 +474,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    networks: [ingress]
+    networks: [ingress, gateway]
     ports:
       - "127.0.0.1:${BUDDY_API_PORT:-8000}:8080"
     healthcheck:
@@ -429,6 +490,8 @@ volumes:
 
 networks:
   ingress:
+  gateway:
+    internal: true
   database:
     internal: true
   workflow:

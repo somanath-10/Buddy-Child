@@ -5,7 +5,7 @@ services:
     environment:
       BUDDY_LOCAL_MONITOR_READER_PASSWORD: "${BUDDY_LOCAL_MONITOR_READER_PASSWORD:?run local bootstrap}"
   api:
-    networks: [ingress, database, fleet-signal]
+    networks: [gateway, database, fleet-signal]
     environment:
       BUDDY_LOCAL_OBSERVABILITY: "1"
   fleet-state:
@@ -44,7 +44,8 @@ services:
     image: "${BUDDY_FLEET_GRAFANA_IMAGE:?supply a reviewed local Grafana digest ref}"
     pull_policy: never
     depends_on: [fleet-prometheus]
-    networks: [fleet-signal]
+    # Docker publishes no port for a container that is only on internal networks.
+    networks: [fleet-signal, fleet-console]
     ports: ["127.0.0.1:${BUDDY_FLEET_GRAFANA_PORT:-4301}:3000"]
     environment:
       GF_SECURITY_ADMIN_USER: fleet-operator
@@ -69,3 +70,5 @@ volumes:
 networks:
   fleet-signal:
     internal: true
+  # Loopback-published console only; Grafana's update checks and plugin downloads are off.
+  fleet-console:

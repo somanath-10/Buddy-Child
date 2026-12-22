@@ -27,7 +27,8 @@ Grafana listens on `127.0.0.1:4301` only. Sign in as `fleet-operator` with the
 locally generated Grafana credential; open **Buddy Operations → Buddy · Fleet Signal**.
 The observer user can only execute the fixed aggregate `observability.fleet()` query,
 not read source tables or write anything. Grafana and Prometheus get no Buddy DB
-credentials and have only the internal monitoring network. The gateway's
+credentials and have only the internal monitoring network; Grafana also joins a small
+`fleet-console` network solely so Docker can publish its loopback port. The gateway's
 `/internal/metrics` is off ordinarily and not routable through the edge parser.
 No trace exporter, user notification, or hosted dashboard is enabled. The small
 local diagnostic span ring intentionally has no HTTP endpoint. Sampled request logs
