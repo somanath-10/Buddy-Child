@@ -7,6 +7,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
+from sqlalchemy import exc as sqlalchemy_exc
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -393,9 +394,28 @@ async def locked_goal(engine: AsyncEngine, goal_id: str) -> AsyncIterator[GoalSt
     except (DecisionConflict, ActionConflict, ValidationError):
         raise ApplicationError("INVALID_STATE", type="INVALID", non_retryable=True) from None
     except SQLAlchemyError as error:
-        # Never copy SQL parameters or connection details into Temporal history.
-        state = getattr(getattr(error, "orig", None), "sqlstate", None)
-        retry = not state or state.startswith(("08", "40", "53", "57", "55P03"))
-        raise ApplicationError(
-            "STORAGE_UNAVAILABLE", type="TRANSIENT" if retry else "INVALID", non_retryable=not retry
-        ) from None
+        raise storage_failure(error) from None
+
+
+def storage_failure(error: SQLAlchemyError) -> ApplicationError:
+    """Classify a storage error. Never copy SQL parameters or connection details."""
+    state = getattr(getattr(error, "orig", None), "sqlstate", None)
+    if state:
+        retry = state.startswith(("08", "40", "53", "57", "55P03"))
+    else:
+        # Without a server SQLSTATE only a lost or exhausted connection may
+        # clear on retry. A Python-side error (a missing or extra row, a bad
+        # statement or argument) repeats identically on every attempt.
+        retry = isinstance(error, (sqlalchemy_exc.TimeoutError, sqlalchemy_exc.DisconnectionError))
+        retry = retry or (
+            isinstance(error, sqlalchemy_exc.DBAPIError)
+            and (
+                error.connection_invalidated
+                or isinstance(
+                    error, (sqlalchemy_exc.OperationalError, sqlalchemy_exc.InterfaceError)
+                )
+            )
+        )
+    return ApplicationError(
+        "STORAGE_UNAVAILABLE", type="TRANSIENT" if retry else "INVALID", non_retryable=not retry
+    )
