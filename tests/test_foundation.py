@@ -671,3 +671,23 @@ def test_p13_t06_fresh_pinned_images_and_nondestructive_recreate(stack, record_p
         subprocess.run(
             ["docker", "image", "rm", learner], capture_output=True, timeout=20, check=False
         )
+
+
+@pytest.mark.gate("P00-T01")
+@pytest.mark.unit
+def test_local_migrate_names_missing_credentials_and_finds_config(monkeypatch, tmp_path):
+    from buddy import local_migrate
+
+    for name in local_migrate.REQUIRED.values():
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("BUDDY_LOCAL_WORKER_PASSWORD", "x" * 32)
+    with pytest.raises(RuntimeError, match="BUDDY_LOCAL_GATEWAY_PASSWORD") as missing:
+        local_migrate.main()
+    assert "BUDDY_LOCAL_WORKER_PASSWORD" not in str(missing.value)
+    # The config no longer depends on the working directory.
+    monkeypatch.delenv("BUDDY_ALEMBIC_CONFIG", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert local_migrate.alembic_config() == (ROOT / "alembic.ini").resolve()
+    monkeypatch.setenv("BUDDY_ALEMBIC_CONFIG", str(tmp_path / "absent.ini"))
+    with pytest.raises(RuntimeError, match="BUDDY_ALEMBIC_CONFIG"):
+        local_migrate.alembic_config()
