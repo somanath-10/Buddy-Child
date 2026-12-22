@@ -50,7 +50,15 @@ python_version = "3.12"
 strict = true
 files = ["src", "migrations/buddy", "scripts/run_gates.py", "scripts/local_env.py", "scripts/build_evaluation_fixture.py", "scripts/run_evaluation.py",
     "scripts/seal_release.py", "scripts/build_inventory.py", "scripts/signal_desk_local.py", "guard/buddy_guard.py",
+    "scripts/check_package.py", "scripts/check_semantics.py", "scripts/reference_semantics.py",
 ]
+
+# Fixture-semantics probes are checked for type errors inside their bodies, but
+# their small helper functions are not individually annotated.
+[[tool.mypy.overrides]]
+module = ["check_package", "check_semantics", "reference_semantics"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers"

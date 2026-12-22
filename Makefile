@@ -45,8 +45,8 @@ migrate: local-env
 lint:
 	$(RUN) ruff check guard
 	$(RUN) ruff format --check guard
-	$(RUN) ruff check src migrations tests scripts/local_env.py scripts/run_gates.py scripts/build_evaluation_fixture.py scripts/run_evaluation.py scripts/seal_release.py scripts/build_inventory.py scripts/signal_desk_local.py
-	$(RUN) ruff format --check src migrations tests scripts/local_env.py scripts/run_gates.py scripts/build_evaluation_fixture.py scripts/run_evaluation.py scripts/seal_release.py scripts/build_inventory.py scripts/signal_desk_local.py
+	$(RUN) ruff check src migrations tests scripts
+	$(RUN) ruff format --check src migrations tests scripts
 
 typecheck:
 	$(RUN) mypy
