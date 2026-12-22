@@ -18,7 +18,9 @@ if TYPE_CHECKING:
 # Strategy version 1 in the reviewed catalog; never borrow counts across these keys.
 _CATALOG_VERSION = 1
 _STRATEGY_VERSION = 1
-_COMPATIBLE = frozenset({(1, 1, 1), (2, 1, 2)})
+# The one reviewed table of compatible (agent major, selector, verification rule)
+# versions; the release registry and drift checks use this same table.
+COMPATIBLE_VERSIONS = frozenset({(1, 1, 1), (2, 1, 2)})
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +78,7 @@ def rank_advice(
         query.strategy_catalog_version != _CATALOG_VERSION
         or strategy_catalog_version != _CATALOG_VERSION
         or (query.agent_major_version, query.selector_version, query.verification_rule_version)
-        not in _COMPATIBLE
+        not in COMPATIBLE_VERSIONS
     ):
         return abstain("incompatible_version")
     if query.environment != "synthetic":
@@ -127,6 +129,10 @@ def rank_advice(
             break
     if not counts:
         return abstain("incompatible_version" if unmatched_version else "unknown_context")
+    if any(trials > MAX_TRIALS for _, trials in counts.values()):
+        # Per-stream counts are in range, but their sum cannot be stated in the
+        # advice contract: abstain rather than fail the whole request.
+        return abstain("unavailable")
     if counts.keys() != allowed or any(trials < policy.min_trials for _, trials in counts.values()):
         return abstain("insufficient_data")
     ranked = sorted(

@@ -164,6 +164,19 @@ def test_p10_t04_underpowered_stale_unknown_incompatible_or_overlapping(request_
             validate_request({**request_data, "allowed_strategy_ids": ids})
 
 
+@pytest.mark.gate("P10-T04")
+def test_p10_t04_counts_summed_beyond_contract_abstain_instead_of_failing(request_data, trials):
+    half = MAX_TRIALS // 2 + 1
+    big = [
+        replace(stat, stream_id=stream, trials=half, successes=half // (2 + index))
+        for index, stat in enumerate(trials)
+        for stream in (_STREAM, _OTHER_STREAM)
+    ]
+    marks = [{"stream_id": stream, "seq": 2 * half} for stream in (_STREAM, _OTHER_STREAM)]
+    answer = rank(request_data, big, watermarks=marks)
+    assert answer["abstain"] and answer["ranked"] == [] and answer["reason"] == "unavailable"
+
+
 @pytest.mark.gate("P10-T08")
 @pytest.mark.security
 def test_p10_t08_semantic_advice_rejects_invalid_or_unrequested_content(

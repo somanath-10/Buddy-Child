@@ -13,6 +13,7 @@ from uuid import UUID
 import psycopg
 from psycopg.pq import TransactionStatus
 
+from child_ai.engine.rank import COMPATIBLE_VERSIONS
 from child_ai.evaluation.dataset import (
     MAX_DATASET_BYTES,
     Dataset,
@@ -28,7 +29,6 @@ from common.experience import MAX_SEQ, canonical, digest
 from common.strict_json import decode_json
 
 type Review = Literal["approve", "reject", "rollback"]
-_COMPATIBLE = frozenset({(1, 1, 1), (2, 1, 2)})
 _FINGERPRINT = re.compile(r"[0-9a-f]{64}")
 _SCOPE = "offline_synthetic_L0"
 # Frozen before observing the holdout. These are small synthetic screening
@@ -246,7 +246,7 @@ def submit_candidate(
             and row.environment == "synthetic"
             and row.strategy_version == 1
             and (row.agent_major_version, row.selector_version, row.verification_rule_version)
-            in _COMPATIBLE
+            in COMPATIBLE_VERSIONS
             for row in statistics
         )
         and all(row.strategy_catalog_version == 1 for row in dataset.rows)

@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from math import fsum, isfinite, sqrt
 from typing import Any, Literal
 
+from child_ai.engine.rank import COMPATIBLE_VERSIONS
 from child_ai.evaluation.dataset import Dataset, Row
 from child_ai.evaluation.evaluator import EvaluationPolicy, evaluate
 from common.experience import digest
@@ -24,7 +25,10 @@ _TASKS = frozenset(
 )
 _COMPLEXITY = frozenset({"low", "medium", "high"})
 _STRATEGIES = frozenset({"inspect_first", "test_first", "baseline_first"})
-_COMPATIBLE = frozenset({(1, 1, 1, 1), (2, 1, 1, 2)})
+_CATALOG = 1
+_COMPATIBLE = frozenset(
+    (agent, _CATALOG, selector, rule) for agent, selector, rule in COMPATIBLE_VERSIONS
+)
 _MAX_ROWS = 1_000_000
 _EVALUATION_POLICY = EvaluationPolicy()
 
