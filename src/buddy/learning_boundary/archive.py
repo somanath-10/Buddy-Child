@@ -83,12 +83,27 @@ def read_private(path: Path) -> bytes:
 
 def _write_new(path: Path, data: bytes) -> None:
     # A failed write leaves the DB floor unchanged; no backup is overwritten.
+    # The bytes are made durable under a private temporary name first and only then
+    # hard-linked to the final name. A link never replaces an existing name, and an
+    # interrupted write can no longer leave a partial archive that blocks retries.
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    temporary = f".{path.name}.{os.urandom(8).hex()}.partial"
     with _directory(path) as directory:
-        with os.fdopen(os.open(path.name, flags, 0o600, dir_fd=directory), "wb") as fh:
-            fh.write(data)
-            fh.flush()
-            os.fsync(fh.fileno())
+        fd = os.open(temporary, flags, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.link(
+                temporary,
+                path.name,
+                src_dir_fd=directory,
+                dst_dir_fd=directory,
+                follow_symlinks=False,
+            )
+        finally:
+            os.unlink(temporary, dir_fd=directory)
         os.fsync(directory)
 
 
