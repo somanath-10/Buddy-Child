@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError, ApplicationError
+from temporalio.exceptions import ActivityError, ApplicationError, TimeoutType
 from temporalio.exceptions import TimeoutError as ActivityTimeout
 
 from buddy.workflows.contracts import (
@@ -44,6 +44,11 @@ RECONCILE_BACKOFF = (0, 2, 30, 60, 120, 300, 600, 900, 1800, 3600)
 # Another action holds the same target, or the Executor never took this one.
 TARGET_BACKOFF = (15, 30, 60, 120, 300)
 OUTAGE_PATCH = "p04-outage-recovery-v1"
+# No Executor worker took the Activity, so it had no effect. Wait for one until the
+# goal's deadline, instead of treating the missing worker as an uncertain send.
+EXECUTOR_ADMISSION_PATCH = "w-n8-executor-admission-v1"
+EXECUTOR_START = timedelta(seconds=15)
+EXECUTOR_WAITS = (10, 30, 60, 120, 300)
 ADMISSION_BACKOFF = (5, 15, 45, 60)
 # A stalled START is retried every five minutes. Outlast three lost replies.
 LATE_ADMISSION_BACKOFF = (330, 330, 330)
@@ -71,6 +76,12 @@ def is_outage(error: ActivityError) -> bool:
     return isinstance(cause, ActivityTimeout) or (
         isinstance(cause, ApplicationError) and cause.type == "TRANSIENT"
     )
+
+
+def never_started(error: ActivityError) -> bool:
+    """Only a schedule-to-start timeout proves that no worker ever received the task."""
+    cause = error.cause
+    return isinstance(cause, ActivityTimeout) and cause.type == TimeoutType.SCHEDULE_TO_START
 
 
 def valid_plan(plan: PlanSnapshot) -> bool:
@@ -242,12 +253,13 @@ class GoalWorkflow:
             # with server time and a conditional DB transition.
             return
 
-    async def _executor(self, name: str, ref: ActionRef) -> str:
+    async def _executor(self, name: str, ref: ActionRef, *, admission: bool = False) -> str:
         outcome: str = await workflow.execute_activity(
             name,
             ref.action_id,
             task_queue=EXECUTOR_QUEUE,
             result_type=str,
+            schedule_to_start_timeout=EXECUTOR_START if admission else None,
             start_to_close_timeout=timedelta(seconds=30),
             schedule_to_close_timeout=timedelta(seconds=45),
             retry_policy=RetryPolicy(maximum_attempts=1),
@@ -263,13 +275,15 @@ class GoalWorkflow:
         if not workflow.patched("p05-durable-publish-v2"):
             return await self._publish_v1(ref)
         self._phase = "EXECUTING"
-        reads = holds = 0
+        admission = workflow.patched(EXECUTOR_ADMISSION_PATCH)
+        reads = holds = idle = 0
         sending = True
+        recorded = False
         while workflow.now() < deadline:
             generation = len(self._commands)
             try:
                 if sending:
-                    outcome = await self._executor("execute_action", ref)
+                    outcome = await self._executor("execute_action", ref, admission=admission)
                 else:
                     if reads >= len(RECONCILE_BACKOFF):
                         return "REQUIRES_REVIEW"
@@ -278,9 +292,24 @@ class GoalWorkflow:
                             RECONCILE_BACKOFF[reads], summary="Reconcile existing action by ID"
                         )
                     reads += 1
-                    outcome = await self._executor("reconcile_action", ref)
-            except ActivityError:
-                outcome = "UNKNOWN"
+                    outcome = await self._executor("reconcile_action", ref, admission=admission)
+            except ActivityError as error:
+                if not admission or not never_started(error):
+                    outcome = "UNKNOWN"
+                else:
+                    # No Executor worker received it: no send and no read happened.
+                    delay = EXECUTOR_WAITS[min(idle, len(EXECUTOR_WAITS) - 1)]
+                    idle += 1
+                    if not sending:
+                        reads -= 1  # An unperformed read does not spend the budget.
+                        await workflow.sleep(delay, summary="Await an Executor worker")
+                        continue
+                    await self._wait_for_command(generation, delay)
+                    if not recorded and len(self._commands) != generation:
+                        # Nothing is in doubt: reload, so a cancel or revocation applies.
+                        return "RELOAD"
+                    continue
+            idle = 0
             # These are hints only. finish_goal independently loads the
             # exact immutable action, approval and authoritative ledger.
             if outcome == "SUCCEEDED":
@@ -303,6 +332,7 @@ class GoalWorkflow:
                 return "REQUIRES_REVIEW"
             if sending:
                 sending = False
+                recorded = True
                 await self._record_uncertainty(ref)
             self._phase = "UNCERTAIN"
         return "REQUIRES_REVIEW"
@@ -480,6 +510,10 @@ class GoalWorkflow:
                     ActionRef(goal_id, plan.revision, plan.action_id, plan.action_version),
                     deadline,
                 )
+                if outcome == "RELOAD":
+                    # The Executor never received the send. Recheck authority first.
+                    sent.discard(grant)
+                    continue
                 if outcome == "VERIFY" and github_stage == "github.publish_branch":
                     # This is only a hint to reload. The next Activity must verify
                     # the exact SQL receipt AND independent provider readback.
