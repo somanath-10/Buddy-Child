@@ -240,7 +240,11 @@ def test_overtaken_worker_cannot_settle(recoverable):
 
 @pytest.mark.parametrize(
     ("code", "tries", "last"),
-    [("MODEL_CAPACITY_BUSY", 5, "TRANSIENT"), ("MODEL_TIMEOUT", 2, "INVALID")],
+    [
+        ("MODEL_CAPACITY_BUSY", 5, "TRANSIENT"),
+        ("MODEL_TIMEOUT", 2, "INVALID"),
+        ("MODEL_RESERVATION_EXPIRED", 2, "INVALID"),
+    ],
 )
 def test_passing_model_faults_are_bounded(recoverable, monkeypatch, code, tries, last):
     db, goal = recoverable

@@ -19,7 +19,9 @@ MAX_GENERATIONS = 2
 # No model call was dispatched. A busy slot says nothing about the plan.
 _NOT_DISPATCHED = frozenset({"MODEL_CAPACITY_BUSY"})
 # Dispatched and already charged. One more bounded generation is allowed.
-_PROVIDER_FAULT = frozenset({"MODEL_TIMEOUT", "MODEL_RATE_LIMITED"})
+# An expired reservation means the call outlived its ledger slot: a lost-time
+# fault like a timeout, never a verdict on the plan.
+_PROVIDER_FAULT = frozenset({"MODEL_TIMEOUT", "MODEL_RATE_LIMITED", "MODEL_RESERVATION_EXPIRED"})
 _SETTLE_RETRY = (0.25, 0.5, 1.0, None)
 
 
