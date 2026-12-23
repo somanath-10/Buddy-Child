@@ -97,25 +97,30 @@ release was measured; these experiments do not support a 10,000-user or producti
 ## Optional local aggregate model budget
 
 Set `BUDDY_MODEL_PROJECT_BUDGET_MINOR` to a nonnegative integer in the local
-Compose environment to cap each project's cumulative model usage across *all*
-draft, goal and task scopes and both fake profiles. The same value must be set
+Compose environment to cap each project's daily model usage across *all*
+draft, goal and task scopes and both fake profiles. No amount is set by
+default: the owner chooses it. Compose passes this setting and the window below
+to the API and the workflow worker, both empty by default. The same value must be set
 on every trusted model-calling process (API, workflow worker, and any standalone
 fixture launcher); restart them consistently after a policy change. Unset or empty
 preserves the scope-only budget used for the original measurements. Zero denies
 all model dispatch. Invalid values stop gateway construction instead of silently
 disabling the cap.
 
-By default this is a project-lifetime limit over retained ledger history. Set
-`BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS` (1 to 31,622,400) on the same
-processes to count only usage created within that rolling window instead;
-outstanding reservations always count. An invalid window stops gateway
+With a cap set, usage counts over a rolling window of one day (86,400 seconds)
+unless `BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS` (1 to 31,622,400) sets
+another on the same processes; outstanding reservations always count. The
+window has no effect without a cap. An invalid window stops gateway
 construction. It uses the existing synthetic accounting units, not a suggested dollar
 budget. Before each dispatch, the same PostgreSQL transaction checks the global
 in-flight count, the scope's spend, and (if configured) the project's spend.
 A known result uses its settled amount; pending or unknown billing counts the
 whole reservation, once. Reaching the exact limit is allowed; exceeding any
 spend limit returns `MODEL_BUDGET_DENIED` (`retryable: false`) before the
-provider is called. A full in-flight cap with spend still available returns
+provider is called. When the project cap caused it, the message says so:
+"This project's daily model spending cap was reached." (or names the configured
+window). A keyed draft that replays a recorded denial gives the generic message,
+and the web and mobile apps show their own text for every `MODEL_` code. A full in-flight cap with spend still available returns
 `MODEL_CAPACITY_BUSY` (`retryable: true`) instead. A fresh
 scope, worker restart or fallback does not reset project spend. Different
 projects have separate totals and still share the existing in-flight cap. No
@@ -123,7 +128,7 @@ schema migration is required. When enabled, the aggregate scans that project's
 indexed ledger history during admission. This is a local correctness check, not a
 demonstrated high-volume quota service. To restore scope-only behavior, unset the setting
 on all model callers and restart; retain the ledger. Real actor/provider quotas,
-a default project cap, and live billing policy remain unspecified.
+a default cap amount, and live billing policy remain unspecified.
 
 ## Reproduce
 

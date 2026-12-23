@@ -10,6 +10,8 @@ MAX_PROVIDER_TIMEOUT_SECONDS = 30
 # Beyond the whole gateway deadline, with a separate allowance for DB and process interruption.
 _RESERVATION_MAX_AGE_SECONDS = MAX_PROVIDER_TIMEOUT_SECONDS * 4
 _MAX_WINDOW_SECONDS = 366 * 24 * 3600
+# A project cap counts one day of usage unless another window is configured.
+DEFAULT_PROJECT_WINDOW_SECONDS = 24 * 3600
 
 
 def _setting(name: str, *, upper: int) -> int | None:
@@ -28,15 +30,30 @@ def project_budget_from_env() -> int | None:
 
 
 def project_window_from_env() -> int | None:
-    """Optional rolling window, in seconds, for the project cap; unset keeps a lifetime cap."""
+    """Rolling window, in seconds, for the project cap: one day unless set; None without a cap."""
     window = _setting("BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS", upper=_MAX_WINDOW_SECONDS)
     if window == 0:
         raise ValueError("invalid BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS")
+    if window is None and project_budget_from_env() is not None:
+        return DEFAULT_PROJECT_WINDOW_SECONDS
     return window
+
+
+def project_cap_message(window: int | None) -> str:
+    if window == DEFAULT_PROJECT_WINDOW_SECONDS:
+        return "This project's daily model spending cap was reached."
+    if window is None:
+        return "This project's model spending cap was reached."
+    return f"This project's model spending cap for the last {window} seconds was reached."
 
 
 class BudgetDenied(Exception):
     """The scope or project budget cannot cover this reservation."""
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or "budget denied")
+        # Set only when the project cap, not the request's own scope budget, denied it.
+        self.message = message
 
 
 class CapacityBusy(Exception):
@@ -113,9 +130,11 @@ class UsageLedger:
                     {"project": project_id, "scope": scope_id, "window": self.project_window},
                 )
             ).one()
-            affordable = scope_total + reserved <= self.budget_minor and (
+            scope_affordable = scope_total + reserved <= self.budget_minor
+            project_affordable = (
                 self.project_budget is None or project_total + reserved <= self.project_budget
             )
+            affordable = scope_affordable and project_affordable
             admitted = affordable and active < self.concurrency
             if admitted:
                 await conn.execute(
@@ -142,7 +161,9 @@ class UsageLedger:
                 )
         # Commit conservative recovery even when this scope is out of budget.
         if not affordable:
-            raise BudgetDenied
+            raise BudgetDenied(
+                None if not scope_affordable else project_cap_message(self.project_window)
+            )
         if not admitted:
             raise CapacityBusy
         return reservation_id

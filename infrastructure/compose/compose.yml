@@ -117,6 +117,7 @@ services:
       BUDDY_REQUEST_LIMIT_PER_MINUTE: "${BUDDY_REQUEST_LIMIT_PER_MINUTE:-320}"
       BUDDY_ACTOR_LIMIT_PER_MINUTE: "${BUDDY_ACTOR_LIMIT_PER_MINUTE:-240}"
       BUDDY_DB_USER: buddy_gateway
+      # Per-project model spending cap, unset by default; it counts one day unless the window is set.
       BUDDY_MODEL_PROJECT_BUDGET_MINOR: "${BUDDY_MODEL_PROJECT_BUDGET_MINOR:-}"
       BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS: "${BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS:-}"
       BUDDY_DB_PASSWORD: ${BUDDY_LOCAL_GATEWAY_PASSWORD:?generate the local environment first}
@@ -158,6 +159,7 @@ services:
     environment:
       <<: *workflow-environment
       BUDDY_DB_USER: buddy_workflow_worker
+      # Per-project model spending cap, unset by default; it counts one day unless the window is set.
       BUDDY_MODEL_PROJECT_BUDGET_MINOR: "${BUDDY_MODEL_PROJECT_BUDGET_MINOR:-}"
       BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS: "${BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS:-}"
       BUDDY_WORKFLOW_ASK_OWNER: "${BUDDY_WORKFLOW_ASK_OWNER:-false}"

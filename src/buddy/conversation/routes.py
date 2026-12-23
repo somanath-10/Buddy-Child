@@ -125,7 +125,7 @@ def install_conversation(
             raise RequestRejected(
                 503,
                 error.code,
-                "Model request could not be completed.",
+                error.message or "Model request could not be completed.",
                 # A key keeps a dispatched outcome and replays it; only busy releases the key.
                 retryable=error.code == CAPACITY_BUSY or (key is None and error.retryable),
             ) from error

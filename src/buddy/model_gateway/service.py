@@ -38,9 +38,11 @@ TRANSIENT_CODES = frozenset(
 
 
 class GatewayError(Exception):
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, message: str | None = None) -> None:
         super().__init__(code)
         self.code = code
+        # An owner-facing explanation, when one is known (a reached project cap).
+        self.message = message
 
     @property
     def retryable(self) -> bool:
@@ -134,7 +136,7 @@ class ModelGateway:
                     (input_size + MAX_OUTPUT) * profile.rate_minor,
                 )
             except BudgetDenied as error:
-                raise GatewayError("MODEL_BUDGET_DENIED") from error
+                raise GatewayError("MODEL_BUDGET_DENIED", error.message) from error
             except CapacityBusy as error:
                 raise GatewayError(dispatched_failure or CAPACITY_BUSY) from error
             started = monotonic()

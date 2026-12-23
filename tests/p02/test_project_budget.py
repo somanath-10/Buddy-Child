@@ -4,7 +4,7 @@ import asyncio
 from uuid import uuid4
 
 import pytest
-from conftest import connect, workflow_auth
+from conftest import ROOT, connect, workflow_auth
 from fastapi.testclient import TestClient
 from p02.test_model_gateway import Provider, arguments
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -53,6 +53,30 @@ def test_project_budget_window_is_opt_in_positive_and_bounded(monkeypatch):
             project_window_from_env()
 
 
+@pytest.mark.unit
+def test_project_cap_counts_one_day_unless_a_window_is_set(monkeypatch):
+    name = "BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS"
+    monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv(SETTING, raising=False)
+    assert project_window_from_env() is None  # No cap, no window: the default is unchanged.
+    for cap in ("0", "5000"):
+        monkeypatch.setenv(SETTING, cap)
+        monkeypatch.delenv(name, raising=False)
+        assert project_window_from_env() == 86400
+        monkeypatch.setenv(name, "")
+        assert project_window_from_env() == 86400
+        monkeypatch.setenv(name, "3600")
+        assert project_window_from_env() == 3600
+
+
+@pytest.mark.unit
+def test_compose_passes_the_cap_and_window_unset_to_every_model_caller():
+    compose = (ROOT / "infrastructure/compose/compose.yml").read_text()
+    for name in (SETTING, "BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS"):
+        # The API and the workflow worker; the owner chooses the amount.
+        assert compose.count(f'{name}: "${{{name}:-}}"') == 2, name
+
+
 @pytest.mark.integration
 def test_project_window_admits_once_old_spend_leaves_it(workflow_database, monkeypatch):
     db = workflow_database
@@ -71,17 +95,20 @@ def test_project_window_admits_once_old_spend_leaves_it(workflow_database, monke
         engine = create_async_engine(db.gateway.url(), hide_parameters=True)
         try:
             fake = Provider()
-            lifetime = ModelGateway(engine, providers={"fake-a": fake})
-            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
-                await lifetime.generate(**arguments(db.project_a, owner_text=WORDS))
+            # Without a window setting the cap counts the last day, which holds the old spend.
+            daily = ModelGateway(engine, providers={"fake-a": fake})
+            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED") as denied:
+                await daily.generate(**arguments(db.project_a, owner_text=WORDS))
+            assert denied.value.message == "This project's daily model spending cap was reached."
             monkeypatch.setenv("BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS", "3600")
             hourly = ModelGateway(engine, providers={"fake-a": fake})
             assert await hourly.generate(**arguments(db.project_a, owner_text=WORDS)) == {
                 "result": "ok"
             }
             # The settled call inside the window now counts against the next one.
-            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
+            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED") as denied:
                 await hourly.generate(**arguments(db.project_a, owner_text=WORDS))
+            assert "last 3600 seconds" in denied.value.message
             assert len(fake.calls) == 1
         finally:
             await engine.dispose()
@@ -107,6 +134,7 @@ def test_distinct_owner_drafts_share_project_limit_but_other_projects_do_not(
     with TestClient(create_app(db.settings, db.gateway, fixture_surface="p02")) as client:
         blocked = post(client, db.project_a, "a")
         assert blocked.status_code == 503 and blocked.json()["code"] == "MODEL_BUDGET_DENIED"
+        assert blocked.json()["message"] == "This project's daily model spending cap was reached."
 
     # Exactly enough for a maximum reservation. The first draft settles at
     # a smaller positive amount; a second fresh scope cannot reserve its maximum.
@@ -223,8 +251,9 @@ def test_project_cap_keeps_smaller_scope_ceiling_and_counts_both_profiles(
             same = arguments(db.project_a, owner_text=WORDS)
             assert await gateway.generate(**same) == {"result": "ok"}
             # The project has room, but this scope's confirmed spend plus a new reservation does not.
-            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
+            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED") as denied:
                 await gateway.generate(**same)
+            assert denied.value.message is None  # Not the project's cap.
             assert await gateway.generate(**arguments(db.project_a, owner_text=WORDS)) == {
                 "result": "ok"
             }

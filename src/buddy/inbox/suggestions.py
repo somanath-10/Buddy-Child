@@ -120,7 +120,7 @@ def model_failure(error: GatewayError) -> RequestRejected:
     return RequestRejected(
         503,
         error.code,
-        "No valid summary was produced.",
+        error.message or "No valid summary was produced.",
         retryable=error.retryable,
     )
 
