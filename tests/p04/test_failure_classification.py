@@ -149,6 +149,7 @@ class Stub:
     handlers: dict[str, Any]
     # Patches absent from the history being replayed; every other patch is recorded.
     unpatched: frozenset[str] = frozenset()
+    history: int = 100
     clock: datetime = field(default_factory=lambda: datetime(2026, 1, 1, tzinfo=UTC))
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     finished: list[str] = field(default_factory=list)
@@ -161,7 +162,10 @@ class Stub:
         )
         stub = self
         info = SimpleNamespace(
-            workflow_id=f"goal:{goal}", start_time=self.clock, raw_memo={"start_command": memo}
+            workflow_id=f"goal:{goal}",
+            start_time=self.clock,
+            raw_memo={"start_command": memo},
+            get_current_history_length=lambda: stub.history,
         )
 
         async def execute_activity(name, arg=None, **options):
@@ -299,3 +303,25 @@ def test_unpatched_history_keeps_its_recorded_classification(monkeypatch):
     assert names.count("reconcile_action") == len(gw.RECONCILE_BACKOFF)
     sends = [options for name, options in stub.calls if name == "execute_action"]
     assert sends[0]["schedule_to_start_timeout"] is None
+
+
+def single_task():
+    async def load(_stub):
+        return PlanSnapshot(1, [TaskRef("inspect", [], True, True)])
+
+    return {"load_plan": load, "refresh_goal": load}
+
+
+@pytest.mark.gate("P04-T06")
+def test_history_budget_ends_for_review_before_any_further_work(monkeypatch):
+    stub = Stub(single_task(), history=gw.HISTORY_BUDGET)
+    assert stub.run(monkeypatch) == "FAILED"
+    assert stub.finished == ["REQUIRES_REVIEW"]
+    assert stub.names() == ["finish_goal"]
+
+
+@pytest.mark.gate("P04-T06")
+def test_history_budget_applies_only_to_patched_histories(monkeypatch):
+    stub = Stub(single_task(), history=gw.HISTORY_BUDGET, unpatched=frozenset({gw.HISTORY_PATCH}))
+    assert stub.run(monkeypatch) == "COMPLETED"
+    assert stub.names() == ["load_plan", "finish_goal"] and stub.finished == ["VERIFY"]

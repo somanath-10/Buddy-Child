@@ -49,6 +49,11 @@ OUTAGE_PATCH = "p04-outage-recovery-v1"
 EXECUTOR_ADMISSION_PATCH = "w-n8-executor-admission-v1"
 EXECUTOR_START = timedelta(seconds=15)
 EXECUTOR_WAITS = (10, 30, 60, 120, 300)
+# Owner commands and outage waits add history without bound. Stop for review at a
+# quiescent point, with no Activity in flight, long before Temporal's hard limit
+# (51,200 events) would terminate the run. A publish phase adds at most ~10,000.
+HISTORY_PATCH = "w6-history-budget-v1"
+HISTORY_BUDGET = 20_000
 ADMISSION_BACKOFF = (5, 15, 45, 60)
 # A stalled START is retried every five minutes. Outlast three lost replies.
 LATE_ADMISSION_BACKOFF = (330, 330, 330)
@@ -406,6 +411,9 @@ class GoalWorkflow:
         previous: dict[str, tuple[list[str], bool]] = {}
         initial = True
         while True:
+            length = workflow.info().get_current_history_length()
+            if length >= HISTORY_BUDGET and workflow.patched(HISTORY_PATCH):
+                return "REQUIRES_REVIEW"
             generation = len(self._commands)
             plan = await self._load_through_outage(goal_id, initial=initial, deadline=deadline)
             initial = False
