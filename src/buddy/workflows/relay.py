@@ -163,6 +163,11 @@ class Relay:
             error = "TRANSIENT" if exc.status in _RETRYABLE else "REJECTED"
         except (TimeoutError, ConnectionError):
             error = "TRANSIENT"
+        except Exception as exc:
+            # An unknown SDK, codec or transport fault. Delivery stays bounded and
+            # at-least-once: a START is confirmed by exact run, and signals deduplicate.
+            _LOG.warning("Relay delivery failed unexpectedly: %s", type(exc).__name__)
+            error = "TRANSIENT"
         if error == "TRANSIENT" and claim.attempts >= MAX_DELIVERY_ATTEMPTS:
             error = "EXHAUSTED"
         if not await finish_claim(self.engine, claim, run_id=run_id, error=error):
@@ -200,6 +205,12 @@ async def _run(check: bool, redrive: UUID | None = None) -> None:
                 outcome = await relay.deliver_one() or await relay.recover_stalled()
             except SQLAlchemyError:
                 _LOG.warning("Relay transaction unavailable; outstanding claims will expire")
+                await asyncio.sleep(1)
+                continue
+            except Exception as exc:
+                # One bad command or page must not stop every later delivery. Its claim
+                # expires and is retried within its bounded budget.
+                _LOG.warning("Relay iteration failed: %s", type(exc).__name__)
                 await asyncio.sleep(1)
                 continue
             if outcome is None:
