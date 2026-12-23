@@ -9,7 +9,7 @@ P02 adds owner-scoped conversations, editable intent drafts, and an explicit inb
 | POST `/api/v1/conversations` | `project_id` to start an empty conversation |
 | POST `/api/v1/conversations/{id}/messages?project_id=…` | `owner_words`; returns a scoped draft |
 | POST `/api/v1/intent-drafts` | `project_id` and `owner_words` |
-| GET/PATCH `/api/v1/intent-drafts/{id}?project_id=…` | PATCH takes `expected_version` and an explicit edited proposal |
+| GET/PATCH `/api/v1/intent-drafts/{id}?project_id=…` | PATCH takes `expected_version` and an explicit edited proposal. `confidence` is the model's advisory hint: an edit clears it, so send `null` or omit it; a number returns 422 `DRAFT_CONFIDENCE_READ_ONLY` |
 | GET/POST `/api/v1/inbox/{id}/suggestions?project_id=…` | POST takes the inbox item's `expected_version` and summarizes the inbox as untrusted data |
 | POST `/api/v1/suggestions/{id}/decision?project_id=…` | `Idempotency-Key` and `{"decision":"accept","expected_version":1}`, or `dismiss`; acceptance returns a draft ID only |
 

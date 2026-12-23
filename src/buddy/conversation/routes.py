@@ -233,6 +233,13 @@ def install_conversation(
         actor: Annotated[Actor, Depends(current_actor)],
     ) -> IntentDraft:
         command = await body(request, DraftEdit)
+        if command.confidence is not None:
+            # The stored value would be the owner's, not the model's; refuse, don't drop it.
+            raise RequestRejected(
+                422,
+                "DRAFT_CONFIDENCE_READ_ONLY",
+                "Confidence is the model's hint; an owner edit clears it. Send null or omit it.",
+            )
         try:
             async with engine.begin() as conn:
                 await require_owner(conn, actor, project_id)

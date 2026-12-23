@@ -76,6 +76,15 @@ class DraftCommand(ConversationCommand, MessageCommand):
 
 class DraftEdit(IntentProposal):
     expected_version: Annotated[int, Field(ge=1, le=1000000)]
+    # Confidence is the model's advisory hint. An owner edit clears it; the route
+    # refuses a non-null value with 422 DRAFT_CONFIDENCE_READ_ONLY.
+    confidence: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = Field(
+        default=None,
+        description=(
+            "Read-only model hint. An owner edit clears it; send null or omit it. "
+            "A non-null value is refused with 422 DRAFT_CONFIDENCE_READ_ONLY."
+        ),
+    )
 
 
 class ConversationSummary(ConversationCommand):

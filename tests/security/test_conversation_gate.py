@@ -226,6 +226,36 @@ def test_authenticated_owner_edit_does_not_execute_model_proposal(client, phase)
 
 
 @pytest.mark.gate("P02-T11")
+def test_owner_edit_refuses_confidence_instead_of_dropping_it(client, phase):
+    made = response_ok(draft(client, phase))
+    resource = f"/api/v1/intent-drafts/{made['id']}"
+    request = {"headers": phase.auth("a"), "params": {"project_id": str(phase.a)}}
+    edit = {"expected_version": made["version"], "intent": "clarify"}
+    refused = client.patch(resource, json={**edit, "confidence": 0.9}, **request)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "DRAFT_CONFIDENCE_READ_ONLY"
+    unchanged = response_ok(client.get(resource, **request))
+    assert unchanged["version"] == made["version"]
+    # null (as the console and mobile app send) and omission both clear the model hint.
+    for supplied in ({"confidence": None}, {}):
+        current = response_ok(client.get(resource, **request))
+        edited = response_ok(
+            client.patch(
+                resource,
+                json={**edit, "expected_version": current["version"], **supplied},
+                **request,
+            )
+        )
+        assert edited["confidence"] is None
+        assert edited["version"] == current["version"] + 1
+    schema = client.app.openapi()["paths"]["/api/v1/intent-drafts/{draft_id}"]["patch"]
+    confidence = schema["requestBody"]["content"]["application/json"]["schema"]["properties"][
+        "confidence"
+    ]
+    assert "DRAFT_CONFIDENCE_READ_ONLY" in confidence["description"]
+
+
+@pytest.mark.gate("P02-T11")
 def test_current_surface_requires_separate_goal_commit(upgraded, record_property):
     current = make_phase(upgraded, "head")
     # The current schema contains the Goals domain; inspect its actual rows, not
