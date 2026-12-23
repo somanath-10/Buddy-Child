@@ -19,6 +19,7 @@ import contextlib
 import hashlib
 import hmac
 import json
+import math
 import os
 import queue
 import secrets
@@ -45,6 +46,7 @@ STALE_SECONDS = 30  # a proxy silent for this long is treated as gone
 KEEP_SECONDS = 90 * 86400
 MAX_REVIEW_CHARS = 200_000  # more than a person can review is refused
 MAX_PENDING = 50
+WAIT_SECONDS = 45.0  # how long a call waits for the owner before the agent is told to wait
 TICKET_SECONDS = 300  # a one-time address to the page works this long
 
 # Everything else a client may send is refused, so a future method cannot slip past the gate.
@@ -82,6 +84,19 @@ def canonical(value: object) -> str:
 def fold(key: str) -> str:
     """A key as a lenient decoder may read it: letter case and compatibility forms ignored."""
     return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", key).casefold())
+
+
+def wait_seconds(text: str | None) -> float:
+    """BUDDY_GUARD_WAIT, kept between 0 and PENDING_SECONDS. "nan" or "inf" would mean that the
+    call is never answered, so anything that is not a finite number gives the default."""
+    try:
+        value = float(text or WAIT_SECONDS)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value):
+        warn(f"BUDDY_GUARD_WAIT={visible(str(text))[:40]} is not a number of seconds; using 45")
+        return WAIT_SECONDS
+    return min(max(value, 0.0), float(PENDING_SECONDS))
 
 
 def lookalike(keys: object, known: frozenset[str]) -> bool:
@@ -702,7 +717,7 @@ class Proxy:
         self.session = secrets.token_hex(8)
         self.server = Server(self.store, name, command, env)
         self.page = Page(self.store, self.session)
-        self.wait_seconds = float(os.environ.get("BUDDY_GUARD_WAIT") or 45)
+        self.wait_seconds = wait_seconds(os.environ.get("BUDDY_GUARD_WAIT"))
         self.lock = threading.Lock()
         self.out_lock = threading.Lock()
         self.outbox: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()

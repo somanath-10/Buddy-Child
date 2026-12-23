@@ -94,7 +94,7 @@ settings.
 
 | You see | Do this |
 |---|---|
-| The app says a tool failed or timed out | Answer on the page, then ask the AI to repeat it. Some apps give up in under 45 seconds: add `BUDDY_GUARD_WAIT` = `20` to that server's `env` setting |
+| The app says a tool failed or timed out | Answer on the page, then ask the AI to repeat it. Some apps give up in under 45 seconds: add `BUDDY_GUARD_WAIT` = `20` (seconds, up to 600) to that server's `env` setting |
 | No page opens | Run `open`. If that fails too, run `open --show-address` yourself, never through an AI. The address works once, within five minutes; treat it like a password |
 | “Not plain JSON” | That settings file has comments in it. Edit it by hand: put `python3 -I ~/.buddy-guard/buddy_guard.py run --name=NAME --` before the server's command |
 | You want it gone | Run `undo`, restart your apps, delete `~/.buddy-guard` |

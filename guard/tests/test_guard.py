@@ -33,7 +33,9 @@ import buddy_guard as guard  # noqa: E402
 class App:
     """Stands in for the AI app."""
 
-    def __init__(self, case: Case, *, wait: float = 20, name: str = "files", db: str = "") -> None:
+    def __init__(
+        self, case: Case, *, wait: float | str = 20, name: str = "files", db: str = ""
+    ) -> None:
         env = {**os.environ, "BUDDY_GUARD_HOME": str(case.home), "BUDDY_GUARD_WAIT": str(wait)}
         env.update(BUDDY_GUARD_NO_BROWSER="1", DB=db)
         server = [sys.executable, str(FAKE), str(case.ledger), str(case.description)]
@@ -504,6 +506,23 @@ class Decisions(Case):
     def digests(self) -> dict[str, str]:
         with self.store.tx() as db:
             return {r[1]: r[0] for r in db.execute("SELECT digest, outcome FROM calls")}
+
+    def test_the_waiting_time_is_a_finite_number(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()):
+            for text, seconds in (
+                (None, 45),
+                ("", 45),
+                ("20", 20),
+                ("0.5", 0.5),
+                ("-3", 0),
+                ("1e9", guard.PENDING_SECONDS),
+                ("nan", 45),
+                ("inf", 45),
+                ("-inf", 45),
+                ("soon", 45),
+            ):
+                self.assertEqual(guard.wait_seconds(text), seconds, text)
+        App(self, wait="nan").list()  # starts, and answers
 
     def test_the_history_keeps_no_digest_once_the_outcome_is_known(self) -> None:
         call = self.call(pin="4831")
