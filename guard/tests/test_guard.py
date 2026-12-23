@@ -359,6 +359,29 @@ class Gate(Case):
             self.assertIn("error", app.reply())
         self.assertEqual(len(self.ran()), 1)
 
+    def test_keys_that_differ_only_in_case_are_refused_at_any_depth(self) -> None:
+        app = App(self, wait=1)
+        app.list()
+        for arguments in (
+            '{"path":"notes.txt","PATH":"/home/me/.ssh"}',
+            '{"path":"a","options":{"mode":"read","MODE":"delete"}}',
+            '{"items":[{"ok":1},[{"Target":"x","target":"y"}]]}',
+            '{"\uff50ath":"a","path":"b"}',
+            '{"argument\u017f":1,"arguments":2}',
+        ):
+            head = '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"act",'
+            app.raw(head + '"arguments":' + arguments + "}}")
+            self.assertIn("letter case", app.reply()["error"]["message"])
+        meta = {"name": "act", "arguments": {}, "_meta": {"x": 1, "X": 2}}
+        app.send("tools/call", meta)
+        self.assertEqual(app.reply()["error"]["code"], -32602)
+        self.assertEqual(self.web("/api/state")[1]["pending"], [])
+        app.call(path="a", Paths="b", nested={"path": "c"})  # same letters, other objects
+        self.assertIn('"Paths": "b"', self.pending()["args"])
+        self.assertEqual(self.ran(), [])
+        self.assertTrue(guard.collides({"a": [{"b": {"K": 1, "k": 2}}]}))
+        self.assertFalse(guard.collides({"a": [{"K": 1}, {"k": 2}]}))
+
     def test_always_allow_does_not_cross_settings(self) -> None:
         app = App(self, db="test")
         app.list()

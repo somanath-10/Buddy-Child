@@ -74,10 +74,30 @@ def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+def fold(key: str) -> str:
+    """A key as a lenient decoder may read it: letter case and compatibility forms ignored."""
+    return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", key).casefold())
+
+
 def lookalike(keys: object, known: frozenset[str]) -> bool:
     """Some servers ignore letter case in keys, so "Name" could override the "name" shown."""
-    folded = {k.casefold() for k in known}
-    return any(k not in known and k.casefold() in folded for k in map(str, iter(keys)))  # type: ignore[call-overload]
+    folded = {fold(k) for k in known}
+    return any(k not in known and fold(k) in folded for k in map(str, iter(keys)))  # type: ignore[call-overload]
+
+
+def collides(value: object) -> bool:
+    """Two keys of one object, at any depth, that a lenient decoder could take for one: the
+    owner would see both, and the server might act on either."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if len({fold(str(k)) for k in item}) != len(item):
+                return True
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
 
 
 def visible(text: str, *, newlines: bool = False) -> str:
@@ -798,10 +818,12 @@ class Proxy:
             or not isinstance(arguments, (dict, type(None)))
             or lookalike(params, CALL_KEYS)
             or not isinstance(params.get("_meta", {}), dict)
+            or collides(params)
         ):
             with self.lock:
                 self.waiting.pop(key)
-            self.fail(message["id"], -32602, "Invalid tool call")
+            text = "Invalid tool call. Keys that differ only in letter case are refused."
+            self.fail(message["id"], -32602, text)
             return
         call = Call(self.store, self.server, params)
         call_id = secrets.token_hex(8)
