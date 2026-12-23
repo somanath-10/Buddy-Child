@@ -270,6 +270,30 @@ class Gate(Case):
         again.reply()
         self.assertEqual(len(self.ran()), 1)
 
+    def test_calls_still_waiting_are_answered_when_the_server_dies(self) -> None:
+        app = App(self)
+        app.list()
+        waiting = app.call(path="w")
+        self.pending()
+        crash = app.call("crash")
+        for _ in range(100):
+            found = [p for p in self.web("/api/state")[1]["pending"] if p["tool"] == "crash"]
+            if found:
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.web("/api/answer", {"id": found[0]["id"], "choice": "once"})[0], 200)
+        told = {}
+        for _ in range(2):
+            reply = app.reply()
+            told[reply["id"]] = reply["result"]["content"][0]["text"]
+        self.assertIn("may or may not have happened", told[crash])
+        self.assertIn("nothing was done", told[waiting])
+        self.assertEqual(app.process.wait(15), 1)
+        self.assertEqual([c["name"] for c in self.ran()], ["crash"])
+        with self.store.tx() as db:
+            left = db.execute("SELECT count(*) FROM requests WHERE status='pending'").fetchone()[0]
+        self.assertEqual(left, 0)
+
     def test_killed_proxy_leaves_the_action_uncertain(self) -> None:
         app = App(self)
         app.list()

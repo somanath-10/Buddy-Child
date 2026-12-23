@@ -856,14 +856,16 @@ class Proxy:
             self._gate(key, message)
         except Exception as error:
             warn(f"refused a call after an internal error: {error}")
-            with self.lock:
-                self.waiting.pop(key, None)
-                already = key in self.sent
-            if not already:
+            with self.lock:  # whoever takes a call out of self.waiting answers it
+                owned = self.waiting.pop(key, None) is not None
+            if owned:
                 self.tell(request_id, "Something went wrong here, so nothing was done.")
 
     def _gate(self, key: str, message: Json) -> None:
-        cancelled = self.waiting[key]
+        with self.lock:
+            cancelled = self.waiting.get(key)
+        if cancelled is None:  # server_gone() has answered it already
+            return
         params = message.get("params")
         arguments = params.get("arguments", {}) if isinstance(params, dict) else None
         if (
@@ -877,9 +879,10 @@ class Proxy:
             or collides(params)
         ):
             with self.lock:
-                self.waiting.pop(key)
-            text = "Invalid tool call. Keys that differ only in letter case are refused."
-            self.fail(message["id"], -32602, text)
+                owned = self.waiting.pop(key, None) is not None
+            if owned:
+                text = "Invalid tool call. Keys that differ only in letter case are refused."
+                self.fail(message["id"], -32602, text)
             return
         call = Call(self.store, self.server, params)
         call_id = secrets.token_hex(8)
@@ -888,7 +891,7 @@ class Proxy:
         while True:
             if cancelled.is_set() or self.closing:
                 with self.lock:
-                    self.waiting.pop(key)
+                    self.waiting.pop(key, None)
                 self.withdraw(call)
                 return
             verdict, text = decide(self.store, self.session, call, call_id)
@@ -906,15 +909,15 @@ class Proxy:
                 break
             cancelled.wait(0.25)
         with self.lock:
-            self.waiting.pop(key)
-            send = verdict == RUN and not cancelled.is_set() and not self.closing
+            owned = self.waiting.pop(key, None) is not None
+            send = owned and verdict == RUN and not cancelled.is_set() and not self.closing
             if send:
                 self.sent[key] = {"method": "tools/call", "call": call_id}
         if send:
             self.to_server(message)
         elif verdict == RUN:
             self.finish(call_id, "not run")
-        elif not cancelled.is_set():
+        elif owned and not cancelled.is_set():
             self.tell(message["id"], text)
 
     def withdraw(self, call: Call) -> None:
@@ -978,6 +981,9 @@ class Proxy:
                 return
             self.closing = True
             lost, self.sent = self.sent, {}
+            stranded, self.waiting = self.waiting, {}
+        for event in stranded.values():
+            event.set()  # its gate thread withdraws the request and sends nothing
         try:
             for key, sent in lost.items():
                 if "call" not in sent:
@@ -989,6 +995,12 @@ class Proxy:
                     json.loads(key),
                     "The tool stopped before answering. The action may or may not have happened. "
                     "Do not repeat it; ask the owner to check first.",
+                )
+            for key in stranded:
+                self.tell(
+                    json.loads(key),
+                    "The tool server stopped before this action was sent to it, so nothing was "
+                    "done.",
                 )
             self.leave()
             with contextlib.suppress(OSError):
