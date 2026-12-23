@@ -166,7 +166,17 @@ class EncryptedMinio:
         ciphertext = self._cipher(evidence.key_ref).encrypt(nonce, content, binding)
         self.bucket.create(storage_ref, _prefix(evidence) + nonce + ciphertext)
         # Never publish successful metadata on write ACK alone.
-        self.get(storage_ref, evidence)
+        try:
+            self.get(storage_ref, evidence)
+        except BlobError:
+            # The immutable key is never reused, so an unverified object only takes
+            # space: remove it now. If removal also fails, the staged-row janitor
+            # still owns the key; the read-back failure is what the caller sees.
+            try:
+                self.bucket.remove(storage_ref)
+            except BlobError:
+                pass
+            raise
         return evidence
 
     def get(self, storage_ref: str, evidence: EncryptionEvidence) -> bytes:
