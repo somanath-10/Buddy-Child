@@ -148,7 +148,9 @@ export class Buddy {
     check.draft(p, draft.id, draft.version + 1), 'PATCH', {
       expected_version: draft.version, ...fields, constraints: { deploy: false }, ambiguities: [], confidence: null,
     }, undefined, 200);
+  // The server keeps at most three questions per goal and lists them all.
   questions = (p: string, goal: string) => this.call(scoped('goals', goal, p, '/questions'), check.page(check.question(p, goal), 3, false));
+  question = (p: string, goal: string, id: string) => this.call(scoped('questions', id, p), check.question(p, goal, id));
   async answer(p: string, goal: Goal, shown: Question, reply: Reply, key: string) {
     const id = shown.question_id;
     const q = await this.call(scoped('questions', id, p), check.question(p, goal.id, id));

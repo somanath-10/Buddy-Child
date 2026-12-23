@@ -107,6 +107,12 @@ test('projects/goals use cursor, notifications use after, and goal questions are
     }
     if (i>0) assert.equal(params.get('project_id'),p);
   }
+  // A notice's question is loaded by its own id and must belong to the notice's goal.
+  const exact = new Buddy('a.b.c',async url => {
+    assert.equal(new URL(url).pathname,'/api/v1/questions/' + questionId); return json(question);
+  });
+  assert.equal((await exact.question(p,goalId,questionId)).question_id,questionId);
+  await assert.rejects(exact.question(p,id(7),questionId),fail(502));
   for (const invalid of [
     {items:Array(4).fill(question)}, {items:[{...question,project_id:id(7)}]},
     {items:[{...question,goal_id:id(7)}]}, {items:[{...question,kind:'choice',choice_ids:['a','a']}]},

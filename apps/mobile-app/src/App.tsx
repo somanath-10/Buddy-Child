@@ -546,7 +546,12 @@ function Desk() {
                 })} compact />}
               {n.subject_kind === 'owner_question' && <Button label="Review referenced question" disabled={busy}
                 onPress={() => void run(async () => {
-                  await refresh('Goals', n.goal_id); setQuestionId(n.subject_ref); setScreen('Goals'); flash();
+                  await refresh('Goals', n.goal_id);
+                  // Open the exact referenced question, bound to its goal, not whatever the list held.
+                  const referenced = await session.api.question(project.id, n.goal_id, n.subject_ref);
+                  setQuestions(list => list.some(q => q.question_id === referenced.question_id)
+                    ? list.map(q => q.question_id === referenced.question_id ? referenced : q) : [...list, referenced]);
+                  setQuestionId(referenced.question_id); setScreen('Goals'); flash();
                 })} compact />}
               {!n.read_at && <Button label="Mark notice as read" disabled={busy}
                 onPress={() => void run(async () => {
