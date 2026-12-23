@@ -265,7 +265,7 @@ async def _verified_evidence(
     predicates = tuple(dict.fromkeys(p for c in criteria for p in FIXTURE_CRITERIA[c]))
     context = PlanContext(goal, revision, f"fixture:{project}", predicates)
     try:
-        plan = validate_plan(latest["payload"], context)
+        plan = validate_plan(latest["payload"], context, stored=True)
         if plan.plan_hash != latest["plan_hash"]:
             return None
         execution = Execution(conn, project, context, draft)

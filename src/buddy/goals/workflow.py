@@ -207,7 +207,7 @@ class GoalState:
                 plan.plan_hash,
                 snapshot,
             )
-        validated = validate_plan(plan.payload.model_dump(mode="json"), context)
+        validated = validate_plan(plan.payload.model_dump(mode="json"), context, stored=True)
         if validated.plan_hash != plan.plan_hash:
             raise PlanRejected("PLAN_HASH_MISMATCH")
         work = Execution(self.conn, self.goal.project_id, context, self.goal.draft_digest)

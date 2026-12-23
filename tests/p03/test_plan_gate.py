@@ -45,6 +45,8 @@ def test_required_task_cannot_depend_on_optional_task():
     payload["tasks"][1]["depends_on"].append("optional")
     with pytest.raises(PlanRejected, match="PLAN_OPTIONAL_DEPENDENCY"):
         validate_plan(payload, context)
+    # A plan that was already ACTIVE before this rule keeps its accepted shape.
+    assert validate_plan(payload, context, stored=True).order[-1] == "verify"
     # An optional child of an optional parent, or of a required one, stays valid.
     payload["tasks"][1]["depends_on"].remove("optional")
     child = copy.deepcopy(optional)

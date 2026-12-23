@@ -330,7 +330,9 @@ def validate_plan(
     *,
     capture_shadow: bool = False,
     shadow_as_of: datetime | None = None,
+    stored: bool = False,
 ) -> ValidatedPlan:
+    """stored=True rechecks a plan that is already ACTIVE; it keeps that plan's rules."""
     try:
         plan = PlanProposal.model_validate(payload)
     except ValidationError:
@@ -365,8 +367,9 @@ def validate_plan(
             raise PlanRejected("PLAN_INPUT_SCOPE")
         # An optional task may fail without failing the goal, but a dependent
         # never becomes ready without verified parents. A required child of an
-        # optional parent would make that parent silently required.
-        if task.required and any(not table[up].required for up in task.depends_on):
+        # optional parent would make that parent silently required. A plan
+        # activated before this rule keeps running as it was accepted.
+        if not stored and task.required and any(not table[up].required for up in task.depends_on):
             raise PlanRejected("PLAN_OPTIONAL_DEPENDENCY")
         allowed_refs = {context.target_ref}
         for upstream in task.depends_on:
