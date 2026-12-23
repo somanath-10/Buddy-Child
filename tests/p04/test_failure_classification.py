@@ -8,6 +8,7 @@ recorded histories is covered by test_workflow_contracts.py.
 import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from http.client import RemoteDisconnected
 from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
@@ -28,15 +29,26 @@ from integrations.object_store import BlobError
 pytestmark = pytest.mark.unit
 
 
-def hidden(trigger: Exception) -> ArtifactUnavailable:
-    """The artifact service's opaque error, raised from a store fault as it does."""
-    try:
+def wrapped(*chain: Exception) -> Exception:
+    """Raise each error while handling the previous one, as the store and service do."""
+    error: Exception | None = None
+    for outer in chain:
         try:
-            raise trigger
-        except Exception:
-            raise ArtifactUnavailable() from None
-    except ArtifactUnavailable as error:
-        return error
+            if error is None:
+                raise outer
+            try:
+                raise error
+            except Exception:
+                raise outer from None
+        except Exception as raised:
+            error = raised
+    assert error is not None
+    return error
+
+
+def hidden(*chain: Exception) -> Exception:
+    """The artifact service's opaque error over a store error, with its context kept."""
+    return wrapped(*chain, ArtifactUnavailable())
 
 
 class Store:
@@ -70,12 +82,13 @@ def classify(error: Exception, monkeypatch) -> list[ApplicationError]:
     [
         ConnectionResetError("object store reset"),
         TimeoutError(),
-        BlobError("unreachable"),
-        hidden(BlobError("put failed")),
         hidden(OSError("dns")),
+        # MinIO: an HTTP or socket fault becomes "private storage unavailable".
+        hidden(ConnectionRefusedError(), BlobError("private storage unavailable")),
+        hidden(RemoteDisconnected(), BlobError("private storage unavailable")),
         OperationalError("SELECT 1", {}, Exception("connection refused")),
     ],
-    ids=["reset", "timeout", "blob", "hidden-blob", "hidden-os", "database"],
+    ids=["reset", "timeout", "hidden-os", "store-refused", "store-dropped", "database"],
 )
 def test_evidence_outage_is_retryable_never_a_denial(error, monkeypatch):
     for failure in classify(error, monkeypatch):
@@ -91,11 +104,21 @@ def test_evidence_outage_is_retryable_never_a_denial(error, monkeypatch):
     [
         ArtifactDenied(),
         hidden(ArtifactDenied()),  # digest or size mismatch on read-back
+        hidden(BlobError("object unavailable")),  # missing or corrupt object
+        hidden(ValueError(), BlobError("artifact authentication failed")),
         ArtifactUnavailable(),  # no configured store
         IntegrityError("INSERT", {}, Exception("duplicate")),
         RuntimeError("unexpected"),
     ],
-    ids=["denied", "integrity-check", "unconfigured", "constraint", "unknown"],
+    ids=[
+        "denied",
+        "integrity-check",
+        "missing-or-corrupt",
+        "unauthenticated",
+        "unconfigured",
+        "constraint",
+        "unknown",
+    ],
 )
 def test_evidence_verdicts_stay_definite(error, monkeypatch):
     verify, stage = classify(error, monkeypatch)

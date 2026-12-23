@@ -2,18 +2,13 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
+from http.client import HTTPException
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 from temporalio.exceptions import ApplicationError
 
-from buddy.artifact_service import (
-    ArtifactChain,
-    ArtifactDenied,
-    ArtifactService,
-    ArtifactUnavailable,
-    StagedArtifact,
-)
+from buddy.artifact_service import ArtifactChain, ArtifactDenied, ArtifactService, StagedArtifact
 from buddy.gateway.failures import is_transient
 from buddy.goals.workflow import GoalState
 from buddy.plans.validation import PlanContext, PlanRejected, StrategySelection, TaskProposal
@@ -25,7 +20,23 @@ from buddy.verification.runtime import VerifiedReceipt, verify_runtime
 from common.actor import Actor, ProjectScope
 from common.runtime_fixture import INPUT_BYTES, PATCH_DIGEST, README_BYTES, RunTaskSpec
 from integrations.github.read_adapter import COMMIT_SHA, GitReadAdapter, SourceDenied
-from integrations.object_store import BlobError
+
+
+def _outage(error: BaseException) -> bool:
+    """A transport fault anywhere in the suppressed context chain, not a verdict.
+
+    The artifact service and the store wrap every fault in an opaque error and keep
+    its trigger only as context. A missing, corrupt or unauthenticated object is a
+    BlobError with no transport fault behind it.
+    """
+    seen: BaseException | None = error
+    for _ in range(8):
+        if seen is None:
+            return False
+        if isinstance(seen, (OSError, HTTPException)):
+            return True
+        seen = seen.__context__
+    return False
 
 
 def _failure(error: Exception, denied: str) -> ApplicationError:
@@ -34,16 +45,7 @@ def _failure(error: Exception, denied: str) -> ApplicationError:
     Messages are fixed codes: transport and encryption errors can include private
     configuration. An exhausted TRANSIENT fault is reviewed, never a failed task.
     """
-    # The service hides a store fault behind ArtifactUnavailable and keeps the
-    # trigger only as suppressed context. A failed digest or attestation is a verdict.
-    store = isinstance(error, ArtifactUnavailable) and isinstance(
-        error.__context__, (BlobError, OSError)
-    )
-    if (
-        store
-        or isinstance(error, (BlobError, OSError))
-        or (isinstance(error, SQLAlchemyError) and is_transient(error))
-    ):
+    if _outage(error) or (isinstance(error, SQLAlchemyError) and is_transient(error)):
         return ApplicationError("ARTIFACT_STORAGE_UNAVAILABLE", type="TRANSIENT")
     return ApplicationError(denied, type="DENIED", non_retryable=True)
 
