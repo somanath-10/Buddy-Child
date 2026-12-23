@@ -348,3 +348,50 @@ def test_history_budget_applies_only_to_patched_histories(monkeypatch):
     stub = Stub(single_task(), history=gw.HISTORY_BUDGET, unpatched=frozenset({gw.HISTORY_PATCH}))
     assert stub.run(monkeypatch) == "COMPLETED"
     assert stub.names() == ["load_plan", "finish_goal"] and stub.finished == ["VERIFY"]
+
+
+def waiting_past_the_limit(*, cancelled_after: bool = False):
+    """An open question that would outlive the goal, so only the goal limit wakes it."""
+    expires = int((datetime(2026, 1, 1, tzinfo=UTC) + timedelta(hours=100)).timestamp() * 1000)
+    plans = [
+        PlanSnapshot(
+            1,
+            [TaskRef("inspect", [], True, False)],
+            question_id=str(uuid4()),
+            expires_at_ms=expires,
+            decision="OPEN",
+            wait_reason="QUESTION",
+        )
+    ]
+
+    async def load(stub):
+        plan = plans[0]
+        if stub.clock >= datetime(2026, 1, 1, tzinfo=UTC) + gw.GOAL_LIMIT and cancelled_after:
+            return PlanSnapshot(1, plan.tasks, cancelled=True)
+        return plan
+
+    return {"load_plan": load, "refresh_goal": load}
+
+
+@pytest.mark.gate("P04-T06")
+def test_goal_limit_ends_with_its_own_reason_not_an_owner_cancel(monkeypatch):
+    stub = Stub(waiting_past_the_limit())
+    assert stub.run(monkeypatch) == "FAILED"
+    assert stub.finished == ["GOAL_LIMIT"]
+    assert stub.clock - datetime(2026, 1, 1, tzinfo=UTC) == gw.GOAL_LIMIT
+    assert "run_task" not in stub.names()
+
+
+@pytest.mark.gate("P04-T06")
+def test_owner_cancel_at_the_goal_limit_stays_a_cancel(monkeypatch):
+    stub = Stub(waiting_past_the_limit(cancelled_after=True))
+    stub.run(monkeypatch)
+    assert stub.finished == ["CANCEL_REQUESTED"]
+
+
+@pytest.mark.gate("P04-T06")
+def test_goal_limit_reason_applies_only_to_patched_histories(monkeypatch):
+    # A history recorded before the patch replays its original cancel-style finish.
+    stub = Stub(waiting_past_the_limit(), unpatched=frozenset({gw.GOAL_LIMIT_PATCH}))
+    stub.run(monkeypatch)
+    assert stub.finished == ["CANCEL_REQUESTED"]

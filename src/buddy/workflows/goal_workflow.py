@@ -54,6 +54,9 @@ EXECUTOR_WAITS = (10, 30, 60, 120, 300)
 # (51,200 events) would terminate the run. A publish phase adds at most ~10,000.
 HISTORY_PATCH = "w6-history-budget-v1"
 HISTORY_BUDGET = 20_000
+# Histories that record this patch end a goal that reached GOAL_LIMIT as GOAL_LIMIT, not
+# as an owner cancel. finish_goal closes its open question and records FAILED or PARTIAL.
+GOAL_LIMIT_PATCH = "w7-goal-limit-reason-v1"
 ADMISSION_BACKOFF = (5, 15, 45, 60)
 # A stalled START is retried every five minutes. Outlast three lost replies.
 LATE_ADMISSION_BACKOFF = (330, 330, 330)
@@ -419,6 +422,8 @@ class GoalWorkflow:
             initial = False
             if plan.cancelled or workflow.now() >= deadline:
                 self._revision = plan.revision
+                if not plan.cancelled and workflow.patched(GOAL_LIMIT_PATCH):
+                    return "GOAL_LIMIT"
                 return "CANCEL_REQUESTED"
             if github_protocol and plan.publication_blocked:
                 return "FAILED"

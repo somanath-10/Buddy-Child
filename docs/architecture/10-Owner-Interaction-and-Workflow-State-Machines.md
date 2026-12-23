@@ -47,7 +47,8 @@ All transitions guarded by version, scope and audit. Unknown from external effec
 | WAITING_OWNER | decline/expiry | FAILED if no effect and required blocked; PARTIAL if verified effect/deliverable remains; UNCERTAIN if unknown |
 | RUNNING | required tasks done / no active tasks | VERIFYING |
 | RUNNING/VERIFYING | permitted replan within goal revision budget | PLANNING after freeze old revision |
-| any nonterminal | owner cancel/goal deadline | CANCEL_REQUESTED; stop new planning/dispatch, cancel work, reconcile |
+| any nonterminal | owner cancel | CANCEL_REQUESTED; stop new planning/dispatch, cancel work, reconcile |
+| any nonterminal, no owner cancel | goal deadline (73 h from workflow start) | not a cancel: stop new planning/dispatch, close any open question, fence unsent actions, stop work; audit `goal_limit_reached`; FAILED, or PARTIAL if verified useful effects exist; UNCERTAIN then REQUIRES_REVIEW if an effect is unknown. Histories recorded before patch `w7-goal-limit-reason-v1` keep the earlier CANCEL_REQUESTED path |
 | RUNNING/VERIFYING/CANCEL_REQUESTED | external effect unknown | UNCERTAIN; reconciliation only |
 | UNCERTAIN | exact effect resolved | VERIFYING or CANCEL_REQUESTED as appropriate |
 | UNCERTAIN | reconciliation budget exhausted | REQUIRES_REVIEW; no retry without explicit remediation authorization |

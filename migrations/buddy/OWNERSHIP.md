@@ -24,6 +24,8 @@ in its docstring and in its section below:
   refuses `downgrade()` with a `RuntimeError` naming what it preserves. Rollback means:
   stop the affected services, keep the database, restore compatible binaries, and fix
   forward with a new migration. 0001–0016, 0019, 0021, 0023–0027 and 0033 are this kind.
+
+  forward with a new migration. 0001–0016, 0019, 0021, 0023–0027 and 0035 are this kind.
 - **Objects only, reversible.** A migration that only adds or replaces indexes, functions,
   triggers or row policies, and never rewrites a record, has a `downgrade()` that removes
   exactly those objects or restores the previous definitions. 0017, 0018, 0020, 0022,
@@ -409,3 +411,13 @@ hold and no link, such as an unheld catalog record, still becomes unreadable at
 stays manual until production retention windows are set. **Rollback:** restore the previous
 binaries; the downgrade drops the hold trigger and its function, restores the 0008 policy and
 drops `retained_evidence`. No records are touched.
+
+## Goal limit reason (0035)
+
+The audit event list gains `goal_limit_reached`, written by the workflow worker's existing
+column-limited audit insert when a goal reaches its 73-hour limit without an owner cancel.
+`audit.owner_goal_page` keeps its signature, owner (`buddy_audit_owner`) and Gateway EXECUTE
+grant; it and the partial index `owner_console_audit_goal_events` now include the new event.
+No role gains a grant. **Rollback:** restore the previous binaries; the old console code would
+refuse a page that holds the new event, so keep the new gateway with this schema. The
+downgrade is refused, to preserve the audit records.

@@ -773,6 +773,7 @@ class GoalActivities:
                 "DECLINED",
                 "EXPIRED",
                 "REQUIRES_REVIEW",
+                "GOAL_LIMIT",
             }:
                 raise PlanRejected("INVALID_REASON")
             if state.revision != request.revision and not (
@@ -788,6 +789,9 @@ class GoalActivities:
             ):
                 await state.move("CANCEL_REQUESTED")
             review = request.reason == "REQUIRES_REVIEW"
+            # The goal ran out of time; nobody cancelled it. Its open question is closed,
+            # and it ends FAILED, or PARTIAL with verified work, unless an effect is unknown.
+            limit = request.reason == "GOAL_LIMIT" and not state.cancelled
             useful = complete = False
             if state.latest:
                 try:
@@ -804,7 +808,7 @@ class GoalActivities:
                     await _question(state, cancel=True)
                     review = True
                 else:
-                    q = await _question(state, cancel=state.cancelled or review)
+                    q = await _question(state, cancel=state.cancelled or review or limit)
                     if q and q.state == "OPEN":
                         raise PlanRejected("QUESTION_NOT_ANSWERED")
                     review |= any(t.status in UNKNOWN for t in work.work.values())
@@ -863,5 +867,14 @@ class GoalActivities:
                     outcome = "COMPLETED"
                 else:
                     outcome = "PARTIAL" if useful else "FAILED"
+            if limit:
+                await append_audit(
+                    state.conn,
+                    uuid4(),
+                    "goal_limit_reached",
+                    "allowed",
+                    project_id=state.goal.project_id,
+                    target_id=state.goal.id,
+                )
             await state.move(outcome)
             return outcome

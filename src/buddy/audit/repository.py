@@ -24,6 +24,7 @@ type AuditEvent = Literal[
     "goal_state_changed",
     "goal_replanned_fixture",
     "goal_finalization_unconfirmed",
+    "goal_limit_reached",
     "task_state_changed",
     "question_created",
     "question_answered",

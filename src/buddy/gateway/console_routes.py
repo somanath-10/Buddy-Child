@@ -45,6 +45,7 @@ class AuditItem(StrictDTO):
         "goal_plan_validated",
         "goal_replanned_fixture",
         "goal_finalization_unconfirmed",
+        "goal_limit_reached",
     ]
     result: Literal["allowed", "denied", "quarantined"]
     occurred_at: AwareDatetime
