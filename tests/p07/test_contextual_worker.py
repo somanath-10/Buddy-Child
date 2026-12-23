@@ -113,6 +113,7 @@ def test_trusted_runtime_verified_patch_roundtrip(
                     await DockerSandbox.build(),
                     task_queue=relay.task_queue,
                     artifacts=artifacts,
+                    require_plan_claims=False,
                 )
                 async with worker:
                     assert await handle.result(follow_runs=False) == "COMPLETED"

@@ -26,7 +26,9 @@ async def main():
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     try:
         sandbox = await Paused.build()
-        async with await build_fixture_worker(client, engine, sandbox, task_queue=queue):
+        async with await build_fixture_worker(
+            client, engine, sandbox, task_queue=queue, require_plan_claims=False
+        ):
             await stop.wait()
     finally:
         await engine.dispose()

@@ -41,8 +41,13 @@ async def build_fixture_worker(
     task_queue: str,
     artifacts: ArtifactService | None = None,
     github: GitReadback | None = None,
+    require_plan_claims: bool = True,
 ) -> Worker:
-    """Opt-in factory, never registered on the default goal or executor queue."""
+    """Opt-in factory, never registered on the default goal or executor queue.
+
+    Like the service worker it requires durable plan-generation claims (migration
+    0021). Only historical phase fixtures on older schemas may opt out.
+    """
     if (
         not fullmatch(r"127\.0\.0\.1:[1-9][0-9]{0,4}", client.service_client.config.target_host)
         or engine.url.host != "127.0.0.1"
@@ -86,6 +91,12 @@ async def build_fixture_worker(
     runtime = RuntimeDispatch(runner, sandbox)
     return build_worker(
         client,
-        GoalActivities(engine, runtime=runtime, artifacts=artifacts, github=github),
+        GoalActivities(
+            engine,
+            runtime=runtime,
+            artifacts=artifacts,
+            github=github,
+            require_plan_claims=require_plan_claims,
+        ),
         task_queue=task_queue,
     )

@@ -92,6 +92,7 @@ def test_p06_both_proofs_committed_but_corrupt_reviewer_patch_prevents_completio
                     await DockerSandbox.build(),
                     task_queue=relay.task_queue,
                     artifacts=service,
+                    require_plan_claims=False,
                 )
                 handle = client.get_workflow_handle(workflow_id(goal))
                 async with worker:

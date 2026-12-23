@@ -49,6 +49,7 @@ async def workers(db, store, address, *, mode=FakeMode.SUCCESS, provider=None):
             task_queue=relay.task_queue,
             artifacts=ArtifactService(core, store),
             github=GitReadback(db.github_reader.url()),
+            require_plan_claims=False,
         )
         executor = Executor(
             private,

@@ -120,7 +120,11 @@ def test_opt_in_real_worker_two_roles_and_independent_replay(
         async with scheduled(db, temporal_address, goal, ordinary) as (relay, engine, handles):
             handle, legacy = handles
             worker = await build_fixture_worker(
-                relay.client, engine, sandbox, task_queue=relay.task_queue
+                relay.client,
+                engine,
+                sandbox,
+                task_queue=relay.task_queue,
+                require_plan_claims=False,
             )
             async with worker:
                 assert await handle.result(follow_runs=False) == "COMPLETED"
@@ -206,7 +210,11 @@ def test_successful_builder_cannot_override_failed_independent_test(
         sandbox = Observed(await DockerSandbox.build(), fail_replay=True)
         async with scheduled(db, temporal_address, goal) as (relay, engine, (handle,)):
             async with await build_fixture_worker(
-                relay.client, engine, sandbox, task_queue=relay.task_queue
+                relay.client,
+                engine,
+                sandbox,
+                task_queue=relay.task_queue,
+                require_plan_claims=False,
             ):
                 assert await handle.result(follow_runs=False) == "FAILED"
             assert len(sandbox.calls) == 2 and sandbox.calls[0] == sandbox.calls[1]
@@ -260,7 +268,11 @@ def test_owner_cancel_joins_sandbox_cleanup_before_finishing(
         sandbox = Observed(await DockerSandbox.build(), pause=True)
         async with scheduled(db, temporal_address, goal) as (relay, engine, (handle,)):
             async with await build_fixture_worker(
-                relay.client, engine, sandbox, task_queue=relay.task_queue
+                relay.client,
+                engine,
+                sandbox,
+                task_queue=relay.task_queue,
+                require_plan_claims=False,
             ):
                 async with asyncio.timeout(15):
                     while not sandbox.calls or b"Up" not in await containers(sandbox.calls[0]):
@@ -357,7 +369,11 @@ def test_real_worker_crash_reaps_older_fence_before_redelivery(
                 assert await containers(prior)
                 assert counts(db, goal) == ("RUNNING", 0, 1, 0, 0, 0)
                 async with await build_fixture_worker(
-                    relay.client, engine, sandbox, task_queue=relay.task_queue
+                    relay.client,
+                    engine,
+                    sandbox,
+                    task_queue=relay.task_queue,
+                    require_plan_claims=False,
                 ):
                     assert await handle.result(follow_runs=False) == "COMPLETED"
                 assert (await handle.describe()).run_id == run_id
