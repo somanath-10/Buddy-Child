@@ -83,6 +83,8 @@ class ConversationService:
         key: str | None = None,
     ) -> IntentDraft:
         draft_id = uuid4()
+        # The model budget scope; a takeover of an expired claim gets its own.
+        attempt_id: UUID | None = None
         async with self._engine.begin() as conn:
             await require_owner(conn, actor, project_id)
             repo = ConversationRepository(conn)
@@ -102,26 +104,33 @@ class ConversationService:
                         raise GatewayError(claim.failure_code)
                     existing = await repo.get_draft(project_id, actor.id, claim.draft_id)
                     if existing is None:
+                        # Another attempt holds an unexpired lease on this claim.
                         raise DraftRequestPending
                     return existing
+                draft_id, attempt_id = claim.draft_id, claim.attempt_id
 
         # The claim commits before inference; no auth data or DB connection goes to the model.
         try:
-            return await self._prepare(actor, project_id, words, cid, trace_id, draft_id, key)
+            return await self._prepare(
+                actor, project_id, words, cid, trace_id, draft_id, attempt_id
+            )
         except (Exception, asyncio.CancelledError) as error:
-            if key is not None and not isinstance(error, GatewayError):
+            if attempt_id is not None and not isinstance(error, GatewayError):
                 # A database failure, a scope change or a cancellation is not the key's result.
-                # Without this, every retry with the same key would stay pending for ever.
-                await self._release_claim(project_id, actor.id, draft_id)
+                # Without this, every retry with the same key would wait for the lease.
+                await self._release_claim(project_id, actor.id, draft_id, attempt_id)
             raise
 
-    async def _release_claim(self, project_id: UUID, actor_id: UUID, draft_id: UUID) -> None:
+    async def _release_claim(
+        self, project_id: UUID, actor_id: UUID, draft_id: UUID, attempt_id: UUID
+    ) -> None:
         # Best effort: the caller must see the original failure. The function never removes
-        # a claim whose draft was committed or whose model outcome was recorded.
+        # a claim whose draft was committed, whose model outcome was recorded, or that
+        # another attempt took over.
         with suppress(SQLAlchemyError):
             async with self._engine.begin() as conn:
                 await ConversationRepository(conn).release_draft_claim(
-                    project_id, actor_id, draft_id
+                    project_id, actor_id, draft_id, attempt_id
                 )
 
     async def _prepare(
@@ -132,7 +141,7 @@ class ConversationService:
         cid: UUID | None,
         trace_id: UUID,
         draft_id: UUID,
-        key: str | None,
+        attempt_id: UUID | None,
     ) -> IntentDraft:
         message_id = uuid4()
         try:
@@ -140,23 +149,31 @@ class ConversationService:
                 purpose="intent_draft",
                 caller=Caller("conversation", "conversation", "1"),
                 project_id=project_id,
-                scope_id=draft_id,
+                # The first attempt's ID is the draft ID; a takeover is budgeted on its own.
+                scope_id=attempt_id or draft_id,
                 policy="private",
                 owner_text=words,
                 validate=lambda value: validate_proposal(value, words),
             )
         except GatewayError as error:
-            if key is not None:
+            if attempt_id is not None:
                 async with self._engine.begin() as conn:
                     repo = ConversationRepository(conn)
                     if error.code == CAPACITY_BUSY:
                         # No provider was called; the same key may try again later.
-                        await repo.release_draft_claim(project_id, actor.id, draft_id)
+                        await repo.release_draft_claim(project_id, actor.id, draft_id, attempt_id)
                     else:
-                        await repo.record_draft_failure(project_id, actor.id, draft_id, error.code)
+                        await repo.record_draft_failure(
+                            project_id, actor.id, draft_id, attempt_id, error.code
+                        )
             raise
 
         async with self._engine.begin() as conn:
+            if attempt_id is not None and not await ConversationRepository(conn).settle_draft_claim(
+                project_id, actor.id, draft_id, attempt_id
+            ):
+                # A retry took over this attempt's expired lease; only that retry may commit.
+                raise DraftRequestPending
             await require_owner(conn, actor, project_id)
             proposed = confirm_candidate_scope(proposed, await fixture_targets(conn, project_id))
             repo = ConversationRepository(conn)

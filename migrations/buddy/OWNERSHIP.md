@@ -23,7 +23,7 @@ in its docstring and in its section below:
   (evidence, audit, outbox, claims, decisions, erasure markers, grants that protect them)
   refuses `downgrade()` with a `RuntimeError` naming what it preserves. Rollback means:
   stop the affected services, keep the database, restore compatible binaries, and fix
-  forward with a new migration. 0001–0016, 0019, 0021 and 0023–0027 are this kind.
+  forward with a new migration. 0001–0016, 0019, 0021, 0023–0027 and 0033 are this kind.
 - **Objects only, reversible.** A migration that only adds or replaces indexes, functions,
   triggers or row policies, and never rewrites a record, has a `downgrade()` that removes
   exactly those objects or restores the previous definitions. 0017, 0018, 0020, 0022 and
@@ -379,3 +379,14 @@ example a transaction-local `SET LOCAL buddy.actor_id`) and policies on every ga
 table; that is a design change for a later phase.
 **Rollback:** the downgrade drops only these two policies and disables row security; no
 records are touched.
+
+## Draft claim lease (0033)
+
+| Relation or port | Logical writer / PostgreSQL owner | Gateway authority |
+|---|---|---|
+| `conversation.draft_request_keys` | Conversation / `buddy_conversation_owner` | Adds `attempt_id` and `lease_until`; the gateway gains INSERT and UPDATE of those two columns only (still no DELETE, no UPDATE of the key, digest or draft ID). A keyed attempt leases its claim for 300 seconds (`DRAFT_CLAIM_LEASE_SECONDS`). A retry of the same request may take over an expired lease: same draft ID, new attempt ID. Committing the draft, recording a model outcome and releasing all require the current attempt ID, and the commit clears the lease in the draft's own transaction, so an attempt that was taken over cannot commit. A settled claim has no lease. Check: a lease names its attempt. The upgrade leases claims that had neither a draft nor a recorded outcome from their `created_at`. |
+| `conversation.release_draft_attempt` | Conversation / `buddy_conversation_owner` | Gateway EXECUTE only. Like `release_draft_claim` (0024), but deletes the claim only for the attempt that holds its lease. Current gateway code calls this one; `release_draft_claim` keeps its grant for binaries from before 0033. |
+
+**Rollback:** restore the previous binaries; they ignore the new columns, and a claim they
+write has no lease, so it stays pending as before. The downgrade is refused, to preserve the
+claims and their leases.

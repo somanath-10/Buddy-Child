@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from test_conversation_gate import make_phase
 
 from buddy.conversation.repository import ConversationRepository
+from buddy.conversation.service import ConversationService
 from buddy.gateway.app import create_app
 from buddy.model_gateway.service import GatewayError, ModelGateway
 
@@ -22,9 +23,12 @@ ROUTE = "/api/v1/intent-drafts"
 
 @pytest.fixture
 def phase(upgraded):
-    # Exercise the upgrade on the existing head, not a rebuilt schema hardcoded into a test.
+    # Exercise the upgrade that added the keys, not a rebuilt schema hardcoded into a test,
+    # then the later claim changes the current gateway code relies on (0024 release, 0033
+    # lease).
     prior = make_phase(upgraded, "0018_notifier_receipt_priority")
     command.upgrade(Config(str(ROOT / "alembic.ini")), "0019_draft_request_keys")
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
     return prior
 
 
@@ -144,8 +148,13 @@ def test_unknown_post_model_interruption_and_terminal_failure_do_not_redispatch(
     async def interrupted(*args, **kwargs):
         raise RuntimeError("synthetic crash before commit")
 
+    async def stopped(*args, **kwargs):
+        return None
+
     with monkeypatch.context() as mp:
+        # A process that stops after the model call neither commits nor releases its claim.
         mp.setattr(ConversationRepository, "create_message", interrupted)
+        mp.setattr(ConversationService, "_release_claim", stopped)
         with TestClient(
             create_app(phase.settings, phase.gateway), raise_server_exceptions=False
         ) as client:

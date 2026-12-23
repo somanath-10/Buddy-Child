@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import JSON, bindparam, text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -10,8 +10,14 @@ from buddy.conversation.schemas import (
     IntentDraft,
     IntentProposal,
 )
+from buddy.model_gateway.budgets import MAX_PROVIDER_TIMEOUT_SECONDS
 
 COLUMNS = "id, project_id, actor_id, owner_message_id, source_suggestion_id, source_ref, intent, target, criteria, constraints, ambiguities, confidence, version, status"
+
+# How long one keyed draft attempt owns its claim. Well beyond the whole model gateway
+# deadline (two provider timeouts), so only an attempt whose process stopped loses it.
+# Keep in step with migration 0033, which leases claims left unsettled before it.
+DRAFT_CLAIM_LEASE_SECONDS = MAX_PROVIDER_TIMEOUT_SECONDS * 10
 
 
 @dataclass(frozen=True)
@@ -20,6 +26,8 @@ class DraftClaim:
     request_digest: str
     acquired: bool
     failure_code: str | None = None
+    # The attempt that holds the lease; it fences every later write for this claim.
+    attempt_id: UUID | None = None
 
 
 class ConversationRepository:
@@ -29,26 +37,53 @@ class ConversationRepository:
     async def claim_draft_request(
         self, project_id: UUID, actor_id: UUID, key_digest: str, request_digest: str, draft_id: UUID
     ) -> DraftClaim:
+        """Claim a key for a new attempt, or take over the same request's expired lease.
+
+        A takeover keeps the claim's draft ID, so one key never yields two drafts, and gets a
+        new attempt ID; the earlier attempt can then neither commit nor settle the claim.
+        """
         params = {
             "p": project_id,
             "a": actor_id,
             "key": key_digest,
             "digest": request_digest,
             "id": draft_id,
+            "attempt": draft_id,
+            "lease": DRAFT_CLAIM_LEASE_SECONDS,
         }
         inserted = await self._connection.execute(
             text("""
                 INSERT INTO conversation.draft_request_keys
-                    (project_id, actor_id, key_digest, request_digest, draft_id)
-                VALUES (:p, :a, :key, :digest, :id)
+                    (project_id, actor_id, key_digest, request_digest, draft_id,
+                     attempt_id, lease_until)
+                VALUES (:p, :a, :key, :digest, :id,
+                        :attempt, statement_timestamp() + make_interval(secs => :lease))
                 ON CONFLICT (project_id, actor_id, key_digest) DO NOTHING
                 RETURNING draft_id
             """),
             params,
         )
         if inserted.scalar_one_or_none() is not None:
-            return DraftClaim(draft_id, request_digest, True)
-        # A separate READ COMMITTED statement observes the winning insert, even after a race.
+            return DraftClaim(draft_id, request_digest, True, attempt_id=draft_id)
+        # Separate READ COMMITTED statements observe the winning insert, even after a race.
+        # A settled claim (draft committed or failure recorded) has no lease and is never
+        # taken over. Of two racing takeovers, the second re-checks the renewed lease and fails.
+        takeover = uuid4()
+        taken = await self._connection.execute(
+            text("""
+                UPDATE conversation.draft_request_keys
+                SET attempt_id = :attempt,
+                    lease_until = statement_timestamp() + make_interval(secs => :lease)
+                WHERE project_id=:p AND actor_id=:a AND key_digest=:key
+                  AND request_digest=:digest AND failure_code IS NULL
+                  AND lease_until IS NOT NULL AND lease_until <= statement_timestamp()
+                RETURNING draft_id
+            """),
+            {**params, "attempt": takeover},
+        )
+        taken_draft = taken.scalar_one_or_none()
+        if taken_draft is not None:
+            return DraftClaim(taken_draft, request_digest, True, attempt_id=takeover)
         row = (
             (
                 await self._connection.execute(
@@ -64,22 +99,45 @@ class ConversationRepository:
         )
         return DraftClaim(row["draft_id"], row["request_digest"], False, row["failure_code"])
 
+    async def settle_draft_claim(
+        self, project_id: UUID, actor_id: UUID, draft_id: UUID, attempt_id: UUID
+    ) -> bool:
+        """Fence: end this attempt's lease in the draft's own transaction.
+
+        False when another attempt took the claim over; the caller must then roll back. The
+        row lock also makes a concurrent takeover wait and then see the claim settled.
+        """
+        result = await self._connection.execute(
+            text("""
+                UPDATE conversation.draft_request_keys SET lease_until = NULL
+                WHERE project_id=:p AND actor_id=:a AND draft_id=:id AND attempt_id=:attempt
+                  AND failure_code IS NULL AND lease_until IS NOT NULL
+                RETURNING draft_id
+            """),
+            {"p": project_id, "a": actor_id, "id": draft_id, "attempt": attempt_id},
+        )
+        return result.scalar_one_or_none() is not None
+
     async def record_draft_failure(
-        self, project_id: UUID, actor_id: UUID, draft_id: UUID, code: str
+        self, project_id: UUID, actor_id: UUID, draft_id: UUID, attempt_id: UUID, code: str
     ) -> None:
+        """Store a dispatched model outcome for the key, only while this attempt holds it."""
         await self._connection.execute(
             text("""
-                UPDATE conversation.draft_request_keys SET failure_code=:code
-                WHERE project_id=:p AND actor_id=:a AND draft_id=:id AND failure_code IS NULL
+                UPDATE conversation.draft_request_keys SET failure_code=:code, lease_until=NULL
+                WHERE project_id=:p AND actor_id=:a AND draft_id=:id AND attempt_id=:attempt
+                  AND failure_code IS NULL AND lease_until IS NOT NULL
             """),
-            {"p": project_id, "a": actor_id, "id": draft_id, "code": code},
+            {"p": project_id, "a": actor_id, "id": draft_id, "attempt": attempt_id, "code": code},
         )
 
-    async def release_draft_claim(self, project_id: UUID, actor_id: UUID, draft_id: UUID) -> None:
-        """Forget an unsettled claim (no draft, no recorded model outcome); the key stays usable."""
+    async def release_draft_claim(
+        self, project_id: UUID, actor_id: UUID, draft_id: UUID, attempt_id: UUID
+    ) -> None:
+        """Forget this attempt's unsettled claim (no draft, no recorded model outcome)."""
         await self._connection.execute(
-            text("SELECT conversation.release_draft_claim(:p, :a, :id)"),
-            {"p": project_id, "a": actor_id, "id": draft_id},
+            text("SELECT conversation.release_draft_attempt(:p, :a, :id, :attempt)"),
+            {"p": project_id, "a": actor_id, "id": draft_id, "attempt": attempt_id},
         )
 
     async def list_drafts(

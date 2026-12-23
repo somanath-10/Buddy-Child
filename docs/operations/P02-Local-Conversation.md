@@ -44,9 +44,15 @@ code without another model call. From migration `0024`, an attempt that ends
 without a model outcome releases its claim, so a retry with the same key runs
 again: `MODEL_CAPACITY_BUSY` (HTTP 503, `retryable: true`, no provider was
 called), a database failure, an unexpected server error or a cancellation. A
-committed draft or a recorded model failure is never released. If a claim
-never settles because its process stopped, it requires operator
-investigation; it is intentionally not expired or automatically redispatched.
+committed draft or a recorded model failure is never released. From migration
+`0033`, each keyed attempt holds its claim for a five-minute lease, well beyond
+the model gateway's own deadline. If its process stopped, retries with the same
+key return `DRAFT_REQUEST_PENDING` until the lease ends; the next retry then
+takes the claim over and runs again under the same draft ID (with its own
+model budget scope). The earlier attempt is fenced: it can no longer commit a
+draft, record a failure or release the claim, and if it is still running it
+gets 409 `DRAFT_REQUEST_PENDING`. A settled claim is never taken over. Claims
+written by binaries from before `0033` have no lease and stay pending.
 A model failure body says `retryable: true` only when the same request may
 succeed later: `MODEL_CAPACITY_BUSY`, `MODEL_TIMEOUT`, `MODEL_RATE_LIMITED`,
 `MODEL_PROVIDER_ERROR` or `MODEL_RESERVATION_EXPIRED` for an inbox summary or
