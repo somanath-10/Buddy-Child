@@ -46,7 +46,12 @@ again: `MODEL_CAPACITY_BUSY` (HTTP 503, `retryable: true`, no provider was
 called), a database failure, an unexpected server error or a cancellation. A
 committed draft or a recorded model failure is never released. If a claim
 never settles because its process stopped, it requires operator
-investigation; it is intentionally not expired or automatically redispatched. The table stores hashes and IDs, not owner text, raw client
+investigation; it is intentionally not expired or automatically redispatched.
+A model failure body says `retryable: true` only when the same request may
+succeed later: `MODEL_CAPACITY_BUSY`, `MODEL_TIMEOUT`, `MODEL_RATE_LIMITED`,
+`MODEL_PROVIDER_ERROR` or `MODEL_RESERVATION_EXPIRED` for an inbox summary or
+a draft request without a key. A keyed draft request replays any recorded
+model outcome, so only `MODEL_CAPACITY_BUSY` is retryable there. The table stores hashes and IDs, not owner text, raw client
 keys, provider messages, or credentials. Normal model fallback and repair
 limits within the original request are unchanged.
 

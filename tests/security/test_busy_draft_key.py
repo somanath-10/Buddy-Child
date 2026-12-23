@@ -135,3 +135,28 @@ def test_failure_after_the_claim_that_is_not_a_model_outcome_releases_its_key(ph
         assert created.status_code == 201
         assert post().json() == created.json() and calls == 4
     assert phase.query("SELECT count(*) FROM conversation.intent_drafts") == [(1,)]
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_transient_model_outcome_is_retryable_only_without_a_key(phase, monkeypatch):
+    async def rate_limited(self, **kwargs):
+        raise GatewayError("MODEL_RATE_LIMITED")
+
+    monkeypatch.setattr(ModelGateway, "generate", rate_limited)
+    with TestClient(create_app(phase.settings, phase.gateway)) as client:
+
+        def post(**headers):
+            return client.post(
+                "/api/v1/intent-drafts",
+                headers={**phase.auth("a"), **headers},
+                json={"project_id": str(phase.a), "owner_words": "Review my demo repo."},
+            )
+
+        keyless = post()
+        assert keyless.status_code == 503 and keyless.json()["retryable"] is True
+        # The key keeps this dispatched outcome and replays it, so the same request cannot pass.
+        for _ in range(2):
+            keyed = post(**{"Idempotency-Key": "kept"})
+            assert keyed.json()["code"] == "MODEL_RATE_LIMITED"
+            assert keyed.json()["retryable"] is False

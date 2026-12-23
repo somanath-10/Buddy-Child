@@ -23,12 +23,27 @@ MAX_OUTPUT = 1024
 MAX_ATTEMPTS = 3
 # Raised only when no provider was called, so the same request may be retried.
 CAPACITY_BUSY = "MODEL_CAPACITY_BUSY"
+# Outcomes after which the same request may succeed later. Every other code is definite
+# for that request (denied, invalid or over budget) and repeats unless the input changes.
+TRANSIENT_CODES = frozenset(
+    {
+        CAPACITY_BUSY,
+        "MODEL_TIMEOUT",
+        "MODEL_RATE_LIMITED",
+        "MODEL_PROVIDER_ERROR",
+        "MODEL_RESERVATION_EXPIRED",
+    }
+)
 
 
 class GatewayError(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+    @property
+    def retryable(self) -> bool:
+        return self.code in TRANSIENT_CODES
 
 
 class ModelGateway:

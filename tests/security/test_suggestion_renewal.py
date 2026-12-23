@@ -154,3 +154,25 @@ def test_busy_summary_is_retryable_and_changes_nothing(client, phase, monkeypatc
         response = renew(client, phase, inbox_id, 1)
         assert response.status_code == 503 and response.json()["retryable"] is True
     assert renew(client, phase, inbox_id, 1).status_code == 201
+
+
+def test_only_transient_model_outcomes_are_retryable(client, phase, monkeypatch):
+    code = ""
+
+    async def failed(*args, **kwargs):
+        raise GatewayError(code)
+
+    inbox_id = phase.call_hook(client, message(event="transient")).json()["inbox_id"]
+    with monkeypatch.context() as patch:
+        patch.setattr(ModelGateway, "generate", failed)
+        for code, retryable in (
+            ("MODEL_TIMEOUT", True),
+            ("MODEL_RATE_LIMITED", True),
+            ("MODEL_PROVIDER_ERROR", True),
+            ("MODEL_OUTPUT_INVALID", False),
+            ("MODEL_BUDGET_DENIED", False),
+        ):
+            response = renew(client, phase, inbox_id, 1)
+            assert response.status_code == 503 and response.json()["code"] == code
+            assert response.json()["retryable"] is retryable, code
+    assert renew(client, phase, inbox_id, 1).status_code == 201

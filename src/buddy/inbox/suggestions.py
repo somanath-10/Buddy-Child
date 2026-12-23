@@ -15,7 +15,7 @@ from buddy.gateway.errors import ErrorBody
 from buddy.gateway.limits import RequestRejected, bounded_json_body
 from buddy.identity.repository import IdentityRepository, ScopeDenied
 from buddy.model_gateway.routing import Caller
-from buddy.model_gateway.service import CAPACITY_BUSY, GatewayError, ModelGateway
+from buddy.model_gateway.service import GatewayError, ModelGateway
 from common.actor import Actor, ProjectPermission
 from common.strict_json import decode_json
 
@@ -126,7 +126,7 @@ def model_failure(error: GatewayError) -> RequestRejected:
         503,
         error.code,
         "No valid summary was produced.",
-        retryable=error.code == CAPACITY_BUSY,
+        retryable=error.retryable,
     )
 
 

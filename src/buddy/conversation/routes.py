@@ -112,9 +112,10 @@ def install_conversation(
     ) -> IntentDraft:
         if not words.strip() or "\x00" in words:
             raise RequestRejected(422, "INVALID_REQUEST", "Invalid owner text.")
+        key = draft_key(request)
         try:
             return await service.infer_draft(
-                actor, project_id, words, cid, UUID(request.state.request_id), draft_key(request)
+                actor, project_id, words, cid, UUID(request.state.request_id), key
             )
         except DraftRequestConflict as error:
             raise RequestRejected(
@@ -131,7 +132,8 @@ def install_conversation(
                 503,
                 error.code,
                 "Model request could not be completed.",
-                retryable=error.code == CAPACITY_BUSY,
+                # A key keeps a dispatched outcome and replays it; only busy releases the key.
+                retryable=error.code == CAPACITY_BUSY or (key is None and error.retryable),
             ) from error
 
     @router.post(
