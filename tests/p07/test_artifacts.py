@@ -151,8 +151,14 @@ def test_p07_t05_acl_before_get_download_corruption_and_size(
             conn.execute(
                 "SELECT count(*) FROM audit.audit_events WHERE event='artifact_read' AND result='denied'"
             ).fetchone()[0]
-            >= 9
+            >= 7
         )
+        # Integrity/storage failures after an authorized check are withheld, not denials.
+        assert conn.execute(
+            """SELECT count(*),count(*) FILTER (WHERE target_id=%s AND project_id=%s)
+               FROM audit.audit_events WHERE event='artifact_read' AND result='quarantined'""",
+            (key, db.project_a),
+        ).fetchone() == (2, 2)
     record_property("foreign_object_gets", 0)
     record_property("revoked_during_io", "denied")
 
@@ -366,8 +372,16 @@ def test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold(
                 return goal, UUID(snapshot.action_id)
 
             open_goal, open_action = await propose()
-            open_refs = await service.goal_refs(owner, open_goal)
+            listing = uuid4()
+            open_refs = await service.goal_refs(owner, open_goal, trace=listing)
             assert len(open_refs) == 2
+            with connect(db.admin) as conn:
+                # The listing audits each disclosed artifact, never the goal id.
+                assert sorted(
+                    conn.execute(
+                        "SELECT target_id FROM audit.audit_events WHERE trace_id=%s", (listing,)
+                    ).fetchall()
+                ) == sorted((ref,) for ref in open_refs)
             age(db, *open_refs)
             assert await retention.preview(
                 service.engine, owner, mode=store.mode

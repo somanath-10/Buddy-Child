@@ -260,6 +260,10 @@ class ArtifactService:
         async with self.engine.begin() as conn:
             await repo.audit(conn, scope, None, "artifact_read", trace=trace, denied=True)
 
+    async def _withheld(self, scope: ProjectScope, artifact_id: UUID, trace: UUID | None) -> None:
+        async with self.engine.begin() as conn:
+            await repo.audit(conn, scope, artifact_id, "artifact_read", trace=trace, withheld=True)
+
     async def download(
         self,
         scope: ProjectScope,
@@ -277,6 +281,11 @@ class ArtifactService:
                     raise ArtifactDenied()
                 await repo.audit(conn, scope, artifact_id, "artifact_read", trace=trace)
             return content
+        except ArtifactUnavailable:
+            # Only reached after the scoped ready() check: an outage or integrity
+            # failure, not an access denial.
+            await self._withheld(scope, artifact_id, trace)
+            raise
         except ArtifactDenied:
             await self._denied(scope, trace)
             raise
@@ -326,8 +335,12 @@ class ArtifactService:
                 """),
                     params,
                 )
-                await repo.audit(conn, scope, goal_id, "artifact_read", trace=trace)
-                return [UUID(str(row)) for row in rows]
+                refs = [UUID(str(row)) for row in rows]
+                # artifact_read targets an artifact, never the goal id: record each
+                # artifact reference that this bounded listing disclosed.
+                for artifact_id in refs:
+                    await repo.audit(conn, scope, artifact_id, "artifact_read", trace=trace)
+                return refs
         except ArtifactDenied:
             await self._denied(scope, trace)
             raise

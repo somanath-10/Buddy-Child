@@ -99,12 +99,16 @@ async def audit(
     *,
     trace: UUID | None = None,
     denied: bool = False,
+    withheld: bool = False,
 ) -> None:
+    # withheld: an authorized read whose bytes could not be verified or fetched
+    # (integrity or storage failure). It is not an access decision, so it is not
+    # recorded as a denial.
     await append_audit(
         conn,
         trace or uuid4(),
         event,
-        "denied" if denied else "allowed",
+        "denied" if denied else "quarantined" if withheld else "allowed",
         actor_id=scope.actor.id,
         project_id=scope.project_id if not denied else None,
         target_id=artifact_id,
