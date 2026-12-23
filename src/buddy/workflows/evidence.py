@@ -4,9 +4,17 @@ from dataclasses import dataclass
 from hashlib import sha256
 from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
 from temporalio.exceptions import ApplicationError
 
-from buddy.artifact_service import ArtifactChain, ArtifactDenied, ArtifactService, StagedArtifact
+from buddy.artifact_service import (
+    ArtifactChain,
+    ArtifactDenied,
+    ArtifactService,
+    ArtifactUnavailable,
+    StagedArtifact,
+)
+from buddy.gateway.failures import is_transient
 from buddy.goals.workflow import GoalState
 from buddy.plans.validation import PlanContext, PlanRejected, StrategySelection, TaskProposal
 from buddy.policy.canonical import FakePublish
@@ -17,6 +25,27 @@ from buddy.verification.runtime import VerifiedReceipt, verify_runtime
 from common.actor import Actor, ProjectScope
 from common.runtime_fixture import INPUT_BYTES, PATCH_DIGEST, README_BYTES, RunTaskSpec
 from integrations.github.read_adapter import COMMIT_SHA, GitReadAdapter, SourceDenied
+from integrations.object_store import BlobError
+
+
+def _failure(error: Exception, denied: str) -> ApplicationError:
+    """Only a verdict on the evidence is final. An unreachable store or database is not.
+
+    Messages are fixed codes: transport and encryption errors can include private
+    configuration. An exhausted TRANSIENT fault is reviewed, never a failed task.
+    """
+    # The service hides a store fault behind ArtifactUnavailable and keeps the
+    # trigger only as suppressed context. A failed digest or attestation is a verdict.
+    store = isinstance(error, ArtifactUnavailable) and isinstance(
+        error.__context__, (BlobError, OSError)
+    )
+    if (
+        store
+        or isinstance(error, (BlobError, OSError))
+        or (isinstance(error, SQLAlchemyError) and is_transient(error))
+    ):
+        return ApplicationError("ARTIFACT_STORAGE_UNAVAILABLE", type="TRANSIENT")
+    return ApplicationError(denied, type="DENIED", non_retryable=True)
 
 
 def _scope(state: GoalState) -> ProjectScope:
@@ -80,11 +109,8 @@ class ReadChecks:
                 content = await service.read_verified(self.scope, chain, expected_sha256=digest)
                 if sha256(content).hexdigest() != digest:
                     raise ArtifactDenied()
-        except Exception:
-            # Transport and encryption errors can include private configuration.
-            raise ApplicationError(
-                "ARTIFACT_UNVERIFIED", type="DENIED", non_retryable=True
-            ) from None
+        except Exception as error:
+            raise _failure(error, "ARTIFACT_UNVERIFIED") from None
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,10 +174,8 @@ class TaskArtifacts:
                 media_type="application/json",
                 expected_sha256=sha256(content).hexdigest(),
             )
-        except Exception:
-            raise ApplicationError(
-                "ARTIFACT_UNAVAILABLE", type="DENIED", non_retryable=True
-            ) from None
+        except Exception as error:
+            raise _failure(error, "ARTIFACT_UNAVAILABLE") from None
 
     async def finalize(self, work: Execution, staged: StagedArtifact | None) -> None:
         """Under the renewed lock, after the result/attempt writes, before commit."""
