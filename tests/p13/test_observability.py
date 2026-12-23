@@ -16,6 +16,7 @@ from psycopg import sql
 from pydantic import SecretStr
 
 from buddy.gateway.app import create_app
+from buddy.gateway.openapi import current_fixture_openapi
 from buddy.observability.runtime import FleetTelemetry, route_group
 from buddy.observability.snapshot import create_app as create_monitor
 from buddy.observability.snapshot import exposition
@@ -28,6 +29,26 @@ def test_monitor_exposition_rejects_payload_labels_duplicates_and_unbounded_valu
     assert route_group(None) == "unknown"
     assert route_group("/api/v1/goals/{goal_id}") == "goals"
     assert route_group("/api/v1/notifications-lookalike") == "unknown"
+    for template, group in {
+        "/api/v1/projects": "identity",
+        "/api/v1/projects/{project_id}/facts/{fact_id}": "memory",
+        "/api/v1/projects/{project_id}/facts/cleanup": "memory",
+        "/api/v1/projects/{project_id}/context": "memory",
+        "/api/v1/projects/{project_id}/source/tree": "source",
+        "/api/v1/projects/{project_id}/issues/{number}": "source",
+        "/api/v1/projects/{project_id}/pulls/{number}": "source",
+        "/api/v1/projects/{project_id}/unlisted": "unknown",
+        "/api/v1/goals/{goal_id}/artifacts": "artifacts",
+        "/api/v1/goals/{goal_id}/actions": "actions",
+        "/api/v1/goals/{goal_id}/questions": "questions",
+        "/api/v1/goals/{goal_id}/learning-summary": "learning",
+        "/api/v1/goals/{goal_id}/tasks": "goals",
+        "/api/v1/goal-commit-options": "goals",
+        "/health/ready": "health",
+    }.items():
+        assert route_group(template) == group, template
+    # Every registered API route has a group of its own.
+    assert "unknown" not in {route_group(path) for path in current_fixture_openapi()["paths"]}
     assert exposition([("buddy_monitor_goal_wall_p95_seconds_1h", "", None)]) == (
         "# HELP buddy_monitor_snapshot_up The read-only fixture projection succeeded.\n"
         "# TYPE buddy_monitor_snapshot_up gauge\nbuddy_monitor_snapshot_up 1\n"

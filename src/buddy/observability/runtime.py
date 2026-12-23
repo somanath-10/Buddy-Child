@@ -54,11 +54,27 @@ _TEMPLATE_GROUPS = {
     "/api/v1/conversations": "conversation",
     "/api/v1/intent-drafts": "conversation",
     "/api/v1/goals": "goals",
+    "/api/v1/goal-commit-options": "goals",
     "/api/v1/questions": "questions",
     "/api/v1/actions": "actions",
     "/api/v1/artifacts": "artifacts",
     "/api/v1/notifications": "notifications",
     "/api/v1/audit": "audit",
+}
+# Sub-resources that belong to another group than their parent template.
+_PROJECT_CHILDREN = {
+    "facts": "memory",
+    "context": "memory",
+    "source": "source",
+    "issues": "source",
+    "pulls": "source",
+}
+_GOAL_CHILDREN = {
+    "artifacts": "artifacts",
+    "actions": "actions",
+    "questions": "questions",
+    "learning": "learning",
+    "learning-summary": "learning",
 }
 _BOUNDS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.5, 5.0, 8.0)
 
@@ -66,6 +82,13 @@ _BOUNDS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.5, 5.0, 8.0)
 def route_group(template: object) -> str:
     if type(template) is not str:
         return "unknown"
+    parts = template.split("/")
+    if len(parts) > 5 and parts[:3] == ["", "api", "v1"]:
+        if parts[3] == "projects":
+            # An unlisted project sub-resource is not an identity route.
+            return _PROJECT_CHILDREN.get(parts[5], "unknown")
+        if parts[3] == "goals" and parts[5] in _GOAL_CHILDREN:
+            return _GOAL_CHILDREN[parts[5]]
     for prefix, value in _TEMPLATE_GROUPS.items():
         if template == prefix or template.startswith(prefix.rstrip("/") + "/"):
             return value
