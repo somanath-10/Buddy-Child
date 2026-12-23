@@ -1,10 +1,10 @@
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, Security
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -12,7 +12,13 @@ from buddy.audit.repository import append_audit
 from buddy.conversation.routes import install_conversation
 from buddy.gateway.errors import ErrorBody, error_response
 from buddy.gateway.failures import is_transient, log_failure
-from buddy.gateway.limits import RateLimit, RequestRejected, bounded_json_body, source_key
+from buddy.gateway.limits import (
+    RateLimit,
+    RequestRejected,
+    bounded_json_body,
+    parse_json_body,
+    source_key,
+)
 from buddy.gateway.settings import Settings
 from buddy.goals.routes import install_goals
 from buddy.identity.repository import IdentityRepository, ProjectSummary, ScopeDenied
@@ -24,7 +30,6 @@ from buddy.inbox.repository import InboxDenied, InboxRepository
 from buddy.inbox.suggestions import install_suggestions
 from buddy.model_gateway.service import ModelGateway
 from common.actor import Actor, ProjectPermission
-from common.strict_json import decode_json
 from integrations.ingress.signing import IngressRejected
 from integrations.ingress.webhook import PROVIDER, WebhookIngress, WebhookMessage
 
@@ -34,6 +39,13 @@ if TYPE_CHECKING:
 type FixtureSurface = Literal[
     "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p09", "p11", "current"
 ]
+# Ordered: every surface adds the routes of the ones before it.
+SURFACES: tuple[FixtureSurface, ...] = get_args(FixtureSurface.__value__)
+
+
+def since(surface: FixtureSurface, first: FixtureSurface) -> bool:
+    return SURFACES.index(surface) >= SURFACES.index(first)
+
 
 BODY_ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     code: {"model": ErrorBody} for code in (400, 408, 409, 413, 415, 422)
@@ -175,9 +187,7 @@ def install_access(
     @router.get(
         "/inbox",
         responses={422: {"model": ErrorBody}},
-        response_model=InboxPage
-        if fixture_surface in ("p07", "p09", "p11", "current")
-        else LegacyInboxPage,
+        response_model=InboxPage if since(fixture_surface, "p07") else LegacyInboxPage,
     )
     async def inbox(
         request: Request,
@@ -200,7 +210,7 @@ def install_access(
                     scope,
                     cursor,
                     limit + 1,
-                    include_issues=fixture_surface in ("p07", "p09", "p11", "current"),
+                    include_issues=since(fixture_surface, "p07"),
                 )
                 return InboxPage(
                     items=rows[:limit],
@@ -226,11 +236,7 @@ def install_access(
         project_id: UUID,
         actor: Annotated[Actor, Depends(current_actor)],
     ) -> ReviewReceipt:
-        body = await bounded_json_body(request)
-        try:
-            command = ReviewCommand.model_validate(decode_json(body))
-        except (ValueError, ValidationError, RecursionError) as error:
-            raise RequestRejected(422, "INVALID_REQUEST", "Invalid review request.") from error
+        command = await parse_json_body(request, ReviewCommand, "Invalid review request.")
         async with engine.begin() as connection:
             try:
                 scope = await IdentityRepository(connection).require_project(
@@ -312,35 +318,34 @@ def install_access(
         except IngressRejected as error:
             raise RequestRejected(error.status, error.code, "Delivery rejected.") from error
 
-    if fixture_surface != "p01":
+    if since(fixture_surface, "p02"):
         model = ModelGateway(engine)
         install_conversation(
             router, engine, current_actor, model, list_drafts=fixture_surface == "current"
         )
         install_suggestions(router, engine, current_actor, model)
-        if fixture_surface not in ("p01", "p02"):
+        if since(fixture_surface, "p03"):
             install_goals(
                 router,
                 engine,
                 current_actor,
                 model,
-                start_workflow=fixture_surface
-                in ("p04", "p05", "p06", "p07", "p09", "p11", "current"),
+                start_workflow=since(fixture_surface, "p04"),
                 allow_isolated_goals=allow_isolated_goals if fixture_surface == "current" else None,
             )
-        if fixture_surface in ("p04", "p05", "p06", "p07", "p09", "p11", "current"):
+        if since(fixture_surface, "p04"):
             from buddy.gateway.workflow_routes import install_workflow_routes
             from buddy.owner_decisions.routes import install_questions
 
             install_workflow_routes(router, engine, current_actor)
             install_questions(router, engine, current_actor)
 
-    if fixture_surface in ("p05", "p06", "p07", "p09", "p11", "current"):
+    if since(fixture_surface, "p05"):
         from buddy.policy.routes import install_actions
 
         install_actions(router, engine, current_actor)
 
-    if fixture_surface in ("p07", "p09", "p11", "current"):
+    if since(fixture_surface, "p07"):
         from buddy.artifact_service.routes import install_artifacts
         from buddy.gateway.source_read import install_source_read
         from buddy.memory.routes import install_memory
@@ -349,12 +354,12 @@ def install_access(
         install_artifacts(router, engine, current_actor, artifact_store)
         install_source_read(router, engine, current_actor)
 
-    if fixture_surface in ("p09", "p11", "current"):
+    if since(fixture_surface, "p09"):
         from buddy.verification.routes import install_verification
 
         install_verification(router, engine, current_actor)
 
-    if fixture_surface in ("p11", "current"):
+    if since(fixture_surface, "p11"):
         from buddy.shadow_observer.routes import install_learning_summary
 
         install_learning_summary(

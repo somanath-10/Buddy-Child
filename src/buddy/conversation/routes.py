@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from buddy.audit.repository import append_audit
@@ -28,20 +28,14 @@ from buddy.conversation.service import (
     require_owner,
 )
 from buddy.gateway.errors import ErrorBody
-from buddy.gateway.limits import RequestRejected, bounded_json_body
+from buddy.gateway.limits import RequestRejected, parse_json_body
 from buddy.identity.repository import ScopeDenied
 from buddy.model_gateway.service import CAPACITY_BUSY, GatewayError, ModelGateway
 from common.actor import Actor
-from common.strict_json import decode_json
 
 
 async def body[T: BaseModel](request: Request, schema: type[T]) -> T:
-    raw = await bounded_json_body(request)
-    try:
-        decode_json(raw)
-        return schema.model_validate_json(raw)
-    except (ValidationError, ValueError, RecursionError) as error:
-        raise RequestRejected(422, "INVALID_REQUEST", "Invalid request.") from error
+    return await parse_json_body(request, schema)
 
 
 BODY_ERRORS: dict[int | str, dict[str, object]] = {

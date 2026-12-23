@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -12,12 +12,11 @@ from buddy.audit.repository import append_audit
 from buddy.conversation.repository import ConversationRepository
 from buddy.conversation.schemas import IntentProposal
 from buddy.gateway.errors import ErrorBody
-from buddy.gateway.limits import RequestRejected, bounded_json_body
+from buddy.gateway.limits import RequestRejected, parse_json_body
 from buddy.identity.repository import IdentityRepository, ScopeDenied
 from buddy.model_gateway.routing import Caller
 from buddy.model_gateway.service import GatewayError, ModelGateway
 from common.actor import Actor, ProjectPermission
-from common.strict_json import decode_json
 
 type Intent = Literal["review_repository", "explain", "clarify"]
 
@@ -111,11 +110,7 @@ async def require(
 
 
 async def parse[T: BaseModel](request: Request, model: type[T]) -> T:
-    body = await bounded_json_body(request)
-    try:
-        return model.model_validate(decode_json(body))
-    except (ValueError, ValidationError, RecursionError) as error:
-        raise RequestRejected(422, "INVALID_REQUEST", "Invalid suggestion request.") from error
+    return await parse_json_body(request, model, "Invalid suggestion request.")
 
 
 def model_failure(error: GatewayError) -> RequestRejected:

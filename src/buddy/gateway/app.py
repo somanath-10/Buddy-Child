@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from starlette.exceptions import HTTPException
 
-from buddy.gateway.access import FixtureSurface, install_access
+from buddy.gateway.access import SURFACES, FixtureSurface, install_access
 from buddy.gateway.errors import ErrorBody, HealthBody, error_response
 from buddy.gateway.failures import log_failure
 from buddy.gateway.settings import Settings
@@ -41,18 +41,7 @@ def create_app(
     telemetry: FleetTelemetry | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
-    if fixture_surface not in (
-        "p01",
-        "p02",
-        "p03",
-        "p04",
-        "p05",
-        "p06",
-        "p07",
-        "p09",
-        "p11",
-        "current",
-    ) or (fixture_surface != "current" and settings.env != "test"):
+    if fixture_surface not in SURFACES or (fixture_surface != "current" and settings.env != "test"):
         raise ValueError("historical fixture surfaces are test-only")
     if allow_isolated_goals and (settings.env != "test" or fixture_surface != "current"):
         raise ValueError("isolated goals require the current disposable test fixture")

@@ -739,3 +739,16 @@ def test_p01_t11_additive_migration_preserves_p00_baseline(upgraded, record_prop
         assert admin.execute("SELECT count(*) FROM audit.audit_events").fetchone() == (0,)
     record_property("p00_outbox_rows_preserved", 1)
     record_property("destructive_downgrade_refused", True)
+
+
+@pytest.mark.gate("P01-T04")
+@pytest.mark.unit
+def test_fixture_surfaces_are_listed_once_in_phase_order():
+    from typing import get_args
+
+    from buddy.gateway.access import SURFACES, FixtureSurface, since
+
+    assert SURFACES == get_args(FixtureSurface.__value__) and SURFACES[-1] == "current"
+    assert since("current", "p11") and since("p04", "p04") and not since("p03", "p04")
+    with pytest.raises(ValueError, match="test-only"):
+        create_app(Settings(env="test"), fixture_surface="p08")  # type: ignore[arg-type]

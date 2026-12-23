@@ -5,9 +5,11 @@ from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_add
 from time import monotonic
 
 from fastapi import Request
+from pydantic import BaseModel, ValidationError
 from starlette.requests import ClientDisconnect
 
 from buddy.inbox.contracts import MAX_BODY_BYTES
+from common.strict_json import decode_json
 
 
 class RequestRejected(Exception):
@@ -101,3 +103,15 @@ async def bounded_json_body(request: Request) -> bytes:
     except (TimeoutError, ClientDisconnect) as error:
         raise RequestRejected(408, "BODY_TIMEOUT", "Request body was incomplete.") from error
     return bytes(received)
+
+
+async def parse_json_body[T: BaseModel](
+    request: Request, schema: type[T], message: str = "Invalid request."
+) -> T:
+    """Bounded, strict JSON (no duplicate keys or non-finite numbers) validated by schema."""
+    raw = await bounded_json_body(request)
+    try:
+        decode_json(raw)
+        return schema.model_validate_json(raw)
+    except (ValidationError, ValueError, RecursionError) as error:
+        raise RequestRejected(422, "INVALID_REQUEST", message) from error
