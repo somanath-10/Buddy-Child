@@ -10,7 +10,7 @@ from p02.test_model_gateway import Provider, arguments
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from buddy.gateway.app import create_app
-from buddy.model_gateway.budgets import project_budget_from_env
+from buddy.model_gateway.budgets import project_budget_from_env, project_window_from_env
 from buddy.model_gateway.routing import Caller
 from buddy.model_gateway.service import MAX_OUTPUT, GatewayError, ModelGateway
 
@@ -32,6 +32,61 @@ def test_project_budget_is_opt_in_and_rejects_invalid_values(monkeypatch):
         monkeypatch.setenv(SETTING, value)
         with pytest.raises(ValueError, match=SETTING):
             project_budget_from_env()
+
+
+@pytest.mark.unit
+def test_project_budget_window_is_opt_in_positive_and_bounded(monkeypatch):
+    name = "BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS"
+    monkeypatch.delenv(name, raising=False)
+    assert project_window_from_env() is None
+    for value, expected in (
+        ("", None),
+        ("1", 1),
+        ("86400", 86400),
+        (str(366 * 86400), 366 * 86400),
+    ):
+        monkeypatch.setenv(name, value)
+        assert project_window_from_env() == expected
+    for value in ("0", "-1", "1.5", " 60", str(366 * 86400 + 1)):
+        monkeypatch.setenv(name, value)
+        with pytest.raises(ValueError, match=name):
+            project_window_from_env()
+
+
+@pytest.mark.integration
+def test_project_window_admits_once_old_spend_leaves_it(workflow_database, monkeypatch):
+    db = workflow_database
+    monkeypatch.setenv(SETTING, str(RESERVATION))
+    with connect(db.admin) as conn:
+        conn.execute(
+            """INSERT INTO model_gateway.model_usage (id, project_id, scope_id, purpose, role,
+                agent_id, agent_version, profile_id, currency, reserved_minor, settled_minor,
+                result, created_at)
+            VALUES (gen_random_uuid(), %s, gen_random_uuid(), 'plan', 'planner', 'planner', '1',
+                'fake-a', 'USD', %s, %s, 'ok', now() - interval '2 hours')""",
+            (db.project_a, RESERVATION, RESERVATION),
+        )
+
+    async def run():
+        engine = create_async_engine(db.gateway.url(), hide_parameters=True)
+        try:
+            fake = Provider()
+            lifetime = ModelGateway(engine, providers={"fake-a": fake})
+            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
+                await lifetime.generate(**arguments(db.project_a, owner_text=WORDS))
+            monkeypatch.setenv("BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS", "3600")
+            hourly = ModelGateway(engine, providers={"fake-a": fake})
+            assert await hourly.generate(**arguments(db.project_a, owner_text=WORDS)) == {
+                "result": "ok"
+            }
+            # The settled call inside the window now counts against the next one.
+            with pytest.raises(GatewayError, match="MODEL_BUDGET_DENIED"):
+                await hourly.generate(**arguments(db.project_a, owner_text=WORDS))
+            assert len(fake.calls) == 1
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
 
 
 @pytest.mark.integration

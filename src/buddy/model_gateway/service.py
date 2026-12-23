@@ -11,6 +11,7 @@ from buddy.model_gateway.budgets import (
     CapacityBusy,
     UsageLedger,
     project_budget_from_env,
+    project_window_from_env,
 )
 from buddy.model_gateway.ports import ModelRequest, Provider, TransientProviderError
 from buddy.model_gateway.routing import Caller, DataPolicy, Purpose, profiles
@@ -59,7 +60,11 @@ class ModelGateway:
         if budget_minor < 0 or concurrency < 1 or not 0 < timeout <= MAX_PROVIDER_TIMEOUT_SECONDS:
             raise ValueError("invalid local model limits")
         self.ledger = UsageLedger(
-            engine, budget_minor, concurrency, project_budget=project_budget_from_env()
+            engine,
+            budget_minor,
+            concurrency,
+            project_budget=project_budget_from_env(),
+            project_window=project_window_from_env(),
         )
         self.providers: Mapping[str, Provider] = (
             {"fake-a": FakeProviderA(), "fake-b": FakeProviderB()}

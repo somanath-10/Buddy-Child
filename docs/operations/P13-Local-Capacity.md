@@ -99,20 +99,25 @@ preserves the scope-only budget used for the original measurements. Zero denies
 all model dispatch. Invalid values stop gateway construction instead of silently
 disabling the cap.
 
-This is a project-lifetime limit over retained ledger history, not a time-window
-quota. It uses the existing synthetic accounting units, not a suggested dollar
+By default this is a project-lifetime limit over retained ledger history. Set
+`BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS` (1 to 31,622,400) on the same
+processes to count only usage created within that rolling window instead;
+outstanding reservations always count. An invalid window stops gateway
+construction. It uses the existing synthetic accounting units, not a suggested dollar
 budget. Before each dispatch, the same PostgreSQL transaction checks the global
 in-flight count, the scope's spend, and (if configured) the project's spend.
 A known result uses its settled amount; pending or unknown billing counts the
 whole reservation, once. Reaching the exact limit is allowed; exceeding any
-limit returns `MODEL_BUDGET_DENIED` before the provider is called. A fresh
+spend limit returns `MODEL_BUDGET_DENIED` (`retryable: false`) before the
+provider is called. A full in-flight cap with spend still available returns
+`MODEL_CAPACITY_BUSY` (`retryable: true`) instead. A fresh
 scope, worker restart or fallback does not reset project spend. Different
 projects have separate totals and still share the existing in-flight cap. No
 schema migration is required. When enabled, the aggregate scans that project's
 indexed ledger history during admission. This is a local correctness check, not a
 demonstrated high-volume quota service. To restore scope-only behavior, unset the setting
-on all model callers and restart; retain the ledger. Real actor/provider or
-rolling-window quotas and live billing policy remain unspecified.
+on all model callers and restart; retain the ledger. Real actor/provider quotas,
+a default project cap, and live billing policy remain unspecified.
 
 ## Reproduce
 

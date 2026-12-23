@@ -9,17 +9,30 @@ from buddy.model_gateway.routing import Caller, Profile, Purpose
 MAX_PROVIDER_TIMEOUT_SECONDS = 30
 # Beyond the whole gateway deadline, with a separate allowance for DB and process interruption.
 _RESERVATION_MAX_AGE_SECONDS = MAX_PROVIDER_TIMEOUT_SECONDS * 4
+_MAX_WINDOW_SECONDS = 366 * 24 * 3600
+
+
+def _setting(name: str, *, upper: int) -> int | None:
+    raw = getenv(name)
+    if raw is None or raw == "":
+        return None
+    # Restrict configuration to unsigned decimal integers representable by bigint.
+    if not (raw.isascii() and raw.isdecimal() and len(raw) <= 19 and int(raw) <= upper):
+        raise ValueError(f"invalid {name}")
+    return int(raw)
 
 
 def project_budget_from_env() -> int | None:
     """Trusted process setting, in the ledger's integer fake-model units."""
-    raw = getenv("BUDDY_MODEL_PROJECT_BUDGET_MINOR")
-    if raw is None or raw == "":
-        return None
-    # Restrict configuration to unsigned decimal integers representable by bigint.
-    if not (raw.isascii() and raw.isdecimal() and len(raw) <= 19 and int(raw) < 2**63):
-        raise ValueError("invalid BUDDY_MODEL_PROJECT_BUDGET_MINOR")
-    return int(raw)
+    return _setting("BUDDY_MODEL_PROJECT_BUDGET_MINOR", upper=2**63 - 1)
+
+
+def project_window_from_env() -> int | None:
+    """Optional rolling window, in seconds, for the project cap; unset keeps a lifetime cap."""
+    window = _setting("BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS", upper=_MAX_WINDOW_SECONDS)
+    if window == 0:
+        raise ValueError("invalid BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS")
+    return window
 
 
 class BudgetDenied(Exception):
@@ -38,10 +51,14 @@ class UsageLedger:
         concurrency: int,
         *,
         project_budget: int | None = None,
+        project_window: int | None = None,
     ) -> None:
+        if project_window is not None and not 0 < project_window <= _MAX_WINDOW_SECONDS:
+            raise ValueError("invalid project budget window")
         self.engine = engine
         self.budget_minor = budget_minor
         self.project_budget = project_budget
+        self.project_window = project_window
         self.concurrency = concurrency
 
     async def reserve(
@@ -78,16 +95,22 @@ class UsageLedger:
                     FROM model_gateway.model_usage WHERE project_id = :project AND scope_id = :scope
                 """
             else:
+                # Without a window the cap covers all retained history. A window counts
+                # recent usage, and an outstanding reservation always counts, however old.
                 totals_query = """
                     SELECT COALESCE(sum(COALESCE(settled_minor, reserved_minor))
                                       FILTER (WHERE scope_id = :scope),0),
-                           COALESCE(sum(COALESCE(settled_minor, reserved_minor)),0)
+                           COALESCE(sum(COALESCE(settled_minor, reserved_minor))
+                                      FILTER (WHERE CAST(:window AS integer) IS NULL
+                                        OR result = 'pending'
+                                        OR created_at > statement_timestamp()
+                                           - make_interval(secs => :window)),0)
                     FROM model_gateway.model_usage WHERE project_id = :project
                 """
             scope_total, project_total = (
                 await conn.execute(
                     text(totals_query),
-                    {"project": project_id, "scope": scope_id},
+                    {"project": project_id, "scope": scope_id, "window": self.project_window},
                 )
             ).one()
             affordable = scope_total + reserved <= self.budget_minor and (
