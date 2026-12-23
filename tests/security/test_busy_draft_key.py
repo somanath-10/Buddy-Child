@@ -1,12 +1,15 @@
-"""A busy model gateway must not turn an owner's idempotency key into a dead key."""
+"""A busy model gateway or a non-model failure must not turn an idempotency key into a dead key."""
 
+import asyncio
 from uuid import uuid4
 
 import pytest
 from conftest import connect
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 from test_conversation_gate import make_phase
 
+from buddy.conversation.repository import ConversationRepository
 from buddy.gateway.app import create_app
 from buddy.model_gateway.service import GatewayError, ModelGateway
 
@@ -80,3 +83,55 @@ def test_busy_draft_request_releases_its_key(phase, monkeypatch):
                has_function_privilege('buddy_workflow_worker',
                    'conversation.release_draft_claim(uuid,uuid,uuid)','EXECUTE')
     """) == [(False, False)]
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_failure_after_the_claim_that_is_not_a_model_outcome_releases_its_key(phase, monkeypatch):
+    # A database failure, a bug or a cancellation is not the key's result. Before, the claim
+    # stayed pending for ever and every retry with the same key returned 409.
+    generate = ModelGateway.generate
+    calls = 0
+
+    async def counted(self, **kwargs):
+        nonlocal calls
+        calls += 1
+        return await generate(self, **kwargs)
+
+    create_message = ConversationRepository.create_message
+    failures = [
+        OperationalError("INSERT", {}, Exception("connection lost")),
+        RuntimeError("synthetic bug"),
+        asyncio.CancelledError(),
+    ]
+
+    async def flaky(self, message):
+        if failures:
+            raise failures.pop(0)
+        return await create_message(self, message)
+
+    monkeypatch.setattr(ModelGateway, "generate", counted)
+    monkeypatch.setattr(ConversationRepository, "create_message", flaky)
+    with TestClient(
+        create_app(phase.settings, phase.gateway), raise_server_exceptions=False
+    ) as client:
+
+        def post():
+            return client.post(
+                "/api/v1/intent-drafts",
+                headers={**phase.auth("a"), "Idempotency-Key": "same-key"},
+                json={"project_id": str(phase.a), "owner_words": "Review my demo repo."},
+            )
+
+        lost = post()
+        assert lost.status_code == 503 and lost.json()["code"] == "DEPENDENCY_UNAVAILABLE"
+        assert lost.json()["retryable"] is True
+        assert phase.query("SELECT count(*) FROM conversation.draft_request_keys") == [(0,)]
+        assert post().status_code == 500
+        assert phase.query("SELECT count(*) FROM conversation.draft_request_keys") == [(0,)]
+        assert post().status_code == 500
+        assert phase.query("SELECT count(*) FROM conversation.draft_request_keys") == [(0,)]
+        created = post()
+        assert created.status_code == 201
+        assert post().json() == created.json() and calls == 4
+    assert phase.query("SELECT count(*) FROM conversation.intent_drafts") == [(1,)]

@@ -276,7 +276,7 @@ workflows first: older code cannot replay histories that contain the new patch m
 
 | Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
 |---|---|---|
-| `conversation.release_draft_claim` | Conversation / `buddy_conversation_owner` | Gateway EXECUTE only. Deletes one exact project, actor and draft claim that has neither a draft nor a recorded failure. Called only when no model provider was dispatched. The gateway still has no DELETE on `conversation.draft_request_keys`. |
+| `conversation.release_draft_claim` | Conversation / `buddy_conversation_owner` | Gateway EXECUTE only. Deletes one exact project, actor and draft claim that has neither a draft nor a recorded failure. Called when the attempt ended without a model outcome: capacity busy (no provider dispatched), a database or unexpected error, or a cancellation. The gateway still has no DELETE on `conversation.draft_request_keys`. |
 | `inbox.inbox_suggestions` | Inbox / `buddy_inbox_owner` | Grants unchanged. Adds the terminal, undecided `EXPIRED` status. A partial unique index allows one non-expired suggestion per message, so accepted or dismissed messages cannot be summarized again. |
 | `inbox.redact_expired_text` | Inbox / `buddy_inbox_owner` | `buddy_retention_service` EXECUTE only. Past `retain_until` plus one minute, clears message content, sender display and suggestion summaries, and stamps `inbound_events.text_redacted_at`. Keeps identifiers, digests, versions, attachment references and every FK target. |
 | `audit.audit_events` | Audit / `buddy_audit_owner` | Adds `inbox_text_expired`. The Inbox owner role receives column-limited INSERT for the function above, no SELECT. |

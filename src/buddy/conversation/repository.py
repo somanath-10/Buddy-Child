@@ -76,7 +76,7 @@ class ConversationRepository:
         )
 
     async def release_draft_claim(self, project_id: UUID, actor_id: UUID, draft_id: UUID) -> None:
-        """Forget a claim whose model call was never dispatched, so its key stays usable."""
+        """Forget an unsettled claim (no draft, no recorded model outcome); the key stays usable."""
         await self._connection.execute(
             text("SELECT conversation.release_draft_claim(:p, :a, :id)"),
             {"p": project_id, "a": actor_id, "id": draft_id},

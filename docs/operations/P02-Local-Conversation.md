@@ -40,9 +40,13 @@ state, including later edits. Changing the request under that key returns
 409 `DRAFT_REQUEST_PENDING`, including after a process interruption. Retry
 with the **same** key to check for completion. Do not mint a new key in
 response to a timeout. A terminal model failure replays its original 503
-code without another model call. If a claim never settles, it requires
-operator investigation; it is intentionally not expired or automatically
-redispatched. The table stores hashes and IDs, not owner text, raw client
+code without another model call. From migration `0024`, an attempt that ends
+without a model outcome releases its claim, so a retry with the same key runs
+again: `MODEL_CAPACITY_BUSY` (HTTP 503, `retryable: true`, no provider was
+called), a database failure, an unexpected server error or a cancellation. A
+committed draft or a recorded model failure is never released. If a claim
+never settles because its process stopped, it requires operator
+investigation; it is intentionally not expired or automatically redispatched. The table stores hashes and IDs, not owner text, raw client
 keys, provider messages, or credentials. Normal model fallback and repair
 limits within the original request are unchanged.
 

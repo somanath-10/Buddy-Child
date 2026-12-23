@@ -1,8 +1,11 @@
+import asyncio
 import hashlib
 import json
 import re
+from contextlib import suppress
 from uuid import UUID, uuid4
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from buddy.audit.repository import append_audit
@@ -103,6 +106,34 @@ class ConversationService:
                     return existing
 
         # The claim commits before inference; no auth data or DB connection goes to the model.
+        try:
+            return await self._prepare(actor, project_id, words, cid, trace_id, draft_id, key)
+        except (Exception, asyncio.CancelledError) as error:
+            if key is not None and not isinstance(error, GatewayError):
+                # A database failure, a scope change or a cancellation is not the key's result.
+                # Without this, every retry with the same key would stay pending for ever.
+                await self._release_claim(project_id, actor.id, draft_id)
+            raise
+
+    async def _release_claim(self, project_id: UUID, actor_id: UUID, draft_id: UUID) -> None:
+        # Best effort: the caller must see the original failure. The function never removes
+        # a claim whose draft was committed or whose model outcome was recorded.
+        with suppress(SQLAlchemyError):
+            async with self._engine.begin() as conn:
+                await ConversationRepository(conn).release_draft_claim(
+                    project_id, actor_id, draft_id
+                )
+
+    async def _prepare(
+        self,
+        actor: Actor,
+        project_id: UUID,
+        words: str,
+        cid: UUID | None,
+        trace_id: UUID,
+        draft_id: UUID,
+        key: str | None,
+    ) -> IntentDraft:
         message_id = uuid4()
         try:
             proposed = await self._model.generate(
