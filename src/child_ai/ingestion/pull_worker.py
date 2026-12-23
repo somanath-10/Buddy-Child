@@ -12,7 +12,7 @@ import ssl
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from typing import Literal, Protocol
 
 import psycopg
@@ -30,6 +30,7 @@ _CONSUMER = r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}"
 _EVENT = r"event_[0-9a-f]{32}"
 _MAX_BYTES = 256 * 1024
 _MAX_STREAM_DELAY = 300.0
+_MAX_PAGES = 100
 _LOG = logging.getLogger(__name__)
 
 
@@ -135,6 +136,28 @@ class PollReport:
     failed: int = 0
     # Skipped this round because the stream is still backing off after a failure.
     deferred: int = 0
+    scope: Literal["feed_stream_page", "feed_stream_list"] = "feed_stream_page"
+    pages: int = 1
+
+    def merge(self, later: "PollReport") -> "PollReport":
+        """Totals over consecutive stream-list pages; continuation is the last page's."""
+        counts = {
+            f.name: getattr(self, f.name) + getattr(later, f.name)
+            for f in fields(self)
+            if f.name not in {"continuation", "scope"}
+        }
+        return PollReport(**counts, continuation=later.continuation, scope="feed_stream_list")
+
+    def problems(self) -> tuple[str, ...]:
+        """Fixed names of what blocks progress; a backed-off stream counts as failed."""
+        kinds = {
+            "quarantined": self.quarantined,
+            "checkpoint_required": self.checkpoint_required,
+            "gaps": self.gaps,
+            "lineage_mismatch": self.lineage_mismatch,
+            "failed": self.failed or self.deferred,
+        }
+        return tuple(kind for kind, count in kinds.items() if count)
 
     @property
     def status(self) -> str:
@@ -157,8 +180,9 @@ class PollReport:
 
     def summary(self) -> str:
         return (
-            f"Learner poll applied={self.applied} scope=feed_stream_page status={self.status} "
-            f"streams_checked={self.streams_checked} quarantined={self.quarantined} "
+            f"Learner poll applied={self.applied} scope={self.scope} status={self.status} "
+            f"pages={self.pages} streams_checked={self.streams_checked} "
+            f"quarantined={self.quarantined} "
             f"checkpoint_required={self.checkpoint_required} gaps={self.gaps} "
             f"lineage_mismatch={self.lineage_mismatch} failed={self.failed} "
             f"deferred={self.deferred} "
@@ -281,6 +305,16 @@ class PullWorker:
             counts["deferred"],
         )
 
+    def poll_all_pages(self, max_pages: int = _MAX_PAGES) -> PollReport:
+        """Walk the stream list once from its start; continuation means the cap was hit."""
+        if not 1 <= max_pages <= _MAX_PAGES:
+            raise ValueError("invalid learning poll page bound")
+        self._stream_after = None
+        total = self.poll_report()
+        while total.continuation and total.pages < max_pages:
+            total = total.merge(self.poll_report())
+        return total if total.pages > 1 else replace(total, scope="feed_stream_list")
+
     def _poll_stream(self, stream: str, offset: int) -> tuple[int, _StreamStatus]:
         if self.store.blocked(stream):
             mismatch = self.store.lineage_mismatch(stream)
@@ -374,6 +408,29 @@ class PullWorker:
             raise FeedUnavailable("invalid learning feed ACK receipt") from None
 
 
+class _Alarm:
+    """Log a degraded or failing service poll on change and then every few minutes."""
+
+    def __init__(self, repeat_after: float = 300.0) -> None:
+        self._last: object = None
+        self._logged_at = 0.0
+        self._repeat_after = repeat_after
+
+    def update(self, problem: object, message: str = "") -> None:
+        """problem is a fixed key (None when healthy); message is a count-only summary."""
+        now = time.monotonic()
+        if problem is None:
+            if self._last is not None:
+                _LOG.warning("Learner poll recovered")
+            self._last = None
+            return
+        if problem != self._last or now - self._logged_at >= self._repeat_after:
+            # Summaries carry only counts and fixed reasons: no stream IDs or secrets.
+            _LOG.warning("%s", message)
+            self._logged_at = now
+        self._last = problem
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true", help="run one bounded feed poll")
@@ -389,6 +446,7 @@ def main() -> int:
     if os.environ.get("CHILD_DB_USER", "child_ingest") != "child_ingest":
         raise ValueError("fixed learner runtime role required")
     delay = 1.0
+    alarm = _Alarm()
     while True:
         try:
             with psycopg.connect(
@@ -402,22 +460,30 @@ def main() -> int:
                 )
                 while True:
                     try:
-                        report = worker.poll_report()
-                        if report.failed:
-                            # Counts only: stream identities stay out of logs.
-                            _LOG.warning("LEARNER_STREAMS_FAILED %s", report.summary())
                         if args.once:
+                            report = worker.poll_all_pages()
                             print(report.summary())
                             return report.exit_code
-                        delay = 1 if report.applied else min(30, 2 * delay)
-                    except FeedUnavailable:
+                        report = worker.poll_report()
+                        # A blocked stream never makes progress on its own: say so.
+                        # Counts only: stream identities stay out of logs.
+                        problems = report.problems()
+                        prefix = "LEARNER_STREAMS_FAILED " if "failed" in problems else ""
+                        alarm.update(problems or None, prefix + report.summary())
+                        busy = report.applied or report.continuation
+                        delay = 1 if busy else min(30, 2 * delay)
+                    except FeedUnavailable as error:
                         if args.once:
                             raise
+                        reason = f"Learner poll status=unavailable reason={error}"
+                        alarm.update(reason, reason)
                         delay = min(30, 2 * delay)
                     time.sleep(random.uniform(delay * 0.8, delay))
         except psycopg.OperationalError:
             if args.once:
                 raise
+            reason = "Learner poll status=unavailable reason=learner database unavailable"
+            alarm.update(reason, reason)
             delay = min(30, 2 * delay)
             time.sleep(random.uniform(delay * 0.8, delay))
 

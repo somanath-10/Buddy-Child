@@ -47,11 +47,20 @@ that the producer is delivering or that a stream is ingesting.
 ### Diagnose one learner poll
 
 In the private local synthetic Compose project, the pull worker's normal `--once` mode
-prints aggregate counts for the bounded stream-list page: applied events, checked streams,
-quarantines, streams requiring a checkpoint, and sequence gaps. The `continuation` flag means
-the feed returned a next-page cursor; that next page can be empty. A zero-work page reports `idle_in_page`; if any checked stream is blocked,
-the status is `degraded` (exit 2) even when another stream made progress. A failed request
-still fails the command (exit 1). Streams not returned in that page were not checked.
+walks the whole stream list from its start (at most 100 list pages) and prints aggregate
+counts: list pages read, applied events, checked streams, quarantines, streams requiring a
+checkpoint, sequence gaps, lineage mismatches and failed streams (`scope=feed_stream_list`).
+`continuation=true` means the 100-page bound was reached and later streams were not checked.
+A run with no work reports `idle_in_page`; if any checked stream is blocked, the status is
+`degraded` (exit 2) even when another stream made progress. A failed request still fails the
+command (exit 1).
+
+The long-running service (the Compose default) logs the same count-only summary as a warning
+when a poll is degraded (a quarantined stream, a required checkpoint, a lineage mismatch or an
+in-page sequence gap never clears by itself; a failing stream is prefixed
+`LEARNER_STREAMS_FAILED`), and when the feed or learner database is unavailable. It logs on each
+change and then every five minutes while the condition lasts, and logs once when polling
+recovers. It does not back off between stream-list pages.
 The summary contains no event data, credentials, or stream IDs. Unlike the freshness readout,
 this is a normal pull: it can apply events and acknowledge committed cursors.
 
