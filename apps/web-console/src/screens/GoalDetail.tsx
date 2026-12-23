@@ -45,10 +45,13 @@ function GoalDetails({ api, project, navigate, id, goal, goalError, refreshGoal 
   const revisionKey = project.id + id + ":" + (workflow.data?.plan_revision ?? "none");
   const stateKey = revisionKey + ":" + (workflow.data?.version ?? 0)
     + ":" + JSON.stringify(workflow.data?.task_states ?? {});
-  const plan = useResource(revisionKey, (signal) => api.tasks(project.id, id, signal), { enabled });
-  const timeline = useResource(stateKey, (signal) => api.timeline(project.id, id, signal), { enabled });
-  const questions = useResource(stateKey, (signal) => api.questions(project.id, id, signal), { enabled });
-  const actions = useResource(stateKey, (signal) => api.actions(project.id, id, signal), { enabled });
+  // The same goal's records are read again in place when its workflow moves, so the
+  // sections keep their last data instead of flashing a loader. Another goal is a new key.
+  const record = project.id + id;
+  const plan = useResource(record, (signal) => api.tasks(project.id, id, signal), { enabled, epoch: revisionKey });
+  const timeline = useResource(record, (signal) => api.timeline(project.id, id, signal), { enabled, epoch: stateKey });
+  const questions = useResource(record, (signal) => api.questions(project.id, id, signal), { enabled, epoch: stateKey });
+  const actions = useResource(record, (signal) => api.actions(project.id, id, signal), { enabled, epoch: stateKey });
   const [tab, setTab] = useState<GoalTab>("Overview");
   const [cancel, setCancel] = useState(false);
   const mutation = useMutation();
