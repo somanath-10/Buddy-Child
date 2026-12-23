@@ -389,3 +389,39 @@ def test_owner_can_erase_older_revision_after_current_retention_elapsed(artifact
         "versions_erased": 1
     }
     assert api.get(item, headers=a, params={"version": 1}).status_code == 404
+
+
+def seed_heads(db, project_id, count, *, expired):
+    with connect(db.admin) as admin:
+        admin.execute(
+            """
+            INSERT INTO memory.facts(id,actor_id,project_id,version,kind,topic,content,source_ref,
+                trust,sensitivity,created_at,expires_at,retain_until)
+            SELECT gen_random_uuid(),m.actor_id,m.project_id,1,'fact','seeded','demo seeded',
+                gen_random_uuid(),'untrusted','private',now()-interval '3 days',
+                CASE WHEN %s THEN now()-interval '2 days' ELSE now()+interval '1 day' END,
+                now()+interval '1 day'
+            FROM identity.memberships m, generate_series(1,%s)
+            WHERE m.project_id=%s AND m.role='owner'
+            """,
+            (expired, count, project_id),
+        )
+
+
+@pytest.mark.gate("P07-T06")
+def test_expired_retained_facts_do_not_fill_the_live_cap(artifact_database, api, record_property):
+    from buddy.memory.repository import MAX_CURRENT
+
+    db = artifact_database
+    a = workflow_auth(db)
+    url = project(db) + "/facts"
+    seed_heads(db, db.project_a, MAX_CURRENT + 5, expired=True)
+    live = save(api, db, "preference", "demo current")
+    assert live["stale_reason"] is None
+    assert [item["ref"] for item in retrieve(api, db)["items"]] == [live["id"] + ":1"]
+    page = api.get(url, headers=a, params={"limit": 50}).json()
+    assert len(page["items"]) == 50 and page["next_cursor"]
+    seed_heads(db, db.project_a, MAX_CURRENT - 1, expired=False)
+    response = api.post(url, headers=a, json={"topic": "demo", "content": "one too many"})
+    assert response.status_code == 409 and response.json()["code"] == "MEMORY_CONFLICT"
+    record_property("expired_heads_outside_cap", MAX_CURRENT + 5)

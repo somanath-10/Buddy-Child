@@ -83,15 +83,24 @@ class MemoryRepository:
         return cls(conn, scope)
 
     async def current(self) -> list[Fact]:
+        # Live heads come first and alone count toward the cap. Expired heads are
+        # stale data that never compete with an instruction; at most MAX_CURRENT of
+        # them are returned while they wait for cleanup at their retention deadline.
         rows = await self.conn.execute(
-            text(_SCOPED + " AND f.superseded_at IS NULL ORDER BY f.id LIMIT :cap"),
-            {**self.ids, "cap": MAX_CURRENT + 1},
+            text(
+                _SCOPED
+                + " AND f.superseded_at IS NULL"
+                + " ORDER BY f.expires_at<=statement_timestamp(),f.id LIMIT :cap"
+            ),
+            {**self.ids, "cap": 2 * MAX_CURRENT + 1},
         )
         facts = [Fact.model_validate(dict(row)) for row in rows.mappings()]
-        if len(facts) > MAX_CURRENT:
+        live = [fact for fact in facts if fact.stale_reason is None]
+        if len(live) > MAX_CURRENT:
             # Never silently discard a competing approved instruction.
             raise MemoryConflict
-        return classify(facts)
+        expired = [fact for fact in facts if fact.stale_reason is not None][:MAX_CURRENT]
+        return classify(sorted(live + expired, key=lambda fact: fact.id))
 
     async def page(self, limit: int, cursor: UUID | None) -> list[Fact]:
         """Classify the whole bounded set, then page it newest fact first.
