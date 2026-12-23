@@ -256,3 +256,32 @@ def test_p05_provider_proofs_are_exact_and_fenced(action_database, record_proper
     record_property("durable_no_effect_proofs", 2)
     record_property("commit_then_timeout_logical_effects", 1)
     record_property("transferred_absence_proofs", 0)
+
+
+@pytest.mark.unit
+def test_malformed_marker_is_ambiguous_without_connecting(monkeypatch):
+    from integrations.fake_provider.credentials import FixtureCredential
+
+    def connect(self):
+        pytest.fail("a malformed marker must not open a provider connection")
+
+    monkeypatch.setattr(FixtureCredential, "connect", connect)
+    url = URL.create(
+        "postgresql",
+        username="buddy_fake_provider",
+        password=secrets.token_hex(32),
+        host="127.0.0.1",
+        database="buddy_dev",
+    )
+    provider = FakeProvider(url)
+    good = (uuid4(), "fixture:target", "a" * 64, 1)
+    for bad in (
+        ("not-a-uuid", *good[1:]),
+        (good[0], "../escape", *good[2:]),
+        (good[0], good[1], "A" * 64, 1),
+        (*good[:3], 0),
+        (*good[:3], True),
+        (good[0], None, good[2], 1),
+    ):
+        for call in (provider.execute, provider.reconcile):
+            assert asyncio.run(call(*bad)).state is ProviderState.AMBIGUOUS

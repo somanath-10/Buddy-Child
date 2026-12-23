@@ -21,16 +21,30 @@ def receipt_digest(action_id: UUID, target_key: str, action_hash: str) -> str:
     return sha256(marker.encode("utf-8")).hexdigest()
 
 
+def _valid_marker(
+    action_id: object, target_key: object, action_hash: object, fence: object
+) -> bool:
+    return (
+        isinstance(action_id, UUID)
+        and type(target_key) is str
+        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}", target_key) is not None
+        and type(action_hash) is str
+        and re.fullmatch(r"[0-9a-f]{64}", action_hash) is not None
+        and type(fence) is int
+        and 1 <= fence < 2**63
+    )
+
+
+# A malformed marker can only come from a trusted-code defect. It proves nothing about
+# the provider, so the adapter answers AMBIGUOUS (manual review) without connecting,
+# as the Git adapter does, instead of raising through the ProviderResult port.
+_MALFORMED = ProviderResult(ProviderState.AMBIGUOUS)
+
+
 async def _observe(
     db: psycopg.AsyncConnection, action_id: UUID, target_key: str, action_hash: str, fence: int
 ) -> ProviderResult:
-    if (
-        not isinstance(action_id, UUID)
-        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}", target_key)
-        or not re.fullmatch(r"[0-9a-f]{64}", action_hash)
-        or type(fence) is not int
-        or not 1 <= fence < 2**63
-    ):
+    if not _valid_marker(action_id, target_key, action_hash, fence):
         raise ValueError("INVALID_FAKE_PROVIDER_MARKER")
     existing = await db.execute(
         "SELECT target_key, action_hash, receipt_digest FROM fake_provider.effects WHERE action_id=%s",
@@ -90,6 +104,8 @@ class FakeProvider:
     async def execute(
         self, action_id: UUID, target_key: str, action_hash: str, fence: int = 1
     ) -> ProviderResult:
+        if not _valid_marker(action_id, target_key, action_hash, fence):
+            return _MALFORMED
         try:
             async with await self._credential.connect() as db:
                 # Only the synthetic store serializes same-marker writes. No operational
@@ -128,6 +144,8 @@ class FakeProvider:
     async def reconcile(
         self, action_id: UUID, target_key: str, action_hash: str, fence: int = 1
     ) -> ProviderResult:
+        if not _valid_marker(action_id, target_key, action_hash, fence):
+            return _MALFORMED
         try:
             async with await self._credential.connect() as db:
                 await db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
