@@ -22,6 +22,8 @@ _NOT_DISPATCHED = frozenset({"MODEL_CAPACITY_BUSY"})
 # An expired reservation means the call outlived its ledger slot: a lost-time
 # fault like a timeout, never a verdict on the plan.
 _PROVIDER_FAULT = frozenset({"MODEL_TIMEOUT", "MODEL_RATE_LIMITED", "MODEL_RESERVATION_EXPIRED"})
+# Model faults that say nothing about the plan. A caller may ask again later.
+PASSING_FAULTS = _NOT_DISPATCHED | _PROVIDER_FAULT
 _SETTLE_RETRY = (0.25, 0.5, 1.0, None)
 
 

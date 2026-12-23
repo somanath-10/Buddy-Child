@@ -12,7 +12,7 @@ from buddy.conversation.routes import BODY_ERRORS, body, json_document, missing
 from buddy.conversation.service import fixture_targets, require_owner
 from buddy.gateway.errors import ErrorBody
 from buddy.gateway.limits import RequestRejected
-from buddy.goals.fixture_policy import FIXTURE_CRITERIA
+from buddy.goals.fixture_policy import FIXTURE_CRITERIA, fixture_goal_error
 from buddy.goals.repository import AdmissionFull, CommitConflict, DraftNotFound, GoalsRepository
 from buddy.goals.schemas import (
     CommitGoal,
@@ -26,6 +26,7 @@ from buddy.goals.schemas import (
 from buddy.identity.repository import ScopeDenied
 from buddy.model_gateway.service import ModelGateway
 from buddy.module_events.progress import publish_goal_progress
+from buddy.plans.generation import PASSING_FAULTS
 from buddy.plans.repository import PlanRepository
 from buddy.plans.service import Planner
 from buddy.plans.validation import PlanRejected
@@ -45,6 +46,14 @@ async def require_scoped_goal(
     if goal is None:
         raise missing()
     return goal
+
+
+def _require_plannable(goal: Goal) -> None:
+    """Only a committed goal that no workflow has taken over gets a fixture plan."""
+    if goal.status != "COMMITTED":
+        raise RequestRejected(
+            409, "PLAN_GOAL_STATE", "This goal is no longer waiting for a fixture plan."
+        )
 
 
 def install_goals(
@@ -189,23 +198,20 @@ def install_goals(
             if latest is not None:
                 return GoalPlan.model_validate(latest)
             targets = await fixture_targets(conn, project_id)
-        if (
-            goal.intent != "review_repository"
-            or goal.target is None
-            or goal.target.casefold() not in targets
-        ):
-            raise RequestRejected(
-                409, "PLAN_SCOPE_UNAVAILABLE", "No local planning fixture applies to this goal."
-            )
-        if (
-            not goal.criteria
-            or any(item not in FIXTURE_CRITERIA for item in goal.criteria)
-            or ("tests_pass" in goal.criteria and goal.criteria != ["tests_pass"])
-        ):
+        _require_plannable(goal)
+        # The same fixture rules as goal commit; this route never needs a runtime.
+        unplannable = fixture_goal_error(
+            goal.intent, goal.target, goal.criteria, targets=targets, allow_isolated_goals=True
+        )
+        if unplannable == "GOAL_CRITERIA_UNSUPPORTED":
             raise RequestRejected(
                 409,
                 "PLAN_CRITERIA_UNSUPPORTED",
                 "Goal criteria do not map to the local predicate registry.",
+            )
+        if unplannable is not None:
+            raise RequestRejected(
+                409, "PLAN_SCOPE_UNAVAILABLE", "No local planning fixture applies to this goal."
             )
         predicates = tuple(
             dict.fromkeys(
@@ -223,14 +229,19 @@ def install_goals(
                 required_predicates=predicates,
             )
         except PlanRejected as error:
+            if error.code in PASSING_FAULTS:
+                # Nothing is stored, so the owner may simply ask again.
+                raise RequestRejected(503, error.code, "Planning is unavailable now.") from error
             raise RequestRejected(422, error.code, "No valid plan was produced.") from error
         async with engine.begin() as conn:
             await GoalsRepository(conn).lock(project_id, actor.id)
-            await require_scoped_goal(conn, actor, project_id, goal_id)
+            goal = await require_scoped_goal(conn, actor, project_id, goal_id)
             plans = PlanRepository(conn)
             latest = await plans.latest(project_id, goal_id)
             if latest is not None:
                 return GoalPlan.model_validate(latest)
+            # The goal may have moved on while the model ran without a lock.
+            _require_plannable(goal)
             await plans.append(project_id, goal_id, validated)
             await append_audit(
                 conn,
@@ -250,7 +261,11 @@ def install_goals(
             "/goals/{goal_id}/plan",
             plan_goal,
             methods=["POST"],
-            responses={409: {"model": ErrorBody}, 422: {"model": ErrorBody}},
+            responses={
+                409: {"model": ErrorBody},
+                422: {"model": ErrorBody},
+                503: {"model": ErrorBody},
+            },
         )
 
     @router.get("/goals/{goal_id}/tasks")

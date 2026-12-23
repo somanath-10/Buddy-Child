@@ -203,3 +203,54 @@ def test_current_commit_denies_unrunnable_drafts_without_freezing_or_starting(
 def test_isolated_goal_capability_cannot_be_enabled_on_a_regular_gateway():
     with pytest.raises(ValueError, match="disposable test fixture"):
         create_app(allow_isolated_goals=True)
+
+
+@pytest.mark.gate("P04-T03")
+def test_historical_plan_route_checks_goal_state_and_keeps_outages_retryable(
+    workflow_database: WorkflowTestDatabase, monkeypatch
+):
+    from buddy.plans.service import Planner
+    from buddy.plans.validation import PlanRejected
+
+    wdb = workflow_database
+    project = str(wdb.project_a)
+    auth = workflow_auth(wdb)
+
+    def plan(client, goal):
+        return client.post(
+            f"/api/v1/goals/{goal}/plan", params={"project_id": project}, headers=auth
+        )
+
+    with TestClient(create_app(wdb.settings, wdb.gateway, fixture_surface="p03")) as client:
+        goals = []
+        for _ in range(2):
+            draft = client.post(
+                "/api/v1/intent-drafts",
+                headers=auth,
+                json={"project_id": project, "owner_words": "Review my demo repo, do not deploy."},
+            )
+            payload = {"project_id": project, "draft_id": draft.json()["id"], "expected_version": 1}
+            commit = client.post(
+                "/api/v1/goals", json=payload, headers={**auth, "Idempotency-Key": str(uuid4())}
+            )
+            goals.append(commit.json()["goal_id"])
+        moved, waiting = goals
+        with connect(wdb.admin) as db:
+            db.execute(
+                "UPDATE goals.goals SET status='PLANNING', version=version+1 WHERE id=%s", (moved,)
+            )
+        refused = plan(client, moved)
+        assert refused.status_code == 409 and refused.json()["code"] == "PLAN_GOAL_STATE"
+
+        async def unavailable(self, **kwargs):
+            raise PlanRejected("MODEL_TIMEOUT")
+
+        monkeypatch.setattr(Planner, "generate", unavailable)
+        outage = plan(client, waiting)
+        assert outage.status_code == 503 and outage.json()["code"] == "MODEL_TIMEOUT"
+        monkeypatch.undo()
+        assert plan(client, waiting).json()["status"] == "VALIDATED"
+    with connect(wdb.admin) as db:
+        assert db.execute(
+            "SELECT goal_id::text FROM plans.plan_revisions ORDER BY goal_id"
+        ).fetchall() == [(waiting,)]

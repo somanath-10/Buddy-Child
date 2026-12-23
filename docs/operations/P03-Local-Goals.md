@@ -9,7 +9,7 @@ P03 freezes an explicitly approved draft into a scoped goal and validates a dete
 | POST `/api/v1/goals` | Owner bearer token, `Idempotency-Key`, and JSON with `project_id`, `draft_id`, `expected_version`. Returns HTTP 202 and `goal_id`. |
 | GET `/api/v1/goals?project_id=…` | Scope-filtered cursor page. |
 | GET `/api/v1/goals/{goal_id}?project_id=…` | Frozen draft version and digest, scope, and current goal state. |
-| POST `/api/v1/goals/{goal_id}/plan?project_id=…` | Validates and stores one deterministic fixture revision. Repeated requests read the stored revision. |
+| POST `/api/v1/goals/{goal_id}/plan?project_id=…` | Validates and stores one deterministic fixture revision for a COMMITTED goal (otherwise HTTP 409 `PLAN_GOAL_STATE`). Repeated requests read the stored revision. A transient model outage returns HTTP 503 with the gateway code and stores nothing. |
 | GET `/api/v1/goals/{goal_id}/tasks?project_id=…` | Plan hash, revision and its task projection. No launch. |
 
 ## Owner walkthrough
