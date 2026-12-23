@@ -5,7 +5,7 @@ import {
   ScrollView, StatusBar, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { actionReviewLabel, ApiError, Buddy, goalCommitIssue, type Action, type Decision, type Draft, type Goal, type GoalCommitOptions, type Notice, type Project, type Question, type Receipt } from './api';
+import { actionReviewLabel, ApiError, Buddy, decisionMessage, goalCommitIssue, type Action, type Decision, type Draft, type Goal, type GoalCommitOptions, type Notice, type Project, type Question, type Receipt } from './api';
 import { ActionReview } from './ActionReview';
 import { Button, Card, DeskTab, EmptyState, Field, FocusInput, GoalRow, Heading, Pager, StatusTag, VoiceSteps, humanStatus } from './components';
 import { DraftEditor } from './DraftEditor';
@@ -456,7 +456,7 @@ function Desk() {
               onConfirm={choice => void run(async () => {
                 setConfirmed(null); setAction(null); setReceipt(null);
                 const result = await session.api.decide(project.id, action, choice);
-                setSucceeded('Server decision: ' + result.state + '. Execution remains separate.');
+                setSucceeded(decisionMessage(result));
                 await openReview(session.api, project.id, action.action.action_id, action.action.goal_id);
               })}
               onRefresh={() => void run(async () => {

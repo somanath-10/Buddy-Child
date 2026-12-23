@@ -60,7 +60,7 @@ def create_action(db, owner="a", approved=False):
     return action_id
 
 
-def decide(db, action_id, decision="approve", owner="a"):
+def decide(db, action_id, decision="approve", owner="a", *, full=False):
     path = f"/api/v1/actions/{action_id}"
     with TestClient(create_app(db.settings, db.gateway)) as client:
         options = scoped(db, owner)
@@ -74,4 +74,4 @@ def decide(db, action_id, decision="approve", owner="a"):
         assert response.status_code == 202, response.text
     if decision == "approve":
         asyncio.run(advance(db, view["action"]["goal_id"]))
-    return UUID(response.json()["approval_id"])
+    return response.json() if full else UUID(response.json()["approval_id"])

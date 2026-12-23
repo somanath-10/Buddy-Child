@@ -4,7 +4,7 @@ import { load } from "./load.mjs";
 
 const {
   FEED_LIMIT, INBOX_SEARCH_PAGES, appendOlder, canRevoke, canSuggest, findInboxItem, keepsDraftKey,
-  mergeLatest, viewState, workflowSettled,
+  mergeLatest, revokeNotice, viewState, workflowSettled,
 } = await load("logic");
 const { ApiError } = await load("api");
 const { errorText } = await load("messages");
@@ -124,4 +124,13 @@ test("a full project explains that waiting alone will not admit the goal", () =>
   assert.match(errorText(new ApiError(503, "MODEL_TIMEOUT")), /new attempt/);
   assert.match(errorText(new ApiError(503, "MODEL_BUDGET_DENIED")), /spending cap was reached.*new attempt/);
   assert.match(errorText(new ApiError(422, "MODEL_INPUT_LIMIT")), /too long/);
+});
+
+test("a revoke notice says whether the send had already started", () => {
+  assert.equal(revokeNotice("EXECUTING"), "Approval revoked, but the send had already started; check the receipt.");
+  assert.match(revokeNotice("SUCCEEDED"), /already finished; check the receipt/);
+  assert.match(revokeNotice("UNKNOWN"), /not known yet; check the receipt/);
+  assert.equal(revokeNotice("NOT_STARTED"), "Approval revoked before any send started.");
+  assert.match(revokeNotice("FAILED"), /no effect, and no new send will start/);
+  assert.equal(revokeNotice(undefined), undefined);
 });

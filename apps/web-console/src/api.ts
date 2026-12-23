@@ -67,8 +67,12 @@ export type ActionPreview = {
 export type ActionSummary = { action_id: string; action_hash: string; state: ActionState; version: number; plan_revision: number };
 export type ActionDecision = "approve" | "decline" | "revoke";
 const DECISION_STATES = { approve: "APPROVED", decline: "DENIED", revoke: "REVOKED" } as const;
-type DecisionReceipt = {
+// What the send had done when a revoke was accepted. Only a revoke reply carries it.
+export type RevokeEffect = "NOT_STARTED" | "EXECUTING" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
+const REVOKE_EFFECTS = new Set<unknown>(["NOT_STARTED", "EXECUTING", "SUCCEEDED", "FAILED", "UNKNOWN"]);
+export type DecisionReceipt = {
   approval_id: string; action_id: string; state: (typeof DECISION_STATES)[ActionDecision]; version: number;
+  effect_state?: RevokeEffect;
 };
 export type ActionReceipt = {
   action_id: string; action_hash: string;
@@ -280,8 +284,10 @@ function validRelease(value: unknown, id: string): value is TargetRelease {
 }
 
 function isDecisionReceipt(value: unknown, id: string, approvalId: string, state: DecisionReceipt["state"], version: number): value is DecisionReceipt {
-  return plainObject(value) && Object.keys(value).length === 4 && sameId(value.action_id, id)
-    && sameId(value.approval_id, approvalId) && value.state === state && value.version === version;
+  const revoke = state === "REVOKED";
+  return plainObject(value) && Object.keys(value).length === (revoke ? 5 : 4) && sameId(value.action_id, id)
+    && sameId(value.approval_id, approvalId) && value.state === state && value.version === version
+    && (!revoke || REVOKE_EFFECTS.has(value.effect_state));
 }
 async function boundedBytes(response: Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const length = response.headers.get("Content-Length");

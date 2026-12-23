@@ -71,6 +71,28 @@ class DecisionReceipt(FrozenModel):
     version: Version
 
 
+# What the Executor ledger showed when the revoke committed, under the same action lock
+# that the Executor takes before it starts a send. RESERVED is NOT_STARTED: a reserved
+# send rechecks the approval under that lock and cannot start once it is revoked.
+type EffectState = Literal["NOT_STARTED", "EXECUTING", "SUCCEEDED", "FAILED", "UNKNOWN"]
+_EFFECTS: dict[str, EffectState] = {
+    "NOT_STARTED": "NOT_STARTED",
+    "RESERVED": "NOT_STARTED",
+    "EXECUTING": "EXECUTING",
+    "SUCCEEDED": "SUCCEEDED",
+    "FAILED_DEFINITE": "FAILED",
+    "UNKNOWN": "UNKNOWN",
+    "RECONCILING": "UNKNOWN",
+    "MANUAL_REVIEW": "UNKNOWN",
+}
+
+
+class RevokeReceipt(DecisionReceipt):
+    """A revoke stops every later send. It never stops or undoes one already started."""
+
+    effect_state: EffectState
+
+
 async def _require_transition(
     conn: AsyncConnection, command: OwnerCommand, view: ActionView
 ) -> None:
@@ -122,7 +144,28 @@ async def _require_transition(
 async def record_decision(
     conn: AsyncConnection, *, actor_id: UUID, command: OwnerCommand, key: str, trace_id: UUID
 ) -> DecisionReceipt | None:
-    """One owner CAS, event, signal and audit. None commits expiry/invalidation only."""
+    """One owner CAS, event, signal and audit. None commits expiry/invalidation only.
+
+    An accepted revoke also reports the send's state, read in the same transaction.
+    """
+    receipt = await _record_decision(
+        conn, actor_id=actor_id, command=command, key=key, trace_id=trace_id
+    )
+    if receipt is None or command.decision != "revoke":
+        return receipt
+    try:
+        effect = await owner_receipt(
+            conn, project_id=command.project_id, actor_id=actor_id, action_id=command.action_id
+        )
+    except (ActionConflict, ScopeDenied):
+        # The revoke itself stands. An unreadable receipt is never shown as no effect.
+        return RevokeReceipt(**receipt.model_dump(), effect_state="UNKNOWN")
+    return RevokeReceipt(**receipt.model_dump(), effect_state=_EFFECTS[effect.state])
+
+
+async def _record_decision(
+    conn: AsyncConnection, *, actor_id: UUID, command: OwnerCommand, key: str, trace_id: UUID
+) -> DecisionReceipt | None:
     if type(command) not in (ApprovalCommand, RevokeCommand):
         raise ActionConflict("not an action decision")
     command = type(command).model_validate(command)

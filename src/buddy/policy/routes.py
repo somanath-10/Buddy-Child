@@ -19,6 +19,7 @@ from buddy.policy.approvals import (
     DecisionReceipt,
     OwnerCommand,
     RevokeCommand,
+    RevokeReceipt,
     record_decision,
 )
 from buddy.policy.releases import ReleaseCommand, ReleaseView, authorize_release, release_view
@@ -168,10 +169,13 @@ def install_actions(
         project_id: UUID,
         request: Request,
         actor: Annotated[Actor, Depends(current_actor)],
-    ) -> DecisionReceipt:
-        return await decide(
+    ) -> RevokeReceipt:
+        receipt = await decide(
             request, action_id, project_id, actor, await body(request, RevokeCommand)
         )
+        if not isinstance(receipt, RevokeReceipt):
+            raise RuntimeError("revoke receipt without its effect state")
+        return receipt
 
     @router.get("/actions/{action_id}/release")
     async def release_state(

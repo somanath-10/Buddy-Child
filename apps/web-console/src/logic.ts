@@ -1,5 +1,5 @@
 // Pure owner-console decisions, kept free of React and the network so they can be tested directly.
-import type { ActionPreview, ActionReceipt, InboxItem, Notification, Page, Suggestion } from "./api";
+import type { ActionPreview, ActionReceipt, InboxItem, Notification, Page, RevokeEffect, Suggestion } from "./api";
 
 type Failure = { status: number; code: string };
 
@@ -61,6 +61,18 @@ export function canSuggest(item: InboxItem | undefined, suggestions: Loadable<{ 
 export function canRevoke(preview: ActionPreview | undefined, expired: boolean, receipt: ActionReceipt | undefined): boolean {
   if (!preview || expired || preview.state !== "APPROVED") return false;
   return !(receipt?.action_hash === preview.action_hash && receipt.state === "SUCCEEDED");
+}
+
+// A revoke stops later sends but never one that had already started, so say which it was.
+export function revokeNotice(effect: RevokeEffect | undefined): string | undefined {
+  switch (effect) {
+    case "NOT_STARTED": return "Approval revoked before any send started.";
+    case "FAILED": return "Approval revoked. An earlier send failed with no effect, and no new send will start.";
+    case "EXECUTING": return "Approval revoked, but the send had already started; check the receipt.";
+    case "SUCCEEDED": return "Approval revoked, but the send had already finished; check the receipt.";
+    case "UNKNOWN": return "Approval revoked, but whether the send took effect is not known yet; check the receipt.";
+    default: return undefined;
+  }
 }
 
 export const FEED_LIMIT = 200;

@@ -177,7 +177,10 @@ def test_p05_t02_atomic_notification_approval_and_revoke_rollback(client, db, mo
 def test_p05_t03_cross_action_replay_and_distinct_revoke_event(client, db):
     first, second = create_action(db), create_action(db)
     approval = command(preview(client, db, first))
-    assert submit(client, db, approval).status_code == 202
+    approved_receipt = submit(client, db, approval)
+    assert approved_receipt.status_code == 202
+    # Approve and decline replies are unchanged; only a revoke reports the send state.
+    assert set(approved_receipt.json()) == {"approval_id", "action_id", "state", "version"}
     assert submit(client, db, approval, action_id=second).status_code == 409
     assert (
         submit(client, db, {**approval, "action_id": str(second)}, key="other").status_code == 409
@@ -202,6 +205,8 @@ def test_p05_t03_cross_action_replay_and_distinct_revoke_event(client, db):
     response = submit(client, db, revoke, route="revoke", key="revoke")
     assert response.status_code == 202, response.text
     assert response.json()["state"] == "REVOKED"
+    # No send was reserved or started, so the revoke stopped it before any effect.
+    assert response.json()["effect_state"] == "NOT_STARTED"
     assert submit(client, db, revoke, route="revoke", key="revoke").json() == response.json()
     assert submit(client, db, approval).status_code == 409
     assert submit(client, db, command(preview(client, db, first)), key="again").status_code == 409

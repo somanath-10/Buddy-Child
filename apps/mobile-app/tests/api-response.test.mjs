@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Buddy, ApiError, reviewChoices } from '../src/api.ts';
+import { Buddy, ApiError, decisionMessage, reviewChoices } from '../src/api.ts';
 import { boundedJson } from '../src/api-response.ts';
 import { DraftAttempt } from '../src/draft-attempt.ts';
 
@@ -106,10 +106,23 @@ test('all three native decisions bind server acceptance to the submitted action,
       const command = JSON.parse(init.body);
       assert.equal(command.decision, choice);
       assert.equal(command.action_hash, hash);
-      return json({ action_id: id, approval_id: command.approval_id, state, version: view.version + 1 }, 202);
+      const extra = choice === 'revoke' ? { effect_state: 'EXECUTING' } : {};
+      return json({ action_id: id, approval_id: command.approval_id, state, version: view.version + 1, ...extra }, 202);
     });
     assert.equal((await api.decide(p, view, choice)).state, state);
     assert.equal(requests, 2);
+  }
+  // A revoke reply must say what the send had done, from the closed set only; others must not carry it.
+  const approved = { ...preview, state: 'APPROVED', version: 2 };
+  for (const [choice, view, changes] of [
+    ['revoke', approved, {}], ['revoke', approved, { effect_state: 'STOPPED' }], ['revoke', approved, { effect_state: null }],
+    ['approve', preview, { effect_state: 'NOT_STARTED' }],
+  ]) {
+    const state = choice === 'revoke' ? 'REVOKED' : 'APPROVED';
+    const api = client(async (_, init) => init.method === 'GET' ? json(view) : json({
+      action_id: id, approval_id: JSON.parse(init.body).approval_id, version: view.version + 1, state, ...changes,
+    }, 202));
+    await assert.rejects(api.decide(p, view, choice), fail(502));
   }
   for (const [changes, status] of [
     [{ action_id: goal }, 202], [{ approval_id: goal }, 202], [{ version: 1 }, 202],
@@ -225,6 +238,16 @@ test('owner reads and goal mutations accept gateway-shaped fixtures without touc
     const view = { ...preview, action: { ...preview.action, payload: op } };
     assert.deepEqual(await client(async () => json(view)).action(p, id), view);
   }
+});
+
+test('a revoke tells the owner whether the send had already started', () => {
+  assert.equal(decisionMessage({ state: 'REVOKED', effect_state: 'EXECUTING' }),
+    'Approval revoked, but the send had already started; check the receipt.');
+  assert.match(decisionMessage({ state: 'REVOKED', effect_state: 'SUCCEEDED' }), /already finished; check the receipt/);
+  assert.match(decisionMessage({ state: 'REVOKED', effect_state: 'UNKNOWN' }), /not known yet; check the receipt/);
+  assert.equal(decisionMessage({ state: 'REVOKED', effect_state: 'NOT_STARTED' }), 'Approval revoked before any send started.');
+  assert.match(decisionMessage({ state: 'REVOKED', effect_state: 'FAILED' }), /no effect, and no new send will start/);
+  assert.equal(decisionMessage({ state: 'APPROVED' }), 'Server decision: APPROVED. Execution remains separate.');
 });
 
 test('native revoke is withheld only by a receipt that proves success, and never outlives the approval', () => {

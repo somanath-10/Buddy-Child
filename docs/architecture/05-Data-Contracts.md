@@ -64,7 +64,7 @@ All under /api/v1, scope checked. HTTP 400/422 validation; 401 unauth; 403 forbi
 | POST /questions/{id}/answer | P04 | answer/choice/decline, expected_version/digest and key; durable response signal, never approval |
 | GET /actions/{id} | P05 | immutable sanitized exact proposal, hash, decision, expiry |
 | POST /actions/{id}/approval | P05 | expected_version, hash, decision; audited, durable signal |
-| POST /actions/{id}/revoke | P05 | owner explicit revocation; status shows in-flight uncertainty |
+| POST /actions/{id}/revoke | P05 | owner explicit revocation; status shows in-flight uncertainty; the reply's `effect_state` (NOT_STARTED/FAILED/EXECUTING/SUCCEEDED/UNKNOWN) says what the send had done when the revoke committed |
 | GET /artifacts/{id} | P07 | scoped metadata or controlled download |
 | GET/POST /projects/{id}/facts | P07 | scoped memory display and approved facts |
 | GET /projects/{id}/issues | P07 | approved repo issue reads; untrusted ingress/suggestion only |

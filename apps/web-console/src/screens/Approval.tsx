@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../api";
 import type { ActionDecision, ActionPayload, ActionPreview } from "../api";
-import { canRevoke } from "../logic";
+import { canRevoke, revokeNotice } from "../logic";
 import { ConfirmPanel, ErrorNotice, Heading, Loading, Status, human, stamp, useConfirmFocus, type Screen } from "./common";
 import { TargetReleasePanel } from "./TargetRelease";
 import { useDeadline, useMutation, useResource } from "./resource";
@@ -75,7 +75,8 @@ export function ApprovalScreen({ api, project, navigate, id }: Screen & { id: st
       return api.decideAction(project.id, preview, decision, key, ownerEvent);
     }, (decisionReceipt) => {
       setAttempted(preview);
-      setNotice("Owner decision: " + human(decisionReceipt.state) + ". This does not prove that an external effect occurred.");
+      setNotice(revokeNotice(decisionReceipt.effect_state)
+        ?? "Owner decision: " + human(decisionReceipt.state) + ". This does not prove that an external effect occurred.");
       refresh();
     }, (error) => {
       if (error instanceof ApiError && ([0, 409, 410].includes(error.status)

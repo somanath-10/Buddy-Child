@@ -46,7 +46,10 @@ def test_revoke_after_dispatch_preserves_exact_receipt(action_database):
                     assert conn.execute(
                         "SELECT state FROM executor.action_ledger WHERE action_id=%s", (aid,)
                     ).fetchall() == [("EXECUTING",)]
-                await asyncio.to_thread(decide, db, aid, "revoke")
+                revoked = await asyncio.to_thread(decide, db, aid, "revoke", full=True)
+                # Accepted, and honest that the send had already started (O-W9).
+                assert revoked["state"] == "REVOKED"
+                assert revoked["effect_state"] == "EXECUTING"
                 assert await service.execute(str(aid)) == "EXECUTING"
                 release.set()
             assert pending.result() == "SUCCEEDED"

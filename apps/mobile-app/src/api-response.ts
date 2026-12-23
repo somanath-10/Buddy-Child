@@ -1,5 +1,5 @@
 // Validate data before it reaches a native view or an owner decision.
-import type { Action, Decision, Draft, Goal, GoalCommitOptions, Identity, Notice, Page, Project, Question, Receipt } from './api';
+import type { Action, Decision, Draft, Goal, GoalCommitOptions, Identity, Notice, Page, Project, Question, Receipt, RevokeEffect } from './api';
 
 type Obj = Record<string, unknown>;
 export type Guard<T> = (v: unknown) => v is T;
@@ -92,9 +92,13 @@ export const receipt = (id: string, hash: string): Guard<Receipt> => (v): v is R
   && (v.state === 'NOT_STARTED' ? v.updated_at === null && v.attempt_no === null
     : date(v.updated_at) && int(v.attempt_no, 1, 3));
 const resultStates = { approve: 'APPROVED', decline: 'DENIED', revoke: 'REVOKED' } as const;
-export const decisionReceipt = (id: string, approval: string, choice: Decision, expected: number): Guard<{ state: string }> =>
-  (v): v is { state: string } => obj(v) && exact(v, 'action_id approval_id state version')
-    && v.action_id === id && v.approval_id === approval && v.state === resultStates[choice] && v.version === expected + 1;
+// A revoke also says whether the send had already started when it was accepted.
+export const decisionReceipt = (id: string, approval: string, choice: Decision, expected: number):
+  Guard<{ state: string; effect_state?: RevokeEffect }> =>
+  (v): v is { state: string; effect_state?: RevokeEffect } => obj(v)
+    && exact(v, 'action_id approval_id state version' + (choice === 'revoke' ? ' effect_state' : ''))
+    && v.action_id === id && v.approval_id === approval && v.state === resultStates[choice] && v.version === expected + 1
+    && (choice !== 'revoke' || oneOf(v.effect_state, 'NOT_STARTED EXECUTING SUCCEEDED FAILED UNKNOWN'));
 const noticeKinds = {
   owner_question: 'owner_question', action_approval: 'action_approval',
   goal_completed: 'completion', goal_failed: 'failure', goal_progress: 'progress',

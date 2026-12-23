@@ -26,6 +26,7 @@ export type Receipt = { state: string; updated_at: string | null; receipt_digest
 export type Page<T> = { items: T[]; next_cursor?: string | null };
 export type Identity = { actor_id: string };
 export type Decision = 'approve' | 'decline' | 'revoke';
+export type RevokeEffect = 'NOT_STARTED' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN';
 export type Question = {
   schema_version: 2; question_id: string; project_id: string; goal_id: string; task_id: string | null;
   plan_revision: number; kind: 'choice' | 'clarification' | 'evidence_review'; question_text_ref: string;
@@ -253,6 +254,18 @@ export function available(a: Action, choice: Decision): boolean {
   return a.policy_version !== null && a.outcome === 'NEEDS_APPROVAL'
     && Date.parse(a.expires_at) > Date.now()
     && (choice === 'revoke' ? a.state === 'APPROVED' : a.state === 'NEEDS_APPROVAL');
+}
+
+// A revoke stops later sends but never one that had already started, so say which it was.
+export function decisionMessage(result: { state: string; effect_state?: RevokeEffect }): string {
+  switch (result.effect_state) {
+    case 'NOT_STARTED': return 'Approval revoked before any send started.';
+    case 'FAILED': return 'Approval revoked. An earlier send failed with no effect, and no new send will start.';
+    case 'EXECUTING': return 'Approval revoked, but the send had already started; check the receipt.';
+    case 'SUCCEEDED': return 'Approval revoked, but the send had already finished; check the receipt.';
+    case 'UNKNOWN': return 'Approval revoked, but whether the send took effect is not known yet; check the receipt.';
+    default: return 'Server decision: ' + result.state + '. Execution remains separate.';
+  }
 }
 
 // Revoke is withheld only when a valid receipt proves that the action already succeeded.

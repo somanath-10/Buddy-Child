@@ -97,7 +97,7 @@ test("decision acknowledgements retain only the exact event, action, result and 
   for (const [decision, state, endpoint] of [
     ["approve", "APPROVED", "approval"], ["decline", "DENIED", "approval"], ["revoke", "REVOKED", "revoke"],
   ]) {
-    response = { ...accepted, state };
+    response = decision === "revoke" ? { ...accepted, state, effect_state: "EXECUTING" } : { ...accepted, state };
     assert.deepEqual(await api.decideAction(project, decision === "revoke" ? { ...preview, state: "APPROVED" } : preview, decision, "fixture-key", approvalId), response);
     const request = sent.at(-1);
     assert.equal(request.url, `/api/v1/actions/${actionId}/${endpoint}?project_id=${project}`);
@@ -106,6 +106,16 @@ test("decision acknowledgements retain only the exact event, action, result and 
       schema_version: 2, approval_id: approvalId, action_id: actionId, action_hash: preview.action_hash,
       project_id: project, actor_scope_id: owner, policy_version: 1, expected_version: 2, expires_at: expires, decision,
     });
+  }
+  // Only a revoke reply carries the send state, and only from the closed set.
+  const revoked = { ...accepted, state: "REVOKED" };
+  for (const [decision, bad] of [
+    ["revoke", revoked], ["revoke", { ...revoked, effect_state: "STOPPED" }], ["revoke", { ...revoked, effect_state: null }],
+    ["approve", { ...accepted, effect_state: "NOT_STARTED" }],
+  ]) {
+    response = bad;
+    await assert.rejects(() => api.decideAction(project, decision === "revoke" ? { ...preview, state: "APPROVED" } : preview, decision, "fixture-key", approvalId),
+      { status: 502, code: "ACTION_DECISION_UNCONFIRMED" });
   }
   const sentBefore = sent.length;
   const malformed = { ...preview, action: { ...preview.action, payload: { ...preview.action.payload, target_id: "different" } } };

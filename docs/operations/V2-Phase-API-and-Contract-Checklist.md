@@ -20,7 +20,7 @@ Each phase should create/update the actual OpenAPI document, schema models, code
 | P04 | POST /questions/{id}/answer | owner-answer key/version/digest/choice/answer/decline -> 202 | one durable accepted answer; no approval |
 | P04 | WorkflowBridge.start/signal | committed command ID -> durable delivery result | only worker identities, stable ID, replay |
 | P05 | GET /actions/{id} | exact action payload/hash/decision/expiry | scope and artifact preview |
-| P05 | POST /actions/{id}/approval, /actions/{id}/revoke | exact hash/version/decision + actor, revocation | no voice/email approval; current policy/expiry |
+| P05 | POST /actions/{id}/approval, /actions/{id}/revoke | exact hash/version/decision + actor, revocation; revoke reply adds effect_state | no voice/email approval; current policy/expiry |
 | P05 | GET, POST /actions/{id}/release (proposed, ADR A33) | exact hash/attempt/confirmation + actor | frees a stuck target only; never an approval, a send or a claimed outcome |
 | P05 | internal Executor.execute/reconcile(action_id) | immutable action ID -> ledger/receipt | internal trusted identity only; no generic payload, current exact approval |
 | P06 | Runtime.run/cancel/status and Tasks.report/heartbeat | run-spec, run-result, attempt/fence | runner never raw task DB; tool scope and cleanup |
