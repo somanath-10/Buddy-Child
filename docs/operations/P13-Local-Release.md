@@ -119,6 +119,10 @@ back a database or replay an external effect. It is not a deployment drill on us
 5. Record the exact tested source and images, checks not run, measured recovery and load limits,
    and the owner's separate decision. No public push, deployment or flag change is implicit.
 
+Credentials reach the local services as environment variables from `scripts/local_env.py`;
+the owner keeps this for local use only, and any pilot must first supply every secret as a
+read-only mounted file instead.
+
 See [scaling and staged deployment](Scaling-Deployment.md) for admission caps and topology.
 
 ### Optional private TLS for learner clients

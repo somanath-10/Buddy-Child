@@ -377,7 +377,8 @@ These policies, like the 0005 gateway policies, are role-level, not owner-level:
 gateway's single connection identity still relies on the application's project-scope
 checks. Owner-level isolation in the database would need a per-request actor setting (for
 example a transaction-local `SET LOCAL buddy.actor_id`) and policies on every gateway
-table; that is a design change for a later phase.
+table; that is a design change for a later phase. The owner has settled that per-owner
+row security is planned as that later phase, not added piecemeal now.
 **Rollback:** the downgrade drops only these two policies and disables row security; no
 records are touched.
 
