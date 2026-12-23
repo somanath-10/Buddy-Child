@@ -1,5 +1,6 @@
 """End verification: independently prove the exact effect, not a worker response."""
 
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -17,6 +18,8 @@ from integrations.provider_types import ProviderResult, ProviderState, ReadUnava
 
 if TYPE_CHECKING:
     from integrations.github.reconcile import GitReadback
+
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,8 +51,11 @@ class PublicationChecks:
                 )
             except ReadUnavailable:
                 raise
-            except Exception:
-                # A failed read proves nothing. Never serialize DSN/error text to Temporal.
+            except Exception as error:
+                # Outages arrive as ReadUnavailable above. Anything else is unexpected: it
+                # still proves nothing, but is logged by type only so it is not silently
+                # mistaken for a mismatch. Never serialize DSN/error text to Temporal.
+                _LOG.warning("github_readback_failed error=%s", type(error).__name__)
                 return False
             if (
                 type(result) is not ProviderResult
