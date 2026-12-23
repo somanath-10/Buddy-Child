@@ -342,6 +342,24 @@ class RunResult:
         }
 
 
+class SandboxError(RuntimeError):
+    """Only fixed diagnostics cross the launcher boundary."""
+
+
+# Launcher codes raised only before any container exists, or after the attempt's
+# container removal was joined, with no trusted output. The attempt failed. Any
+# other code, FIXTURE_CLEANUP_UNCONFIRMED included, leaves its outcome unconfirmed.
+DEFINITE_SANDBOX_FAILURES = frozenset(
+    {
+        "FIXTURE_BAD_PIN",
+        "FIXTURE_OUTPUT_LIMIT",
+        "FIXTURE_TIMEOUT",
+        "FIXTURE_UNKNOWN_OPERATION",
+        "FIXTURE_UNTRUSTED_OUTPUT",
+    }
+)
+
+
 class SandboxPort(Protocol):
     @property
     def image_digest(self) -> str: ...

@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Self
 
-from common.runtime_fixture import OUTPUT_MAX_BYTES, RunTaskSpec, SandboxReport
+from common.runtime_fixture import OUTPUT_MAX_BYTES, RunTaskSpec, SandboxError, SandboxReport
 from common.strict_json import decode_json
 
 _BASE = "python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2"
@@ -22,10 +22,8 @@ _SOURCE = "64d528addb0bcf4de03bbe19d7f6da48b932413c3e53c1a6749beb6b07754919"
 _PROFILE = "org.buddy.p06.calc"
 _HASH = re.compile("[a-f0-9]{64}")
 SANDBOX_SLOTS = 4
-
-
-class SandboxError(RuntimeError):
-    """Only fixed diagnostics cross the launcher boundary."""
+# _create refusals raised before it calls the engine: no container can exist.
+_BEFORE_ENGINE = frozenset({"FIXTURE_BAD_PIN", "FIXTURE_UNKNOWN_OPERATION"})
 
 
 class _Check(StrEnum):
@@ -102,7 +100,13 @@ async def _release(creating: asyncio.Task[str]) -> None:
     """Join cleanup even when deadline, heartbeat and caller cancel concurrently."""
 
     async def remove() -> None:
-        await _engine("rm", "--force", await creating)
+        try:
+            cid = await creating
+        except SandboxError as error:
+            if str(error) in _BEFORE_ENGINE:
+                return
+            raise
+        await _engine("rm", "--force", cid)
 
     cleanup = asyncio.create_task(remove())
     interrupted = False
@@ -111,7 +115,11 @@ async def _release(creating: asyncio.Task[str]) -> None:
             await asyncio.shield(cleanup)
         except asyncio.CancelledError:
             interrupted = True
-    cleanup.result()
+        except Exception:
+            pass  # Classified below from the finished task, never passed on.
+    if cleanup.exception() is not None:
+        # A container may survive. The run's own error must not read as a definite failure.
+        raise SandboxError("FIXTURE_CLEANUP_UNCONFIRMED")
     if interrupted:
         raise asyncio.CancelledError
 
@@ -275,7 +283,11 @@ class DockerSandbox:
         except TimeoutError:
             raise SandboxError("FIXTURE_TIMEOUT") from None
         try:
-            await self.reap(spec)
+            try:
+                await self.reap(spec)
+            except SandboxError:
+                # An older fence of this task may still be running.
+                raise SandboxError("FIXTURE_CLEANUP_UNCONFIRMED") from None
             if expires <= time.time():
                 raise SandboxError("FIXTURE_TIMEOUT")
             # Hold the launch slot through shielded cleanup, not just process creation.

@@ -21,7 +21,13 @@ from buddy.verification.runtime import (
     verify_independently,
 )
 from buddy.workflows.contracts import TaskRequest
-from common.runtime_fixture import RunResult, RunTaskSpec, SandboxPort
+from common.runtime_fixture import (
+    DEFINITE_SANDBOX_FAILURES,
+    RunResult,
+    RunTaskSpec,
+    SandboxError,
+    SandboxPort,
+)
 
 
 @asynccontextmanager
@@ -132,6 +138,11 @@ class RuntimeDispatch:
         except (ValueError, TimeoutError):
             # Typed model/tool denial, invalid evidence or exhausted local budget.
             return None
+        except SandboxError as error:
+            if str(error) in DEFINITE_SANDBOX_FAILURES:
+                # Cleanup was joined and no output is trusted: a failed attempt.
+                return None
+            raise ApplicationError("RUNTIME_UNCONFIRMED", type="SANDBOX") from None
         except ApplicationError:
             raise
         except Exception:
