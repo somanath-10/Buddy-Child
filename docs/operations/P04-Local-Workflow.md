@@ -46,7 +46,9 @@ is reported as `PLAN_GENERATION_UNCONFIRMED`; while its ten-minute lease is live
 only recheck the receipt and never dispatch another inference. With migration 0023, one
 later worker may take over a claim whose lease has passed, which can mean one more charged
 model call. The overtaken worker can no longer save its result. A second lost claim ends
-planning. Busy model capacity is not charged and does not use up a generation. Do not
+planning. Busy model capacity is not charged and does not use up a generation. A model
+timeout, rate limit or expired usage reservation hands the claim back for one more
+bounded generation instead of storing a plan rejection. Do not
 delete a claim or mint an equivalent request to force a retry.
 This does not replace the model gateway's separately bounded repair/fallback
 policy within the original request.
