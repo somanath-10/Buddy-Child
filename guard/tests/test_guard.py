@@ -789,6 +789,13 @@ class Setup(Case):
             self.assertEqual(self.guard("setup")[0], 1)
         self.assertEqual(self.config.read_text(), '{"mcpServers":{"x":{"command":"y"}}}')
 
+    def test_the_readme_gives_a_command_an_app_can_start(self) -> None:
+        readme = GUARD.with_name("README.md").read_text(encoding="utf-8")
+        hand_edit = [line for line in readme.splitlines() if "-I " in line]
+        self.assertTrue(hand_edit)
+        for line in hand_edit:  # apps start servers without a shell, so "~" stays "~"
+            self.assertNotIn("-I ~", line)
+
     def test_a_change_made_meanwhile_is_kept(self) -> None:
         self.config.write_text("{}")
         with self.assertRaises(OSError):
