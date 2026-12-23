@@ -133,7 +133,9 @@ def install_access(
     async def request_limits(request: Request) -> None:
         # Uvicorn ignores forwarding headers. Only a configured proxy peer may name its client.
         if not source_limit.allow(source_key(request, proxies)):
-            raise RequestRejected(429, "RATE_LIMITED", "Request rate exceeded.")
+            raise RequestRejected(
+                429, "RATE_LIMITED", "Request rate exceeded.", retryable=True
+            )
         origins = request.headers.getlist("origin")
         if origins and origins != [settings.allowed_origin]:
             raise RequestRejected(403, "ORIGIN_DENIED", "Origin is outside the allowed scope.")
@@ -151,7 +153,7 @@ def install_access(
                 except AuthenticationDenied:
                     verified = None
         if verified is not None and not actor_limit.allow(verified.subject):
-            raise RequestRejected(429, "RATE_LIMITED", "Actor rate exceeded.")
+            raise RequestRejected(429, "RATE_LIMITED", "Actor rate exceeded.", retryable=True)
         actor = None
         if verified is not None:
             # A read-only lookup; it commits nothing.

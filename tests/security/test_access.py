@@ -328,6 +328,9 @@ def test_p01_t04_gateway_limits_and_pilot(phase, record_property):
             )
         assert response.status_code == 429
         assert response.headers["retry-after"] == "60"
+        # The body agrees with the Retry-After header: the caller may retry later.
+        assert response.json()["code"] == "RATE_LIMITED"
+        assert response.json()["retryable"] is True
     with TestClient(
         create_app(
             settings.model_copy(update={"request_limit_per_minute": 20}),
@@ -337,7 +340,10 @@ def test_p01_t04_gateway_limits_and_pilot(phase, record_property):
     ) as client:
         for _ in range(2):
             assert client.get("/api/v1/me", headers=phase.auth("a")).status_code == 200
-        assert client.get("/api/v1/me", headers=phase.auth("a")).status_code == 429
+        actor_limited = client.get("/api/v1/me", headers=phase.auth("a"))
+        assert actor_limited.status_code == 429
+        assert actor_limited.headers["retry-after"] == "60"
+        assert actor_limited.json()["retryable"] is True
         assert client.get("/api/v1/me", headers=phase.auth("b")).status_code == 200
         assert (
             client.get(
