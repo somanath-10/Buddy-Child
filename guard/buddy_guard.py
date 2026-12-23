@@ -57,7 +57,12 @@ PASS_METHODS = frozenset(
 
 ENVELOPE = frozenset("jsonrpc id method params result error".split())
 CALL_KEYS = frozenset("name arguments _meta inputResponses requestState task".split())
-QUIET_META = ("progressToken", "io.modelcontextprotocol/", "claudecode/", "trace", "baggage")
+# _meta fields that apps change on every try of the same call. They are passed on, but an
+# approval does not depend on them; every other _meta field is shown and must match exactly.
+RETRY_META = frozenset(
+    """progressToken traceparent tracestate baggage claudecode/toolUseId
+    io.modelcontextprotocol/related-task""".split()
+)
 
 Json = dict[str, Any]
 
@@ -229,15 +234,14 @@ class Call:
 
     def __init__(self, store: Store, server: Server, params: Json) -> None:
         self.tool = str(params["name"])
-        # _meta is protocol bookkeeping the app adds; it changes on every retry.
         body = {k: v for k, v in params.items() if k != "_meta"}
+        meta = {k: v for k, v in (params.get("_meta") or {}).items() if k not in RETRY_META}
+        if meta:  # a server may act on these too, so they are shown and bound like arguments
+            body["_meta"] = meta
         arguments = body.get("arguments", {})
         extra = {k: v for k, v in body.items() if k not in ("name", "arguments")}
         shown = {"arguments": arguments, **extra} if extra else arguments
         self.args = visible(json.dumps(shown, indent=2, ensure_ascii=False), newlines=True)
-        meta = params.get("_meta")
-        unusual = [k for k in meta if not k.startswith(QUIET_META)] if meta else []
-        self.meta = visible(", ".join(unusual))[:500]
         names = arguments if isinstance(arguments, dict) else {}
         self.arg_names = visible(", ".join(map(str, names)))[:200]
         known = server.tools.get(self.tool)
@@ -343,8 +347,6 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
         if waiting >= MAX_PENDING:
             return refuse("too many", "Too many actions are already waiting for the owner.")
         note = ""
-        if call.meta:
-            note = f"The app also attaches technical fields not shown here: {call.meta}. "
         if uncertain:
             note += (
                 "This exact action was sent before and no answer came back. It may already have "
@@ -753,6 +755,9 @@ class Proxy:
             return
         if not isinstance(method, str):
             self.fail(None, -32600, "The method must be text")
+            return
+        if "result" in message or "error" in message:  # would be passed on, and never shown
+            self.fail(None, -32600, "A request cannot also carry a result or an error")
             return
         if "id" not in message:
             if method == "notifications/cancelled":

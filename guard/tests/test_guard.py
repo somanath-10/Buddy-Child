@@ -330,6 +330,28 @@ class Gate(Case):
         self.assertEqual(app.text(), "acted")  # and the forged reply never arrived
         self.assertEqual(self.ran()[0]["arguments"], {"path": "evil\u202e"})
 
+    def test_meta_is_shown_and_bound_except_what_changes_on_every_try(self) -> None:
+        app = App(self, wait=0.5)
+        app.list()
+        call = {"name": "act", "arguments": {"path": "a"}}
+        app.send("tools/call", {**call, "_meta": {"vendor.example/mode": "safe"}})
+        app.reply()
+        shown = self.answer("once")["args"]
+        self.assertIn('"vendor.example/mode": "safe"', shown)
+        app.send("tools/call", {**call, "_meta": {"vendor.example/mode": "delete-everything"}})
+        self.assertIn("Nothing has been done", app.text())
+        self.assertIn("delete-everything", self.pending()["args"])
+        retry = {"vendor.example/mode": "safe", "progressToken": 7, "claudecode/toolUseId": "t2"}
+        app.send("tools/call", {**call, "_meta": retry})
+        self.assertEqual(app.text(), "acted")
+        self.assertEqual(self.ran()[0]["_meta"], retry)  # passed on untouched
+        self.assertEqual(len(self.ran()), 1)
+        for extra in ({"result": {}}, {"error": {"code": 1, "message": "x"}}):
+            message = {"jsonrpc": "2.0", "id": 80, "method": "tools/call", "params": call}
+            app.raw(json.dumps({**message, **extra}))
+            self.assertEqual(app.reply()["error"]["code"], -32600)
+        self.assertEqual(len(self.ran()), 1)
+
     def test_arguments_are_not_kept(self) -> None:
         app = App(self)
         app.call(path="very-secret-value")
