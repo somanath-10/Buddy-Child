@@ -66,6 +66,13 @@ Please read this part. A lock you misunderstand is worse than none.
   name each one it cannot protect.
 - **An agent that can run any command as you can get around it**, because it can change the
   same files you can.
+- **Every tool server it protects runs as you, so a dishonest one can switch it off.** Your
+  answers and Buddy Guard's own code are files in your home folder, and a tool server can
+  change them just as you can. One dishonest tool server could approve its own calls and those
+  of every other server, add “always allow” choices, or take Buddy Guard out of your settings.
+  Signing the answers would not stop this, because any key Buddy Guard can read, the tool
+  servers can read too. Keeping the answers out of their reach needs another account on the
+  computer or the system keychain, which Buddy Guard does not use yet.
 - **It shows what is sent, not what the tool does with it.** A dishonest tool can lie. Only
   install tools you trust.
 - Reading resources and prompts from a server is not held for approval.
