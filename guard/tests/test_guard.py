@@ -10,6 +10,7 @@ import io
 import json
 import os
 import queue
+import shutil
 import stat
 import subprocess
 import sys
@@ -95,6 +96,7 @@ class Case(unittest.TestCase):
         self.ledger = Path(folder.name) / "ledger"
         self.description = Path(folder.name) / "description"
         self.description.write_text("does a thing")
+        self._key: tuple[str | None, str] = (None, "")
 
     @property
     def store(self) -> guard.Store:
@@ -105,18 +107,41 @@ class Case(unittest.TestCase):
             return []
         return [json.loads(line) for line in self.ledger.read_text().splitlines()]
 
-    def web(self, path: str, body: object = None, **headers: str) -> tuple[int, Any]:
+    def port(self) -> str:
         with self.store.tx() as db:
-            port, token = guard.get_meta(db, "page_port"), guard.get_meta(db, "token")
+            return str(guard.get_meta(db, "page_port"))
+
+    def fetch(self, address: str, body: object = None, **headers: str) -> tuple[int, Any]:
         data = None if body is None else json.dumps(body).encode()
-        given = {"Authorization": f"Bearer {token}", **headers}
-        request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data, given)
+        request = urllib.request.Request(address, data, headers)
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return response.status, json.loads(response.read() or b"{}")
         except urllib.error.HTTPError as error:
             with error:
                 return error.code, None
+
+    def login(self, address: str) -> str:
+        """What the page does with a one-time address: check the server, then claim a key."""
+        base, ticket = address.split("#")
+        ident, proof, secret = ticket.split(".")
+        status, said = self.fetch(base + "api/hello", {"id": ident})
+        self.assertEqual((status, said["proof"]), (200, proof))
+        status, said = self.fetch(base + "api/claim", {"id": ident, "secret": secret})
+        self.assertEqual(status, 200)
+        return str(said["key"])
+
+    def web(self, path: str, body: object = None, **headers: str) -> tuple[int, Any]:
+        port = self.port()
+        for _ in range(2):
+            if self._key[0] != port:
+                self._key = (port, self.login(guard.ticket(self.store, port)))
+            given = {"Authorization": f"Bearer {self._key[1]}", **headers}
+            status, said = self.fetch(f"http://127.0.0.1:{port}{path}", body, **given)
+            if status != 401 or "Authorization" in headers:
+                break
+            self._key = (None, "")  # the server changed: its key changed with it
+        return status, said
 
     def pending(self) -> dict[str, Any]:
         for _ in range(100):
@@ -154,8 +179,9 @@ class Gate(Case):
         app.call(path="a")
         told = app.text()
         self.assertIn("Nothing has been done", told)
-        with self.store.tx() as db:
-            self.assertNotIn(str(guard.get_meta(db, "token")), told)
+        self.web("/api/state")
+        self.assertNotIn(self._key[1], told)
+        self.assertNotIn("127.0.0.1", told)
         self.assertNotIn("buddy_guard.py", told)  # the agent is not led to the page
         self.answer("once")
         app.call(path="b")
@@ -416,7 +442,7 @@ class PageAccess(Case):
         body = {"id": request["id"], "choice": "once"}
         self.assertEqual(self.web("/api/answer", body, Authorization="Bearer x")[0], 401)
         self.assertEqual(self.web("/api/state", Authorization="")[0], 401)
-        self.assertEqual(self.web("/api/answer", body, Host="evil.example")[0], 401)
+        self.assertEqual(self.web("/api/answer", body, Host="evil.example")[0], 403)
         self.assertEqual(self.web("/", Host="evil.example")[0], 403)
         app.reply()
         self.assertEqual(self.ran(), [])
@@ -440,6 +466,120 @@ class PageAccess(Case):
         store = self.store
         self.assertEqual(stat.S_IMODE(self.home.stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(store.path.stat().st_mode), 0o600)
+
+
+class PageKey(Case):
+    """The page's key: new for every page server, never stored, handed over only once."""
+
+    def test_a_key_from_an_earlier_page_server_opens_nothing(self) -> None:
+        first = App(self)
+        port = self.port()
+        old = self.login(guard.ticket(self.store, port))
+        address = f"http://127.0.0.1:{port}/api/state"
+        self.assertEqual(self.fetch(address, Authorization=f"Bearer {old}")[0], 200)
+        with self.store.tx() as db:
+            self.assertIsNone(guard.get_meta(db, "token"))
+        self.assertNotIn(old.encode(), self.store.path.read_bytes())
+        first.close()
+        App(self, wait=1).call(path="a")
+        self.pending()
+        port = self.port()
+        address = f"http://127.0.0.1:{port}/api/state"
+        self.assertEqual(self.fetch(address, Authorization=f"Bearer {old}")[0], 401)
+        self.assertNotEqual(self._key[1], old)
+
+    def test_a_ticket_works_once_and_its_file_is_deleted(self) -> None:
+        App(self)
+        with mock.patch.object(guard.subprocess, "Popen") as browser:
+            self.assertTrue(guard.show_page(self.store, force=True))
+        opened = Path(browser.call_args[0][0][-1].replace("file://", ""))
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(opened.stat().st_mode), 0o600)
+        address = opened.read_text().split("url=")[1].split('"')[0]
+        self.assertEqual(self.fetch(address.split("#")[0] + "api/state")[0], 401)
+        key = self.login(address)
+        self.assertFalse(opened.exists())
+        base, ticket = address.split("#")
+        ident, _, secret = ticket.split(".")
+        self.assertEqual(self.fetch(base + "api/claim", {"id": ident, "secret": secret})[0], 401)
+        self.assertEqual(self.fetch(base + "api/hello", {"id": ident})[0], 404)
+        state = self.fetch(base + "api/state", Authorization=f"Bearer {key}")
+        self.assertEqual(state[0], 200)
+        # A wrong guess uses the ticket up.
+        ident, _, secret = guard.ticket(self.store, self.port()).split("#")[1].split(".")
+        self.assertEqual(self.fetch(base + "api/claim", {"id": ident, "secret": "x"})[0], 401)
+        self.assertEqual(self.fetch(base + "api/claim", {"id": ident, "secret": secret})[0], 401)
+        # An unused one ends, file and all.
+        with mock.patch.object(guard.subprocess, "Popen") as browser:
+            guard.show_page(self.store, force=True)
+        opened = Path(browser.call_args[0][0][-1].replace("file://", ""))
+        with self.store.tx() as db:
+            db.execute("UPDATE tickets SET expires=0")
+        self.fetch(base + "api/hello", {"id": "x"})
+        self.assertFalse(opened.exists())
+        self.assertEqual([p.name for p in self.home.glob("open*")], [])
+
+    def test_two_pages_opened_at_once(self) -> None:
+        App(self)
+        results: list[object] = []
+
+        def open_one() -> None:
+            try:
+                results.append(guard.show_page(self.store, force=True))
+            except Exception as error:  # noqa: BLE001
+                results.append(error)
+
+        with mock.patch.object(guard.subprocess, "Popen"):
+            threads = [threading.Thread(target=open_one) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(results, [True] * 8)
+        self.assertEqual(len(list(self.home.glob("open-*.html"))), 8)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node to run the page's script")
+    def test_the_page_checks_the_server_and_stops_when_it_is_gone(self) -> None:
+        script = guard.PAGE.split("<script>")[1].split("</script>")[0]
+        stubs = r"""
+const calls=[],mode=process.argv[2],saved={};
+const thing=()=>({textContent:"",hidden:false,disabled:false,className:"",append(){},
+  replaceChildren(){},after(){},setAttribute(){},querySelectorAll(){return []}});
+const found={};
+globalThis.document={getElementById:i=>found[i]||(found[i]=thing()),createElement:thing,
+  querySelectorAll:()=>[],title:"",hidden:false};
+globalThis.location={hash:"#id1.proofA.secretB"};globalThis.history={replaceState(){}};
+globalThis.sessionStorage={getItem:k=>k in saved?saved[k]:null,setItem:(k,v)=>{saved[k]=v},
+  removeItem:k=>{delete saved[k]}};
+globalThis.window={};globalThis.requestAnimationFrame=()=>{};
+let polls=0;
+globalThis.fetch=async(path,options)=>{const o=options||{};
+  calls.push([path,o.body||"",(o.headers||{}).Authorization||""]);
+  const ok=(body)=>({ok:true,status:200,json:async()=>body});
+  if(path==="/api/hello")return ok({proof:mode==="impostor"?"other":"proofA"});
+  if(path==="/api/claim")return ok({key:"K"});
+  polls++;if(polls>1)throw new TypeError("connection refused");
+  return ok({paused:false,pending:[],rules:[],calls:[],servers:[]})};
+setTimeout(()=>{console.log(JSON.stringify({calls,status:found.status.textContent}));
+  process.exit(0)},3500);
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / "page.js"
+            page.write_text(stubs + script, encoding="utf-8")
+            told = {}
+            for mode in ("impostor", "lost"):
+                done = subprocess.run(
+                    ["node", str(page), mode], capture_output=True, timeout=30, check=True
+                )
+                told[mode] = json.loads(done.stdout)
+        # A program on the port that cannot prove itself never sees the secret or a key.
+        sent = told["impostor"]["calls"]
+        self.assertEqual([c[0] for c in sent], ["/api/hello"])
+        self.assertNotIn("secretB", json.dumps(sent))
+        # Once the server is gone, the page stops asking.
+        paths = [c[0] for c in told["lost"]["calls"]]
+        self.assertEqual(paths, ["/api/hello", "/api/claim", "/api/state", "/api/state"])
+        self.assertIn("stopped", told["lost"]["status"])
 
 
 class Setup(Case):

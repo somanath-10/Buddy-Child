@@ -45,6 +45,7 @@ STALE_SECONDS = 30  # a proxy silent for this long is treated as gone
 KEEP_SECONDS = 90 * 86400
 MAX_REVIEW_CHARS = 200_000  # more than a person can review is refused
 MAX_PENDING = 50
+TICKET_SECONDS = 300  # a one-time address to the page works this long
 
 # Everything else a client may send is refused, so a future method cannot slip past the gate.
 PASS_METHODS = frozenset(
@@ -112,10 +113,10 @@ class Store:
         with self.tx() as db:
             for statement in SCHEMA:
                 db.execute(statement)
-            for name in ("token", "key"):
-                db.execute(
-                    "INSERT OR IGNORE INTO meta VALUES (?, ?)", (name, secrets.token_urlsafe(32))
-                )
+            db.execute("INSERT OR IGNORE INTO meta VALUES ('key', ?)", (secrets.token_urlsafe(32),))
+            # Older versions kept one page key here for good. Each page server now makes its own.
+            db.execute("DELETE FROM meta WHERE name='token'")
+        forget_file(root / "open.html")  # and older versions left this behind, key and all
 
     @contextlib.contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:
@@ -152,7 +153,20 @@ SCHEMA = (
        server TEXT, tool TEXT, arg_names TEXT, decision TEXT, outcome TEXT,
        started REAL, ended REAL)""",
     "CREATE INDEX IF NOT EXISTS calls_digest ON calls (digest, started)",
+    # One-time ways into the page. Only a hash of the part that unlocks it is kept.
+    """CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, proof TEXT, hash TEXT,
+       file TEXT, expires REAL)""",
 )
+
+
+def fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def forget_file(path: object) -> None:
+    if path:
+        with contextlib.suppress(OSError):
+            os.unlink(str(path))
 
 
 def get_meta(db: sqlite3.Connection, name: str) -> str | None:
@@ -182,6 +196,9 @@ def tidy(db: sqlite3.Connection, now: float) -> None:
     db.execute("DELETE FROM sessions WHERE seen<?", (now - 86400,))
     db.execute("DELETE FROM requests WHERE created<?", (now - 86400,))
     db.execute("DELETE FROM calls WHERE started<?", (now - KEEP_SECONDS,))
+    for row in db.execute("SELECT file FROM tickets WHERE expires<?", (now,)).fetchall():
+        forget_file(row[0])
+    db.execute("DELETE FROM tickets WHERE expires<?", (now,))
 
 
 # --------------------------------------------------------------------------- the decision
@@ -399,6 +416,9 @@ class Page:
                 lost = False
                 if self.http is None:
                     self.http = self._listen()
+                    # Pages open elsewhere knew the old server only, so open a new one soon.
+                    set_meta(db, "viewer_seen", 0)
+                    set_meta(db, "opened", 0)
                 set_meta(db, "page_owner", self.session)
                 set_meta(db, "page_seen", now)
                 set_meta(db, "page_port", self.http.server_address[1])
@@ -415,7 +435,10 @@ class Page:
                     set_meta(db, "page_seen", 0)
 
     def _listen(self) -> ThreadingHTTPServer:
-        handler = type("Handler", (PageHandler,), {"store": self.store})
+        # A new key for every server, kept only in memory: a key that leaked from an old page
+        # (or to a program that took over the port after it closed) opens nothing here.
+        key = secrets.token_urlsafe(32)
+        handler = type("Handler", (PageHandler,), {"store": self.store, "key": key})
         try:
             http = PageServer(("127.0.0.1", PORT), handler)
         except OSError:
@@ -432,6 +455,7 @@ class PageServer(ThreadingHTTPServer):
 
 class PageHandler(BaseHTTPRequestHandler):
     store: Store
+    key: str
     timeout = 10
 
     def log_message(self, format: str, *args: object) -> None:
@@ -458,11 +482,9 @@ class PageHandler(BaseHTTPRequestHandler):
         return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
 
     def trusted(self) -> bool:
-        with self.store.tx() as db:
-            token = get_meta(db, "token") or ""
         given = self.headers.get("Authorization") or ""
         return self.local() and hmac.compare_digest(
-            given.encode("utf-8", "replace"), f"Bearer {token}".encode()
+            given.encode("utf-8", "replace"), f"Bearer {self.key}".encode()
         )
 
     def do_GET(self) -> None:
@@ -478,8 +500,8 @@ class PageHandler(BaseHTTPRequestHandler):
             self.reply(200, json.dumps(state(self.store)).encode())
 
     def do_POST(self) -> None:
-        if not self.trusted():
-            self.reply(401, b"{}")
+        if not self.local():
+            self.reply(403, b"{}")
             return
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -488,6 +510,19 @@ class PageHandler(BaseHTTPRequestHandler):
             data = None
         if not isinstance(data, dict):
             self.reply(400, b"{}")
+            return
+        if self.path == "/api/hello":  # the page checks this before it sends its secret
+            proof = hello(self.store, str(data.get("id")))
+            self.reply(200 if proof else 404, json.dumps({"proof": proof}).encode())
+            return
+        if self.path == "/api/claim":
+            if claim(self.store, str(data.get("id")), str(data.get("secret"))):
+                self.reply(200, json.dumps({"key": self.key}).encode())
+            else:
+                self.reply(401, b"{}")
+            return
+        if not self.trusted():
+            self.reply(401, b"{}")
             return
         done = False
         if self.path == "/api/answer":
@@ -540,6 +575,38 @@ def state(store: Store) -> Json:
         }
 
 
+def ticket(store: Store, port: object, file: str = "") -> str:
+    """A one-time address to the page. The page first asks the server for the proof part, so
+    it gives the secret part only to a server that can read this database."""
+    ident, proof = secrets.token_hex(8), secrets.token_urlsafe(16)
+    secret = secrets.token_urlsafe(32)
+    with store.tx() as db:
+        db.execute(
+            "INSERT INTO tickets VALUES (?,?,?,?,?)",
+            (ident, proof, fingerprint(secret), file, time.time() + TICKET_SECONDS),
+        )
+    return f"http://127.0.0.1:{port}/#{ident}.{proof}.{secret}"
+
+
+def hello(store: Store, ident: str) -> str:
+    with store.tx() as db:
+        tidy(db, time.time())
+        row = db.execute("SELECT proof FROM tickets WHERE id=?", (ident,)).fetchone()
+    return "" if row is None else str(row[0])
+
+
+def claim(store: Store, ident: str, secret: str) -> bool:
+    """One try per ticket: right or wrong, it is used up, and its file is deleted."""
+    with store.tx() as db:
+        tidy(db, time.time())
+        row = db.execute("SELECT hash, file FROM tickets WHERE id=?", (ident,)).fetchone()
+        db.execute("DELETE FROM tickets WHERE id=?", (ident,))
+    if row is None:
+        return False
+    forget_file(row["file"])
+    return hmac.compare_digest(str(row["hash"]), fingerprint(secret))
+
+
 def show_page(store: Store, *, force: bool = False) -> bool:
     """Open the page, unless one is already open somewhere. False means: try again soon."""
     now = time.time()
@@ -550,16 +617,13 @@ def show_page(store: Store, *, force: bool = False) -> bool:
         if float(get_meta(db, "page_seen") or 0) < now - 10:
             return False  # its proxy just ended; another takes over within seconds
         set_meta(db, "opened", now)
-        port, token = get_meta(db, "page_port"), get_meta(db, "token")
-    # Hand over the key in a private file: a command line is visible to other users.
-    path = store.root / "open.html"
-    with contextlib.suppress(FileNotFoundError):
-        path.unlink()
+        port = get_meta(db, "page_port")
+    # Hand over a one-time key in a private file: a command line is visible to other users.
+    # Each file has its own name, so two pages opened at once cannot trip over each other.
+    path = store.root / f"open-{secrets.token_hex(8)}.html"
+    address = ticket(store, port, str(path))
     with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as out:
-        out.write(
-            f'<!doctype html><meta http-equiv="refresh" '
-            f'content="0;url=http://127.0.0.1:{port}/#{token}">'
-        )
+        out.write(f'<!doctype html><meta http-equiv="refresh" content="0;url={address}">')
     # A text-mode browser would write into the protocol stream, so cut off its output.
     code = "import sys, webbrowser; webbrowser.open(sys.argv[1])"
     subprocess.Popen(
@@ -1148,10 +1212,10 @@ def open_page(show_address: bool) -> int:
     page.keep()
     show_page(store, force=True)
     with store.tx() as db:
-        port, token = get_meta(db, "page_port"), get_meta(db, "token")
+        port = get_meta(db, "page_port")
     if show_address:
-        print(f"http://127.0.0.1:{port}/#{token}")
-        print("That address is a private key to your approvals. Do not share it.")
+        print(ticket(store, port))
+        print("That address opens your approvals, once, within five minutes. Do not share it.")
     else:  # an agent may be able to read this terminal
         print("The page is opening in your browser. If it does not, add --show-address.")
     if page.http is None:
@@ -1219,12 +1283,12 @@ def demo() -> int:
             ask(1, "tools/list", {})
             store = Store(Path(folder) / "state")
             with store.tx() as db:
-                port, token = get_meta(db, "page_port"), get_meta(db, "token")
+                port = get_meta(db, "page_port")
             print(
                 "A pretend AI agent is trying to delete family-photos.zip (a harmless demo file)."
             )
             print("Decide on the page that opens. If none does, visit:")
-            print(f"  http://127.0.0.1:{port}/#{token}", flush=True)
+            print(f"  {ticket(store, port)}", flush=True)
             arguments = {"name": target.name}
             reply = ask(2, "tools/call", {"name": "delete_file", "arguments": arguments})
             print("The agent was told:", reply["result"]["content"][0]["text"])
@@ -1285,15 +1349,25 @@ Pause all tools</button></div></header>
 </main><script>
 "use strict";
 const $=id=>document.getElementById(id);
-if(location.hash.length>1){sessionStorage.setItem("key",location.hash.slice(1));
-  history.replaceState(null,"","/")}
-const key=sessionStorage.getItem("key")||"";
-let paused=false,last={},seen=new Set();
+const given=location.hash.slice(1);if(given)history.replaceState(null,"","/");
+let key=sessionStorage.getItem("key")||"",live=true,paused=false,last={},seen=new Set();
 function el(tag,text,cls){const e=document.createElement(tag);
   if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-async function api(path,body){
+async function api(path,body){if(!live)throw new Error("stopped");
   return fetch(path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+key},
     body:body&&JSON.stringify(body)})}
+async function post(path,body){return fetch(path,{method:"POST",body:JSON.stringify(body)})}
+// The address holds a one-time ticket. Only a server that can read the owner's Buddy Guard
+// files knows its proof part, so the secret part is never sent to a program that merely took
+// over this port.
+async function login(ticket){const [id,proof,secret]=ticket.split(".");if(!secret)return;
+  const h=await post("/api/hello",{id});if(!h.ok||(await h.json()).proof!==proof)return;
+  const c=await post("/api/claim",{id,secret});if(!c.ok)return;
+  key=(await c.json()).key||"";sessionStorage.setItem("key",key)}
+// Each Buddy Guard server has its own key, so once the server is gone this page stops for good.
+function stop(text){live=false;key="";sessionStorage.removeItem("key");last={};
+  $("pending").replaceChildren();document.querySelectorAll("button").forEach(b=>b.disabled=true);
+  $("status").textContent=text}
 function button(text,cls,act){const b=el("button",text,cls);b.onclick=async()=>{b.disabled=true;
   let ok=false;try{ok=(await act()).ok}catch(e){}
   await refresh();if(!ok)$("status").textContent="That did not work. The request may have expired."};
@@ -1339,16 +1413,17 @@ function render(s){
       new Date(c.started*1000).toLocaleString(),"soft"));
     li.append(d,el("div",c.outcome==="unknown"?"unknown, please check":c.outcome));return li}):
     [el("li","Nothing yet.","soft")]))}
-async function refresh(){try{const r=await api("/api/state");
-  if(r.status===401){$("status").textContent=
-    "This page needs its private key. Open it again with the “open” command.";
-    $("pending").replaceChildren();last={};return}
-  render(await r.json())}catch(e){$("pending").replaceChildren();last={};$("pause").disabled=true;
-  $("status").textContent="Not connected. It comes back when a protected AI app is running."}}
+const again="A new page opens by itself when an AI app needs you, or use the “open” command.";
+async function refresh(){if(!live)return;let r;try{r=await api("/api/state")}catch(e){
+  stop("Buddy Guard closed, so this page has stopped. "+again);return}
+  try{if(r.status!==200)throw new Error("refused");render(await r.json())}
+  catch(e){stop("This page has stopped. "+again)}}
 $("pause").onclick=async()=>{try{await api("/api/pause",{paused:!paused})}catch(e){}refresh()};
 if(window.Notification&&Notification.permission==="default"){$("alerts").hidden=false;
   $("alerts").onclick=async()=>{await Notification.requestPermission();$("alerts").hidden=true}}
-(async function loop(){await refresh();setTimeout(loop,1000)})();
+(async function start(){if(given)try{await login(given)}catch(e){}
+  if(!key){stop("This address has been used or is too old. "+again);return}
+  (async function loop(){await refresh();if(live)setTimeout(loop,1000)})()})();
 </script></body></html>
 """
 

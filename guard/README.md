@@ -48,6 +48,10 @@ for a project's own file, add `--config FILE`. Run it again whenever you add a s
 
 If you are away, the agent is told to wait. Answer when you are back and ask it to try again.
 
+The page's address holds a key that works once, within five minutes, and each time Buddy Guard
+starts its page it makes a new one. When the app that serves the page closes, the page says so
+and stops. A new page opens by itself the next time an AI app needs you, or run `open`.
+
 If a tool stops before answering, nobody knows whether the action happened. Buddy Guard says
 so, and asks you before the same call can run again, even if you chose “always allow”.
 
@@ -82,7 +86,7 @@ answer and the result for 90 days. `setup` keeps copies of the settings it chang
 | You see | Do this |
 |---|---|
 | The app says a tool failed or timed out | Answer on the page, then ask the AI to repeat it. Some apps give up in under 45 seconds: add `BUDDY_GUARD_WAIT` = `20` to that server's `env` setting |
-| No page opens | Run `open`. If that fails too, run `open --show-address` yourself, never through an AI, and treat the address like a password |
+| No page opens | Run `open`. If that fails too, run `open --show-address` yourself, never through an AI. The address works once, within five minutes; treat it like a password |
 | “Not plain JSON” | That settings file has comments in it. Edit it by hand: put `python3 -I ~/.buddy-guard/buddy_guard.py run --name=NAME --` before the server's command |
 | You want it gone | Run `undo`, restart your apps, delete `~/.buddy-guard` |
 
