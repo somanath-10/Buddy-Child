@@ -284,7 +284,16 @@ async def release_target(conn: AsyncConnection, claim: Claim, *, answered: bool)
 
 
 async def recover(conn: AsyncConnection, entry: Entry) -> str:
-    if entry.stale and entry.state in {"RESERVED", "EXECUTING", "RECONCILING"}:
+    if entry.stale and entry.state == "RESERVED":
+        # A send starts only after the RESERVED -> EXECUTING CAS commits under this
+        # row lock, so a row still RESERVED proves nothing was sent. The CAS also
+        # fences the expired worker. A retry still needs a fresh approval.
+        if not await move(
+            conn, entry.claim, "RESERVED", "FAILED_DEFINITE", retryable=entry.claim.github is None
+        ):
+            raise RuntimeError("STALE_RECOVERY")
+        return "FAILED_DEFINITE"
+    if entry.stale and entry.state in {"EXECUTING", "RECONCILING"}:
         # Expiry fences the previous worker, never licenses another send.
         if not await move(conn, entry.claim, entry.state, "UNKNOWN"):
             raise RuntimeError("STALE_RECOVERY")

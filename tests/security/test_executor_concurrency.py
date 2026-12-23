@@ -148,19 +148,34 @@ def test_crash_then_stale_fence_and_no_redispatch(action_database, after_commit)
             await provider.execute(aid, claim.resource_key, claim.action_hash, claim.fence)
         assert await service.execute(str(aid)) == ("EXECUTING" if after_commit else "RESERVED")
         expire_lease(db, aid)
-        assert await service.execute(str(aid)) == "UNKNOWN"
+        # A send follows only the committed EXECUTING CAS, so a stale RESERVED row is
+        # proof of no effect: a definite failure, never a review and never a resend.
+        assert await service.execute(str(aid)) == ("UNKNOWN" if after_commit else "FAILED_DEFINITE")
         async with service.engine.begin() as conn:
             assert not await ledger.move(conn, claim, "EXECUTING", "SUCCEEDED")
+            assert not await ledger.move(conn, claim, "RESERVED", "EXECUTING")
         if after_commit:
             assert await service.reconcile(str(aid)) == "SUCCEEDED"
         else:
-            assert await service.reconcile(str(aid)) == "UNKNOWN"
-            assert await service.reconcile(str(aid)) == "MANUAL_REVIEW"
-            assert await service.execute(str(aid)) == "MANUAL_REVIEW"
-            assert rows(db, "SELECT quarantined FROM executor.resource_claims") == [(True,)]
+            # The expired worker cannot resume its send.
+            assert await service._begin_send(claim) == "FAILED_DEFINITE"
+            assert await service.reconcile(str(aid)) == "FAILED_DEFINITE"
+            assert await service.execute(str(aid)) == "FAILED_DEFINITE"
+            assert rows(db, "SELECT state, retryable FROM executor.action_ledger") == [
+                ("FAILED_DEFINITE", True)
+            ]
+            assert rows(db, "SELECT state FROM executor.action_attempts") == [("FAILED_DEFINITE",)]
+            # The target is free again; only a fresh approval may try once more.
+            assert not rows(db, "SELECT 1 FROM executor.resource_claims WHERE quarantined")
 
     run(db, provider, crash)
     assert len(provider.sends) == len(effects(db)) == int(after_commit)
+    assert not provider.reads or after_commit
+    if not after_commit:
+        decide(db, aid)
+        retry = Counted(db)
+        assert run(db, retry, lambda service: service.execute(str(aid))) == "SUCCEEDED"
+        assert len(retry.sends) == len(effects(db)) == 1
 
 
 @pytest.mark.gate("P05-T06")

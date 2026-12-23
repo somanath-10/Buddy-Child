@@ -46,7 +46,8 @@ Policy outcomes: DENY reason, NEEDS_APPROVAL (all protected effects), ALLOW (non
 | RESERVED | definitive local stop before dispatch can be proven | FAILED_DEFINITE(no_effect); no call; may require new approval |
 | EXECUTING | verified exact remote receipt | SUCCEEDED; immutable external_ref, receipt digest, hash, fence |
 | EXECUTING | definite failure and proof no effect | FAILED_DEFINITE; classify retryable vs permanent |
-| EXECUTING/RESERVED stale | response loss/crash/ambiguous state | UNKNOWN; no dispatch |
+| RESERVED stale | lease expired before the EXECUTING commit that every dispatch follows, so no send happened | FAILED_DEFINITE(no_effect); no dispatch; retry needs a fresh approval |
+| EXECUTING stale | response loss/crash/ambiguous state | UNKNOWN; no dispatch |
 | FAILED_DEFINITE retryable | fresh same action approval + retry budget + no competing/in-flight effect | new claim/attempt (fence advances), same action ID/hash; no changed payload |
 | UNKNOWN | trusted reconciler claims | RECONCILING; read exact remote state only |
 | RECONCILING | effect exact match | SUCCEEDED (record reconciliation evidence) |
