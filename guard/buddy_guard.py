@@ -410,6 +410,11 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
                 "This exact action was sent before and no answer came back. It may already have "
                 "happened. Check before you allow it again."
             )
+        elif allowed and not call.definition:
+            note += (
+                "You chose “always allow” for this tool, but Buddy Guard cannot check that it is "
+                "unchanged: this app has not listed its tools yet."
+            )
         elif allowed:
             note += "The description of this tool has changed since you chose “always allow”."
         db.execute(

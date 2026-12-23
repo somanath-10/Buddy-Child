@@ -541,6 +541,25 @@ class Decisions(Case):
         with self.store.tx() as db:
             return {r[1]: r[0] for r in db.execute("SELECT digest, outcome FROM calls")}
 
+    def notes(self) -> list[str]:
+        with self.store.tx() as db:
+            rows = db.execute("SELECT note FROM requests WHERE status='pending'").fetchall()
+        return [r[0] for r in rows]
+
+    def test_an_unlisted_tool_is_not_said_to_have_changed(self) -> None:
+        self.decide(self.call(path="a"))
+        self.choose("always")
+        unlisted = guard.Server(self.store, "files", ["x"], [])
+        self.assertEqual(unlisted.id, self.server.id)
+        self.assertEqual(self.decide(self.call(unlisted, path="b"))[0], guard.WAIT)
+        [note] = self.notes()
+        self.assertIn("has not listed its tools", note)
+        self.assertNotIn("has changed", note)
+        self.choose("deny")
+        self.server.learn([{"name": "act", "description": "now does more"}])
+        self.decide(self.call(path="c"))
+        self.assertIn("has changed", self.notes()[0])
+
     def test_the_waiting_time_is_a_finite_number(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
             for text, seconds in (
