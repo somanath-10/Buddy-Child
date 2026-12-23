@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from temporalio.client import Client, WorkflowExecutionStatus
 from temporalio.exceptions import TemporalError
+from temporalio.service import RPCError, RPCStatusCode
 
 from buddy.workflows.contracts import (
     FINALIZATION_MEMO,
@@ -25,6 +26,13 @@ _LOG = logging.getLogger(__name__)
 _PAGE_SIZE = 8
 _POLL_SECONDS = 5
 _RPC_TIMEOUT = timedelta(seconds=1)
+# A delivered run that Temporal no longer has (retention purge, lost store) can never
+# finalize. Ask for review only after repeated sightings over a grace period; the
+# database also refuses it until the run is older than any run can live.
+NOT_FOUND = "NOT_FOUND"
+_MISSING_SIGHTINGS = 3
+_MISSING_GRACE_SECONDS = 600.0
+_MISSING_TRACKED = 1024
 
 
 class FinalizationReconciler:
@@ -36,6 +44,8 @@ class FinalizationReconciler:
         self._queue = task_queue
         self._after: UUID | None = None
         self._next_poll = 0.0
+        # In memory only: a restart restarts the grace period, it never shortens it.
+        self._missing: dict[tuple[UUID, str], tuple[float, int]] = {}
 
     async def poll(self) -> None:
         now = asyncio.get_running_loop().time()
@@ -65,13 +75,19 @@ class FinalizationReconciler:
                         continue
                     if reason is not None:
                         async with self._engine.begin() as conn:
-                            await conn.scalar(
+                            applied = await conn.scalar(
                                 text(
                                     "SELECT workflow_bridge.require_review("
                                     ":goal, :run, :command, :reason)"
                                 ),
                                 {"goal": goal, "run": run, "command": command, "reason": reason},
                             )
+                        if applied:
+                            self._missing.pop((goal, run), None)
+                            _LOG.warning("Terminal run quarantined for review: %s", reason)
+                        else:
+                            # Already closed, too young to be missing, or an older schema.
+                            _LOG.warning("Terminal run review not applied: %s", reason)
                 if len(candidates) < _PAGE_SIZE:
                     self._after = None
         except (SQLAlchemyError, OSError):  # includes the aggregate asyncio.timeout deadline
@@ -82,7 +98,13 @@ class FinalizationReconciler:
             return None
         name = f"goal:{goal}"
         handle = self._client.get_workflow_handle(name, run_id=run)
-        desc = await handle.describe(rpc_timeout=_RPC_TIMEOUT)
+        try:
+            desc = await handle.describe(rpc_timeout=_RPC_TIMEOUT)
+        except RPCError as error:
+            if error.status != RPCStatusCode.NOT_FOUND:
+                raise
+            return self._missing_run(goal, run)
+        self._missing.pop((goal, run), None)
         if (
             desc.id != name
             or desc.run_id != run
@@ -107,4 +129,15 @@ class FinalizationReconciler:
             == "REQUIRES_REVIEW"
         ):
             return FINALIZATION_UNCONFIRMED
+        return None
+
+    def _missing_run(self, goal: UUID, run: str) -> str | None:
+        now = asyncio.get_running_loop().time()
+        if (goal, run) not in self._missing and len(self._missing) >= _MISSING_TRACKED:
+            self._missing.clear()  # Bounded memory; this only delays a review.
+        first, sightings = self._missing.get((goal, run), (now, 0))
+        self._missing[(goal, run)] = (first, sightings + 1)
+        if sightings + 1 >= _MISSING_SIGHTINGS and now - first >= _MISSING_GRACE_SECONDS:
+            return NOT_FOUND
+        _LOG.warning("Delivered run not found; review deferred")
         return None

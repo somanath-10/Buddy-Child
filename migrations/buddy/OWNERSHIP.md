@@ -336,3 +336,13 @@ grant. The call that first sets `read_at` also writes one `notification_read` au
 repeated read writes nothing. `buddy_notifier_owner` gains schema USAGE and column-limited
 INSERT on `audit.audit_events`, no SELECT. **Rollback:** restore the previous binaries; the
 gateway code is unchanged. The downgrade is refused, to preserve the audit records.
+
+## Workflow review reasons (0030)
+
+| Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
+|---|---|---|
+| `goals.review_reasons` | Goals, only through `workflow_bridge.require_review` / `buddy_goals_owner` | No runtime grants. One row per quarantined goal: the exact run ID, the closed reason (`UNCONFIRMED`, `FAILED`, `TIMED_OUT`, `CANCELED`, `TERMINATED` or `NOT_FOUND`) and the trace ID of its `goal_finalization_unconfirmed` audit receipt. |
+| `workflow_bridge.require_review` | Goals / `buddy_goals_owner` | Grants unchanged. Also accepts `NOT_FOUND`, a delivered run that Temporal no longer has, but only once its delivery is older than 96 hours, longer than any run can live. The relay asks only after three sightings over ten minutes. |
+
+**Rollback:** restore the previous binaries. The downgrade restores the 0023 function; quarantined
+goals and recorded reasons stay as review evidence.
