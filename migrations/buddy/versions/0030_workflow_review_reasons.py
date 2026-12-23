@@ -3,7 +3,7 @@
 from alembic import op
 
 revision = "0030_workflow_review_reasons"
-down_revision = "0027_erased_draft_edits"
+down_revision = "0028_notification_read_audit"
 branch_labels = None
 depends_on = None
 

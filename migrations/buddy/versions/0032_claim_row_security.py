@@ -8,7 +8,7 @@ as the table owner, which row security does not restrict.
 from alembic import op
 
 revision = "0032_claim_row_security"
-down_revision = "0027_erased_draft_edits"
+down_revision = "0030_workflow_review_reasons"
 branch_labels = None
 depends_on = None
 

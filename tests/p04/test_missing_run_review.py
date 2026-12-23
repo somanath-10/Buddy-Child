@@ -149,7 +149,7 @@ def test_closed_reason_is_recorded_and_unreadable_to_runtime_roles(delivered):
 def test_rollback_restores_the_previous_review_policy(delivered):
     db, goal, run = delivered
     age(db, goal, "200 hours")
-    command.downgrade(Config(str(ROOT / "alembic.ini")), "0027_erased_draft_edits")
+    command.downgrade(Config(str(ROOT / "alembic.ini")), "0028_notification_read_audit")
     command_id = UUID(start_command_id(str(goal)))
     with connect(db.relay) as conn:
         assert conn.execute(

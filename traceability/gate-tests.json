@@ -1,6 +1,7 @@
 {
  "gates": {
   "P00-T01": [
+   "tests/test_foundation.py::test_local_migrate_names_missing_credentials_and_finds_config",
    "tests/test_foundation.py::test_p00_t01_clean_compose",
    "tests/test_foundation.py::test_signal_desk_private_credentials[.env]",
    "tests/test_foundation.py::test_signal_desk_private_credentials[local.env]"
@@ -59,6 +60,8 @@
    "tests/security/test_access.py::test_p01_t03_webhook_signature_revision_and_concurrent_replay"
   ],
   "P01-T04": [
+   "tests/security/test_access.py::test_fixture_surfaces_are_listed_once_in_phase_order",
+   "tests/security/test_access.py::test_identity_denial_audits_cannot_hold_owner_connections",
    "tests/security/test_access.py::test_p01_t04_actual_edge",
    "tests/security/test_access.py::test_p01_t04_gateway_limits_and_pilot",
    "tests/security/test_access.py::test_p01_t04_openapi_documents_gateway_errors",
@@ -92,6 +95,8 @@
   ],
   "P02-T01": [
    "tests/security/test_busy_draft_key.py::test_busy_draft_request_releases_its_key",
+   "tests/security/test_busy_draft_key.py::test_failure_after_the_claim_that_is_not_a_model_outcome_releases_its_key",
+   "tests/security/test_busy_draft_key.py::test_transient_model_outcome_is_retryable_only_without_a_key",
    "tests/security/test_conversation_gate.py::test_explicit_owner_request_persists_non_deploy_draft",
    "tests/security/test_draft_request_replay.py::test_concurrent_claim_loss_of_response_edit_and_scope",
    "tests/security/test_draft_request_replay.py::test_conversation_binding_key_validation_and_immutable_scope",
@@ -113,9 +118,12 @@
    "tests/p02/test_project_budget.py::test_cross_worker_race_unknown_charge_and_exact_project_boundary",
    "tests/p02/test_project_budget.py::test_distinct_owner_drafts_share_project_limit_but_other_projects_do_not",
    "tests/p02/test_project_budget.py::test_project_budget_is_opt_in_and_rejects_invalid_values",
-   "tests/p02/test_project_budget.py::test_project_cap_keeps_smaller_scope_ceiling_and_counts_both_profiles"
+   "tests/p02/test_project_budget.py::test_project_budget_window_is_opt_in_positive_and_bounded",
+   "tests/p02/test_project_budget.py::test_project_cap_keeps_smaller_scope_ceiling_and_counts_both_profiles",
+   "tests/p02/test_project_budget.py::test_project_window_admits_once_old_spend_leaves_it"
   ],
   "P02-T05": [
+   "tests/p02/test_model_gateway.py::test_reply_completed_at_the_deadline_is_billed_as_a_reply",
    "tests/p02/test_model_gateway.py::test_timeout_and_transient_errors_use_only_allowed_bounded_fallback"
   ],
   "P02-T06": [
@@ -128,6 +136,7 @@
    "tests/security/test_suggestion_renewal.py::test_decided_suggestion_is_never_renewed[dismiss]",
    "tests/security/test_suggestion_renewal.py::test_expired_suggestion_is_refused_and_concurrent_renewals_create_one",
    "tests/security/test_suggestion_renewal.py::test_long_multibyte_message_is_accepted_but_not_summarized",
+   "tests/security/test_suggestion_renewal.py::test_only_transient_model_outcomes_are_retryable",
    "tests/security/test_suggestion_renewal.py::test_renewal_uses_the_current_item_version_and_keeps_history",
    "tests/security/test_suggestion_renewal.py::test_schema_allows_one_live_suggestion_and_no_decided_history"
   ],
@@ -156,12 +165,14 @@
    "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[missing]",
    "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[predicate]",
    "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[self]",
-   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[size]"
+   "tests/p03/test_plan_gate.py::test_bad_plan_semantics_never_return_selectable_tasks[size]",
+   "tests/p03/test_plan_gate.py::test_required_task_cannot_depend_on_optional_task"
   ],
   "P03-T03": [
    "tests/security/test_goals_gate.py::test_concurrent_same_key_commit_and_changed_request"
   ],
   "P03-T04": [
+   "tests/p03/test_task_gate.py::test_execution_uses_the_one_task_transition_table",
    "tests/p03/test_task_gate.py::test_transition_requires_current_version_and_verified_result",
    "tests/security/test_goals_gate.py::test_stale_owner_draft_version_rejected"
   ],
@@ -203,6 +214,7 @@
    "tests/security/test_plan_generation_claims.py::test_current_worker_refuses_unmigrated_fixture",
    "tests/security/test_plan_generation_claims.py::test_overtaken_worker_cannot_settle",
    "tests/security/test_plan_generation_claims.py::test_passing_model_faults_are_bounded[MODEL_CAPACITY_BUSY-5-TRANSIENT]",
+   "tests/security/test_plan_generation_claims.py::test_passing_model_faults_are_bounded[MODEL_RESERVATION_EXPIRED-2-INVALID]",
    "tests/security/test_plan_generation_claims.py::test_passing_model_faults_are_bounded[MODEL_TIMEOUT-2-INVALID]",
    "tests/security/test_plan_generation_claims.py::test_restart_reuses_completed_plan_and_next_revision_infers",
    "tests/security/test_plan_generation_claims.py::test_second_abandoned_claim_stops_for_good",
@@ -212,9 +224,36 @@
    "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack"
   ],
   "P04-T03": [
+   "tests/p04/test_current_workflow_api.py::test_historical_plan_route_checks_goal_state_and_keeps_outages_retryable",
+   "tests/p04/test_failure_classification.py::test_evidence_outage_is_retryable_never_a_denial[database]",
+   "tests/p04/test_failure_classification.py::test_evidence_outage_is_retryable_never_a_denial[hidden-os]",
+   "tests/p04/test_failure_classification.py::test_evidence_outage_is_retryable_never_a_denial[reset]",
+   "tests/p04/test_failure_classification.py::test_evidence_outage_is_retryable_never_a_denial[store-dropped]",
+   "tests/p04/test_failure_classification.py::test_evidence_outage_is_retryable_never_a_denial[store-refused]",
+   "tests/p04/test_failure_classification.py::test_evidence_outage_is_retryable_never_a_denial[timeout]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[constraint]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[denied]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[integrity-check]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[missing-or-corrupt]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[unauthenticated]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[unconfigured]",
+   "tests/p04/test_failure_classification.py::test_evidence_verdicts_stay_definite[unknown]",
+   "tests/p04/test_failure_classification.py::test_task_outage_ends_by_timeout_before_attempts_run_out",
    "tests/p04/test_relay.py::test_retry_budget_and_redacted_failure[14-EXHAUSTED-8]",
    "tests/p04/test_relay.py::test_retry_budget_and_redacted_failure[7-REJECTED-1]",
    "tests/p04/test_relay_redrive.py::test_active_and_spent_claims_are_fenced_even_on_failure",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error0-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error1-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error10-False]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error11-False]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error2-False]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error3-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error4-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error5-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error6-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error7-True]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error8-False]",
+   "tests/p04/test_storage_error_classification.py::test_storage_failure_retries_only_recoverable_errors[error9-False]",
    "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[block_dependent]",
    "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[optional_failure]",
    "tests/p04/test_workflow_history.py::test_temporal_retry_classification_and_partial_results[transient_then_invalid]",
@@ -238,6 +277,8 @@
   "P04-T06": [
    "tests/p04/test_current_workflow_api.py::test_current_commit_atomically_creates_one_start_and_does_not_backfill",
    "tests/p04/test_current_workflow_api.py::test_current_commit_denies_unrunnable_drafts_without_freezing_or_starting",
+   "tests/p04/test_failure_classification.py::test_history_budget_applies_only_to_patched_histories",
+   "tests/p04/test_failure_classification.py::test_history_budget_ends_for_review_before_any_further_work",
    "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[late-start-binding]",
    "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[plan-load]",
    "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[task-claim]",
@@ -282,13 +323,20 @@
   ],
   "P04-T10": [
    "tests/p04/test_relay.py::test_lost_start_and_signal_ack_with_dropped_hints",
-   "tests/p04/test_relay_redrive.py::test_lost_final_start_and_cancel_ack_reconcile_same_run"
+   "tests/p04/test_relay_redrive.py::test_lost_final_start_and_cancel_ack_reconcile_same_run",
+   "tests/p04/test_relay_resilience.py::test_relay_loop_survives_unexpected_iteration_errors",
+   "tests/p04/test_relay_resilience.py::test_unexpected_delivery_error_is_transient_not_fatal",
+   "tests/test_foundation.py::test_progress_bus_without_a_reader_keeps_the_newest_hints"
   ],
   "P04-T11": [
    "tests/p04/test_workflow_history.py::test_one_waiting_goal_expires_without_stalling_another",
    "tests/p04/test_workflow_history.py::test_two_goals_have_independent_four_slot_limits"
   ],
   "P04-T12": [
+   "tests/p04/test_missing_run_review.py::test_closed_reason_is_recorded_and_unreadable_to_runtime_roles",
+   "tests/p04/test_missing_run_review.py::test_purged_run_is_reviewed_only_when_it_cannot_still_be_alive",
+   "tests/p04/test_missing_run_review.py::test_rollback_restores_the_previous_review_policy",
+   "tests/p04/test_missing_run_review.py::test_unreachable_temporal_is_never_a_missing_run",
    "tests/p04/test_reconcile.py::test_external_closure_quarantines_only_the_exact_start_without_retry[CANCELED]",
    "tests/p04/test_reconcile.py::test_external_closure_quarantines_only_the_exact_start_without_retry[TERMINATED]",
    "tests/p04/test_reconcile.py::test_rotating_reconciliation_preserves_evidence_and_only_marks_exact_unconfirmed_runs",
@@ -338,7 +386,8 @@
    "tests/security/test_action_approval.py::test_p05_t04_ten_parallel_owner_approvals_only_one_winner",
    "tests/security/test_executor_concurrency.py::test_only_fresh_approval_after_no_effect_allows_retry[definite_failure]",
    "tests/security/test_executor_concurrency.py::test_only_fresh_approval_after_no_effect_allows_retry[timeout_before_effect]",
-   "tests/security/test_executor_concurrency.py::test_ten_claims_one_send_one_immutable_receipt"
+   "tests/security/test_executor_concurrency.py::test_ten_claims_one_send_one_immutable_receipt",
+   "tests/security/test_goal_scope_lock_order.py::test_late_publication_opt_in_never_skips_the_scope_lock"
   ],
   "P05-T05": [
    "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
@@ -370,6 +419,10 @@
    "tests/security/test_target_release.py::test_release_waits_for_an_answer_but_not_forever"
   ],
   "P05-T06": [
+   "tests/p04/test_failure_classification.py::test_missing_executor_worker_is_waited_for_not_reviewed",
+   "tests/p04/test_failure_classification.py::test_owner_command_while_no_executor_reloads_and_cancels",
+   "tests/p04/test_failure_classification.py::test_unpatched_history_keeps_its_recorded_classification",
+   "tests/p04/test_failure_classification.py::test_unperformed_reads_do_not_spend_the_reconciliation_budget",
    "tests/p05/test_evidence_expiry.py::test_upstream_proof_expires_during_preflight",
    "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
    "tests/p05/test_workflow_publication.py::test_verified_absence_still_requires_fresh_authority",
@@ -382,6 +435,7 @@
   "P05-T07": [
    "tests/p05/test_migration.py::test_no_authority_substitution",
    "tests/p05/test_migration.py::test_upgrade_keeps_history_and_closed_defaults",
+   "tests/p05/test_provider.py::test_malformed_marker_is_ambiguous_without_connecting",
    "tests/p05/test_provider.py::test_p05_provider_proofs_are_exact_and_fenced",
    "tests/p05/test_provider.py::test_p05_t07_compose_opt_in_and_runtime_secret_partition",
    "tests/p05/test_provider.py::test_p05_t07_executor_only_imports_adapter",
@@ -468,9 +522,32 @@
    "tests/security/test_sandbox.py::test_p06_physical_profile[Reviewer]"
   ],
   "P06-T05": [
+   "tests/p06/test_fixture_worker_claims.py::test_fixture_worker_requires_plan_generation_claims[False]",
+   "tests/p06/test_fixture_worker_claims.py::test_fixture_worker_requires_plan_generation_claims[True]",
    "tests/p06/test_runner.py::test_p06_t05_deadline_and_exact_attempt_cancel_unwind_cleanup",
    "tests/p06/test_runner.py::test_p06_t05_spec_budget_and_attempt_pins_checked_before_model_or_sandbox",
    "tests/p06/test_runtime_contracts.py::test_injected_or_malformed_runtime_pins_never_parse",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_BAD_PIN-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_CLEANUP_UNCONFIRMED-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_CONTAINER_INVALID-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_ENGINE_FAILED-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_OUTPUT_LIMIT-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_TIMEOUT-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_UNKNOWN_INSTANCE-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_UNKNOWN_OPERATION-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[builder-FIXTURE_UNTRUSTED_OUTPUT-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_BAD_PIN-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_CLEANUP_UNCONFIRMED-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_CONTAINER_INVALID-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_ENGINE_FAILED-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_OUTPUT_LIMIT-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_TIMEOUT-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_UNKNOWN_INSTANCE-False]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_UNKNOWN_OPERATION-True]",
+   "tests/p06/test_runtime_failures.py::test_definite_launcher_codes_are_failed_attempts[independent-FIXTURE_UNTRUSTED_OUTPUT-True]",
+   "tests/p06/test_runtime_failures.py::test_failed_container_removal_is_never_a_definite_failure",
+   "tests/p06/test_runtime_failures.py::test_launch_after_a_failed_reap_is_unconfirmed",
+   "tests/p06/test_runtime_failures.py::test_reap_lists_every_build_and_recovers_many_orphans",
    "tests/p06/test_workflow.py::test_owner_cancel_joins_sandbox_cleanup_before_finishing",
    "tests/p06/test_workflow.py::test_real_worker_crash_reaps_older_fence_before_redelivery",
    "tests/security/test_runtime_reports.py::test_current_lease_only_and_independent_proof_reload",
@@ -554,30 +631,64 @@
    "tests/p07/test_memory_text.py::test_credential_topic_is_refused[access_token]",
    "tests/p07/test_memory_text.py::test_credential_topic_is_refused[api_key]",
    "tests/p07/test_memory_text.py::test_credential_topic_is_refused[github-token]",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[passphrase]",
    "tests/p07/test_memory_text.py::test_credential_topic_is_refused[password]",
+   "tests/p07/test_memory_text.py::test_credential_topic_is_refused[secret_key]",
    "tests/p07/test_memory_text.py::test_credential_topic_is_refused[x.secret]",
+   "tests/p07/test_memory_text.py::test_filter_stays_linear_on_long_adversarial_text",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[-----BEGIN CERTIFICATE-----]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[-----BEGIN PUBLIC KEY-----]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Aizawl is the capital of Mizoram]",
    "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[I forgot my password]",
    "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Never print a secret]",
    "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Rotate the access token]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Run pwd to print the working directory]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[The private key ceremony is on Monday]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[Use the passport office near the station]",
    "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\U0001f469\\u200d\\U0001f4bb writes the docs]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\u0645\\u0631\\u062d\\u0628\\u0627\\u061c 2026]",
    "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\u0645\\u06cc\\u200c\\u062e\\u0648\\u0627\\u0647\\u0645]",
    "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[\\u0915\\u094d\\u200d\\u0937]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[co\\xadoperate]",
+   "tests/p07/test_memory_text.py::test_ordinary_text_is_kept_verbatim[name \\u05e9\\u05dc\\u05d5\\u05dd\\u200f ok]",
    "tests/p07/test_memory_text.py::test_related_topic_is_allowed[language]",
    "tests/p07/test_memory_text.py::test_related_topic_is_allowed[password_policy]",
    "tests/p07/test_memory_text.py::test_related_topic_is_allowed[tokens]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[-----BEGIN ENCRYPTED PRIVATE KEY-----]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[-----BEGIN OPENSSH PRIVATE KEY-----]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[-----BEGIN PGP PRIVATE KEY BLOCK-----]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[-----BEGIN PRIVATE KEY-----]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[-----BEGIN RSA PRIVATE KEY-----]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[AIzaSyA-abcdefghijklmnopqrstuvwxyz12345]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[Bearer abc.def]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[PuTTY-User-Key-File-3: ssh-ed25519]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[\\u200d\\u200c]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[\\u200e\\xad]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\u200bb]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\u202eb]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\u2066b]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\x00b]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[a\\x1bb]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[api\\xad_key=abc]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[aws_secret_access_key = abc123]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[db_pass=hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[dbpassword=hunter2]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[gh\\u200cp_abcdefghij]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[glpat-abcdefghijklmnopqrst]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[my api_key = abc]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[note:\\n-----BEGIN EC PRIVATE KEY-----\\nMIIEow]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[pass\\u200dword: hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[pass\\u200eword: hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[passphrase: correct horse]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[password: hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[pwd=hunter2]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[rk_test_abcdefghijklmnop]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[secret_key=abc123]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[sk-abcdefghijkl]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[sk_live_abcdefghijklmnop]",
    "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[token=abc]",
+   "tests/p07/test_memory_text.py::test_secret_shapes_and_controls_are_refused[{\"db_password\": \"x\"}]",
    "tests/p07/test_object_store.py::test_p07_t03_scoped_sessions_and_no_anonymous_access"
   ],
   "P07-T04": [
@@ -594,6 +705,7 @@
    "tests/p07/test_artifacts.py::test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume",
    "tests/p07/test_artifacts.py::test_retention_preview_is_bounded_scoped_repeatable_and_read_only",
    "tests/p07/test_cleanup_failures.py::test_cleanup_continues_past_failures_and_reports_them",
+   "tests/p07/test_memory.py::test_expired_retained_facts_do_not_fill_the_live_cap",
    "tests/p07/test_memory.py::test_owner_can_erase_older_revision_after_current_retention_elapsed",
    "tests/p07/test_memory.py::test_retention_scoped_erasure_and_audit",
    "tests/security/test_expired_text_cleanup.py::test_a_failed_sweep_is_reported_without_text",
@@ -633,7 +745,11 @@
    "tests/p07/test_object_store.py::test_p07_t09_no_downgrade_or_silent_key_substitution",
    "tests/p07/test_object_store.py::test_p07_t09_reader_only_view_over_tls",
    "tests/p07/test_object_store.py::test_p07_t09_restore_ciphertext_and_versioned_keys_in_fresh_store",
-   "tests/p07/test_object_store.py::test_p07_t09_tls_san_mismatch_denied_before_credentials"
+   "tests/p07/test_object_store.py::test_p07_t09_tls_san_mismatch_denied_before_credentials",
+   "tests/p07/test_object_store_readback.py::test_failed_readback_removes_the_unverified_object[corrupt]",
+   "tests/p07/test_object_store_readback.py::test_failed_readback_removes_the_unverified_object[fetch_fails]",
+   "tests/p07/test_object_store_readback.py::test_readback_error_is_kept_when_removal_also_fails",
+   "tests/p07/test_object_store_readback.py::test_verified_put_keeps_the_object"
   ],
   "P07-T10": [
    "tests/p07/test_contextual_worker.py::test_context_version_change_before_publish_aborts_plan",
@@ -683,6 +799,8 @@
   "P08-T05": [
    "tests/p08/test_git_provider.py::test_p08_base_or_head_drift_and_ambiguous_pr",
    "tests/p08/test_git_provider.py::test_p08_sealed_git_object_graph",
+   "tests/p08/test_readback_failure.py::test_unavailable_readback_is_still_raised",
+   "tests/p08/test_readback_failure.py::test_unexpected_readback_error_is_unverified_and_logged_by_type",
    "tests/p08/test_verification.py::test_p08_t05_fenced_success_is_not_enough_if_current_target_changed[branch]",
    "tests/p08/test_verification.py::test_p08_t05_fenced_success_is_not_enough_if_current_target_changed[pr_text]",
    "tests/p08/test_verification.py::test_p08_t05_independent_check_rejects_bad_attempt_before_any_write[failing_replay]",
@@ -799,7 +917,10 @@
    "tests/p09/test_deployment_shape.py::test_p09_learner_compose_has_distinct_image_network_and_credentials",
    "tests/p09/test_ingestion.py::test_p09_t07_client_fixed_route_and_exact_hmac",
    "tests/p09/test_learning_delivery.py::test_learner_transport_and_databases_cannot_change_operational_state",
-   "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment"
+   "tests/p09/test_learning_schema.py::test_learning_roles_functions_and_explicit_stream_enrolment",
+   "tests/p10/test_link_signing_keys.py::test_every_link_endpoint_refuses_a_bearer_token_reused_as_signing_key",
+   "tests/p10/test_link_signing_keys.py::test_feed_reply_forged_with_sniffed_bearer_token_is_rejected",
+   "tests/p10/test_link_signing_keys.py::test_feed_service_reads_separate_signing_key_from_its_environment"
   ],
   "P09-T08": [
    "tests/p09/test_feed_boundary.py::test_feed_authenticates_exact_response_nonce_status_and_bytes",
@@ -826,7 +947,13 @@
   ],
   "P09-T12": [
    "tests/p09/test_archive.py::test_authenticated_encrypted_checkpoint_and_tail_replay",
-   "tests/p11/test_learner_poll_report.py::test_poll_status_distinguishes_idle_progress_checkpoint_and_durable_quarantine"
+   "tests/p09/test_archive_write.py::test_existing_archive_is_never_overwritten",
+   "tests/p09/test_archive_write.py::test_interrupted_write_leaves_nothing_and_retry_succeeds",
+   "tests/p09/test_archive_write.py::test_new_archive_is_private_complete_and_leaves_no_temporary",
+   "tests/p11/test_learner_poll_report.py::test_alarm_treats_a_failing_stream_backing_off_as_one_condition",
+   "tests/p11/test_learner_poll_report.py::test_once_checks_every_stream_list_page_not_only_the_first",
+   "tests/p11/test_learner_poll_report.py::test_poll_status_distinguishes_idle_progress_checkpoint_and_durable_quarantine",
+   "tests/p11/test_learner_poll_report.py::test_service_loop_reports_a_stalled_stream_instead_of_backing_off_silently"
   ],
   "P09-T13": [
    "tests/p09/test_operational_learning.py::test_bad_scrub_is_quarantined_without_pii_or_losing_core_completion",
@@ -853,6 +980,7 @@
   ],
   "P10-T04": [
    "tests/p10/test_beta_ranker.py::test_p10_t01_toy_ranking_with_exact_scope_context_and_version",
+   "tests/p10/test_beta_ranker.py::test_p10_t04_counts_summed_beyond_contract_abstain_instead_of_failing",
    "tests/p10/test_beta_ranker.py::test_p10_t04_underpowered_stale_unknown_incompatible_or_overlapping"
   ],
   "P10-T05": [
@@ -869,14 +997,18 @@
   "P10-T07": [
    "tests/p10/test_advice_api.py::test_advice_app_rejects_unscoped_authority_unbounded_and_ambiguous_input",
    "tests/p10/test_advice_api.py::test_p10_t07_real_read_only_advice_projection_is_scoped",
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[bearer-signed]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[drip]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[hostile-fields]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[tampered-time]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[valid]",
+   "tests/p10/test_link_signing_keys.py::test_advice_server_signs_with_key_that_bearer_holder_cannot_reproduce",
+   "tests/p10/test_link_signing_keys.py::test_every_link_endpoint_refuses_a_bearer_token_reused_as_signing_key",
    "tests/p10/test_shadow_capture.py::test_shadow_compose_keeps_advice_off_workflow_network",
    "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot"
   ],
   "P10-T08": [
+   "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[bearer-signed]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[drip]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[hostile-fields]",
    "tests/p10/test_advice_api.py::test_private_advice_wire_validates_signature_scope_and_whole_deadline[tampered-time]",
@@ -889,6 +1021,7 @@
   ],
   "P10-T09": [
    "tests/p10/test_shadow_capture.py::test_capture_enqueues_without_accessing_a_database_even_when_full",
+   "tests/p10/test_shadow_capture.py::test_unexpected_submit_error_drops_intent_and_producer_keeps_running",
    "tests/p10/test_shadow_limits.py::test_producer_reports_changed_totals_without_identities",
    "tests/p10/test_shadow_schema.py::test_shadow_sql_only_scoped_operations_with_fences_and_prior_snapshot",
    "tests/p10/test_shadow_workflow.py::test_identical_l0_workflow_and_historical_cutoff"
@@ -932,7 +1065,8 @@
    "tests/p11/test_release_lineage.py::test_dataset_that_does_not_rebuild_the_model_is_refused[label]",
    "tests/p11/test_release_lineage.py::test_dataset_that_does_not_rebuild_the_model_is_refused[watermark]",
    "tests/p11/test_release_lineage.py::test_review_command_is_dry_until_applied",
-   "tests/p11/test_shadow_freshness.py::test_freshness_cli_is_explicit_scoped_and_read_only"
+   "tests/p11/test_shadow_freshness.py::test_freshness_cli_is_explicit_scoped_and_read_only",
+   "tests/p11/test_shadow_freshness.py::test_freshness_failure_reasons_are_fixed_codes_without_values"
   ],
   "P11-T05": [
    "tests/p11/test_trust_lock.py::test_operator_kill_switch_discards_in_flight_diagnostics_without_stopping_core",
@@ -986,7 +1120,10 @@
   "P12-T06": [
    "tests/p12/test_notifications.py::test_notification_committed_receipt_wins_lost_ack_without_an_extra_attempt",
    "tests/p12/test_notifications.py::test_notification_lost_ack_restart_and_bounded_offline_notice",
-   "tests/p12/test_notifications.py::test_notifier_still_refuses_to_settle_a_send_without_a_receipt"
+   "tests/p12/test_notifications.py::test_notifier_still_refuses_to_settle_a_send_without_a_receipt",
+   "tests/p12/test_notifier_lanes.py::test_main_exits_cleanly_when_a_lane_fails",
+   "tests/p12/test_notifier_lanes.py::test_refused_dispatch_records_no_false_reason",
+   "tests/p12/test_notifier_lanes.py::test_unexpected_lane_failure_surfaces_as_documented_error"
   ],
   "P12-T07": [
    "tests/p12/test_native.py::test_p12_android_voice_readback_commit_and_exact_approval",
@@ -1003,13 +1140,15 @@
    "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
   ],
   "P12-T10": [
-   "tests/p12/test_notifications.py::test_progress_flood_and_slow_completion_cannot_starve_question"
+   "tests/p12/test_notifications.py::test_progress_flood_and_slow_completion_cannot_starve_question",
+   "tests/p12/test_notifier_lanes.py::test_idle_lanes_back_off_but_stay_responsive"
   ],
   "P12-T11": [
    "tests/p12/test_notification_schema.py::test_atomic_notification_capture_reader_role_and_stale_registration",
    "tests/p12/test_notifications.py::test_owner_notification_scope_stale_channel_and_read_reconnect"
   ],
   "P12-T12": [
+   "tests/p12/test_console_api.py::test_first_notification_read_is_audited_once_on_the_current_schema",
    "tests/p12/test_console_api.py::test_notification_read_ack_is_scoped_stable_and_cannot_authorize",
    "tests/p12/test_notification_schema.py::test_atomic_notification_capture_reader_role_and_stale_registration",
    "tests/p12/test_notifications.py::test_owner_notification_scope_stale_channel_and_read_reconnect",
@@ -1082,6 +1221,7 @@
    "tests/p13/test_signal_desk_launcher.py::test_readiness_can_require_named_checks_without_changing_default",
    "tests/p13/test_signal_desk_launcher.py::test_readiness_cli_is_scoped_read_only_and_never_passes_through_docker_output",
    "tests/p13/test_signal_desk_launcher.py::test_readiness_separates_observed_liveness_from_missing_and_unchecked_capabilities",
+   "tests/p13/test_signal_desk_launcher.py::test_retained_volumes_still_receive_new_volume_free_signing_keys",
    "tests/test_foundation.py::test_p13_t06_fresh_pinned_images_and_nondestructive_recreate"
   ],
   "P13-T07": [
