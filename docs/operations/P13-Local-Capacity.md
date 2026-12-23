@@ -155,3 +155,15 @@ a monotonic deadline with a 60-second default for a missing or unsupported
 header and bounds header values to 1–120 seconds. The console does not
 automatically replay any mutation. This reduces unnecessary local polling;
 it does not change or distribute the gateway's admission limits.
+
+The gateway's own defaults leave room for that polling. One console tab polls
+at most about 13 reads a minute on any one screen (all polling reads together
+add up to about 41), and a goal page rereads its timeline, questions and actions
+when the workflow state changes, about 60 a minute at worst. The owner limit
+`BUDDY_ACTOR_LIMIT_PER_MINUTE` defaults to 240 so that two busy tabs plus owner
+actions fit; the per-source limit `BUDDY_REQUEST_LIMIT_PER_MINUTE` defaults to
+320 so one owner's machine is not capped first. Without
+`BUDDY_TRUSTED_PROXY_NETWORKS`, every client behind the Compose edge shares one
+source bucket. Both are settings and Compose passes them to the API.
+`tests/security/test_rate_limit_defaults.py` recomputes the console polling
+from `apps/web-console/src` and fails if a default leaves less headroom.

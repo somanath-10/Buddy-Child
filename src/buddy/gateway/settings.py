@@ -26,8 +26,12 @@ class Settings(BaseSettings):
     fixture_auth_key: SecretStr | None = None
     fixture_ingress_key: SecretStr | None = None
     allowed_origin: str = "http://127.0.0.1:8000"
-    request_limit_per_minute: int = Field(default=120, ge=1, le=10000)
-    actor_limit_per_minute: int = Field(default=60, ge=1, le=10000)
+    # Per source address and per authenticated owner, per minute. One open console tab
+    # polls up to about 13 reads a minute and rereads a goal's panels when its state
+    # changes (about 60 at worst); 240 leaves headroom for two busy tabs plus owner
+    # actions. The source limit stays above it so one owner's machine is not capped first.
+    request_limit_per_minute: int = Field(default=320, ge=1, le=10000)
+    actor_limit_per_minute: int = Field(default=240, ge=1, le=10000)
     # Owner-request connections per gateway process; denial audits use one more.
     gateway_pool_size: int = Field(default=5, ge=1, le=32)
 

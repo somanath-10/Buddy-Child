@@ -113,6 +113,9 @@ services:
       # Off unless set: this project's gateway subnet is assigned by Docker, so it is not
       # known here. See trusted_proxy_networks in buddy/gateway/settings.py.
       BUDDY_TRUSTED_PROXY_NETWORKS: "${BUDDY_TRUSTED_PROXY_NETWORKS:-}"
+      # Gateway request limits per minute; the defaults match buddy/gateway/settings.py.
+      BUDDY_REQUEST_LIMIT_PER_MINUTE: "${BUDDY_REQUEST_LIMIT_PER_MINUTE:-320}"
+      BUDDY_ACTOR_LIMIT_PER_MINUTE: "${BUDDY_ACTOR_LIMIT_PER_MINUTE:-240}"
       BUDDY_DB_USER: buddy_gateway
       BUDDY_MODEL_PROJECT_BUDGET_MINOR: "${BUDDY_MODEL_PROJECT_BUDGET_MINOR:-}"
       BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS: "${BUDDY_MODEL_PROJECT_BUDGET_WINDOW_SECONDS:-}"
