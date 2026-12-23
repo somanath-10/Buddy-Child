@@ -59,6 +59,13 @@ class ShadowProducer:
         except (SQLAlchemyError, TimeoutError, OSError):
             self._drop()
             return False
+        except Exception as error:
+            # L0 shadow submission is best effort: an unexpected driver or codec
+            # error drops this intent (counted and logged by type only) instead of
+            # silently ending the producer task for the rest of the process.
+            self._drop()
+            _LOG.warning("shadow_submit_failed error=%s", type(error).__name__)
+            return False
         finally:
             self.queue.task_done()
 

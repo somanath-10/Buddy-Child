@@ -6,7 +6,6 @@ import logging
 import os
 import signal
 import socket
-from contextlib import suppress
 from datetime import timedelta
 from hashlib import sha256
 from typing import TYPE_CHECKING
@@ -132,8 +131,13 @@ async def _serve(check: bool) -> None:
     finally:
         if producer is not None and shadow is not None:
             producer.cancel()
-            with suppress(asyncio.CancelledError):
+            try:
                 await producer
+            except asyncio.CancelledError:
+                pass
+            except Exception as error:
+                # Shutdown must still dispose both engines if the producer had failed.
+                _LOG.warning("shadow_producer_failed error=%s", type(error).__name__)
             await shadow.engine.dispose()
         await engine.dispose()
 

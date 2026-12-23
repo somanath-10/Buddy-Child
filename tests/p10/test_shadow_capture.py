@@ -1,5 +1,6 @@
 """P10 predecision capture, bounded enqueue and deployment noninterference."""
 
+import asyncio
 import json
 import os
 import shlex
@@ -137,3 +138,37 @@ def test_shadow_compose_keeps_advice_off_workflow_network(tmp_path: Path, record
     )
     assert signing_key_is_not_bearer
     record_property("planner_routes_to_advice", 0)
+
+
+@pytest.mark.gate("P10-T09")
+@pytest.mark.unit
+def test_unexpected_submit_error_drops_intent_and_producer_keeps_running(caplog, record_property):
+    class Broken:
+        calls = 0
+
+        def begin(self):
+            Broken.calls += 1
+            raise RuntimeError("unexpected driver or codec error")
+
+    context, payload = sample()
+    plan = validate_plan(payload, context, capture_shadow=True)
+    producer = ShadowProducer(Broken(), capacity=8)
+
+    async def scenario():
+        task = asyncio.create_task(producer.run())
+        producer.offer(plan.shadow_intents)
+        await asyncio.wait_for(producer.queue.join(), timeout=1)
+        assert not task.done()
+        producer.offer(plan.shadow_intents)
+        await asyncio.wait_for(producer.queue.join(), timeout=1)
+        assert not task.done()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    assert Broken.calls == producer.dropped == 2 * len(plan.shadow_intents)
+    assert producer.accepted == 0
+    assert "shadow_submit_failed error=RuntimeError" in caplog.text
+    assert all(hint.context_id not in caplog.text for hint in plan.shadow_intents)
+    record_property("producer_survives_unexpected_error", True)
