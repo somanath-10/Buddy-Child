@@ -14,6 +14,23 @@
 
 Module boundaries in the trusted monolith use narrow owner ports, code review, and import checks. They share a process and therefore do not establish hostile process isolation. Doc 11 remains the source for future record families. Editing or dropping the P00 schema would erase durable evidence and is excluded from routine rollback.
 
+## Downgrade policy (every migration)
+
+Released migrations are never edited. Each new migration is one of two kinds, and says which
+in its docstring and in its section below:
+
+- **Records kept, roll forward.** A migration that creates or changes durable records
+  (evidence, audit, outbox, claims, decisions, erasure markers, grants that protect them)
+  refuses `downgrade()` with a `RuntimeError` naming what it preserves. Rollback means:
+  stop the affected services, keep the database, restore compatible binaries, and fix
+  forward with a new migration. 0001–0016, 0019, 0021 and 0023–0027 are this kind.
+- **Objects only, reversible.** A migration that only adds or replaces indexes, functions,
+  triggers or row policies, and never rewrites a record, has a `downgrade()` that removes
+  exactly those objects or restores the previous definitions. 0017, 0018, 0020, 0022 and
+  0032 are this kind.
+
+A downgrade never drops a table, a column holding records, or an audit row.
+
 ## P01 access and inbox
 
 | Relation | Logical writer | PostgreSQL owner | Gateway grants | Foreign keys |
