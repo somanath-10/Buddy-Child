@@ -10,28 +10,43 @@ from buddy.conversation.schemas import StrictDTO
 
 # Defense in depth for known credential fields/shapes, not a general DLP guarantee.
 # Neither this text nor the search query is eligible for model or telemetry export.
-_CREDENTIAL = re.compile(
-    r"""(?ix)
-    (?:\b|_)(?:api[ _-]?key|password|passwd|secret|(?:access|auth|refresh|session|private|client|api)
-    [ _-]?(?:key|secret|token)|token|authorization|cookie|credential)\b["']?\s*[:=]
-    |\bbearer\s+\S+|\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[a-z0-9_-]{6,}
-    |\b(?:akia|asia)[a-z0-9]{16}\b|\beyJ[\w-]+\.[\w-]+\.[\w-]+
-    |-----BEGIN [A-Z ]*PRIVATE KEY-----|\b[a-z]{2,16}://[^/\s]+:[^/\s]+@
-    """
+# Not compiled with re.VERBOSE: literal spaces (PEM headers, "api key") are significant.
+_CREDENTIAL_PATTERNS = (
+    # A credential-named field that is labelled or assigned, e.g. `api_key=`, `"Token":`.
+    r"(?:\b|_)(?:api[ _-]?key|password|passwd|passphrase|secret(?:[ _-]?key)?"
+    r"|(?:access|auth|refresh|session|private|client|api)[ _-]?(?:key|secret|token)"
+    r"|token|authorization|cookie|credential)\b[\"']?\s*[:=]",
+    # Prefixed password names, e.g. `dbpassword=`, `db_pass:`, `pwd=`.
+    r"(?:pass(?:word|wd|phrase)|pwd|_pass)\b[\"']?\s*[:=]",
+    r"\bbearer\s+\S+",
+    # Well-known provider token prefixes (GitHub, GitLab, OpenAI, Stripe, Slack).
+    r"\b(?:gh[pousr]_|github_pat_|glpat-|sk-|(?:sk|rk)_(?:live|test)_|xox[baprs]-)[a-z0-9_-]{6,}",
+    r"\b(?:akia|asia)[a-z0-9]{16}\b",
+    r"(?-i:\bAIza)[\w-]{35}",
+    r"\beyJ[\w-]+\.[\w-]+\.[\w-]+",
+    # PEM/OpenSSH/PGP/SSH2 private key armour (RSA, EC, DSA, ENCRYPTED, ...) and PuTTY keys.
+    # Four literal dashes, not -{4,}, so a long run of dashes cannot backtrack quadratically.
+    r"----\s*BEGIN[A-Z0-9 ]*PRIVATE ?KEY",
+    r"\bPuTTY-User-Key-File-\d",
+    r"\b[a-z]{2,16}://[^/\s]+:[^/\s]+@",
 )
+_CREDENTIAL = re.compile("|".join(f"(?:{p})" for p in _CREDENTIAL_PATTERNS), re.IGNORECASE)
 
 
 # A topic names what the content is, so a credential name there marks the content itself.
 _CREDENTIAL_TOPIC = re.compile(
-    r"(?:^|[_.-])(?:api[_-]?key|password|passwd|secret|(?:access|auth|refresh|session|private"
-    r"|client|api)[_-]?(?:key|secret|token)|token|authorization|cookie|credential)$"
+    r"(?:^|[_.-])(?:api[_-]?key|password|passwd|passphrase|secret(?:[_-]?key)?"
+    r"|(?:access|auth|refresh|session|private|client|api)[_-]?(?:key|secret|token)"
+    r"|token|authorization|cookie|credential)$"
 )
-# Joiners are part of emoji sequences and of Persian and Indic spelling.
-_JOINERS = str.maketrans("", "", "\u200c\u200d")
+# Format characters that ordinary text needs: ZWNJ/ZWJ (emoji sequences, Persian and Indic
+# spelling), the LRM/RLM/ALM bidi marks and the soft hyphen. Bidi embeddings, overrides,
+# isolates and tag characters stay rejected.
+_JOINERS = str.maketrans("", "", "\u200c\u200d\u200e\u200f\u061c\u00ad")
 
 
 def safe_text(value: str) -> str:
-    # Drop joiners before the checks, so that they cannot split a credential name.
+    # Drop these marks before the checks, so that they cannot split a credential name.
     normalized = unicodedata.normalize("NFKC", value).translate(_JOINERS)
     if (
         not normalized.strip()
