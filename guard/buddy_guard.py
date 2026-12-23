@@ -141,6 +141,16 @@ class Store:
             db.execute("INSERT OR IGNORE INTO meta VALUES ('key', ?)", (secrets.token_urlsafe(32),))
             # Older versions kept one page key here for good. Each page server now makes its own.
             db.execute("DELETE FROM meta WHERE name='token'")
+            # Older versions kept every call's digest for 90 days.
+            db.execute(
+                f"""UPDATE calls SET digest='' WHERE outcome='unknown' AND digest<>'' AND EXISTS
+                   (SELECT 1 FROM calls AS later WHERE later.digest=calls.digest AND
+                   later.started>calls.started AND later.outcome IN ({ANSWERED}))"""
+            )
+            db.execute(
+                "UPDATE calls SET digest='' WHERE outcome NOT IN ('running','unknown')"
+                " AND digest<>''"
+            )
         forget_file(root / "open.html")  # and older versions left this behind, key and all
 
     @contextlib.contextmanager
@@ -160,7 +170,9 @@ class Store:
             db.close()
 
     def digest(self, value: object) -> str:
-        """Keyed, so the history cannot be used to guess short arguments."""
+        """Ties a call to its approval. The key is in this same file, so anyone who can read it
+        can test guesses of short arguments against a digest: the history keeps one only for a
+        call whose outcome is not known yet (see settle)."""
         with self.tx() as db:
             key = str(get_meta(db, "key"))
         return hmac.new(key.encode(), canonical(value).encode(), hashlib.sha256).hexdigest()
@@ -194,6 +206,24 @@ def forget_file(path: object) -> None:
             os.unlink(str(path))
 
 
+ANSWERED = "'done','reported an error','asked for more'"  # the server answered these calls
+
+
+def settle(db: sqlite3.Connection, call_id: str, outcome: str) -> None:
+    """Records how a call ended. Its digest stays only while nobody knows whether it ran, so the
+    owner can be warned before it runs again; an answer from the server ends that doubt for
+    earlier tries of the same call too."""
+    row = db.execute("SELECT digest FROM calls WHERE id=?", (call_id,)).fetchone()
+    db.execute("UPDATE calls SET outcome=?, ended=? WHERE id=?", (outcome, time.time(), call_id))
+    if row is None or outcome == "unknown":
+        return
+    if outcome == "not run":
+        db.execute("UPDATE calls SET digest='' WHERE id=?", (call_id,))
+    else:
+        query = "UPDATE calls SET digest='' WHERE digest=? AND outcome IN ('unknown',{})"
+        db.execute(query.format(ANSWERED), (row[0],))
+
+
 def get_meta(db: sqlite3.Connection, name: str) -> str | None:
     row = db.execute("SELECT value FROM meta WHERE name=?", (name,)).fetchone()
     return None if row is None else str(row[0])
@@ -217,6 +247,12 @@ def tidy(db: sqlite3.Connection, now: float) -> None:
         """UPDATE calls SET outcome='unknown' WHERE outcome='running' AND session NOT IN
            (SELECT id FROM sessions WHERE seen>=?)""",
         (now - STALE_SECONDS,),
+    )
+    # A request needs its digest only while it can still decide a call.
+    db.execute(
+        """UPDATE requests SET digest='' WHERE digest<>'' AND (status IN
+           ('used','expired','withdrawn') OR (status='denied' AND decided<?))""",
+        (now - DENIAL_SECONDS,),
     )
     db.execute("DELETE FROM sessions WHERE seen<?", (now - 86400,))
     db.execute("DELETE FROM requests WHERE created<?", (now - 86400,))
@@ -287,7 +323,7 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
                 (
                     call_id,
                     session,
-                    call.digest,
+                    call.digest if outcome == "running" else "",
                     call.server.name,
                     call.tool,
                     call.arg_names,
@@ -876,9 +912,7 @@ class Proxy:
 
     def finish(self, call_id: str, outcome: str) -> None:
         with self.store.tx() as db:
-            db.execute(
-                "UPDATE calls SET outcome=?, ended=? WHERE id=?", (outcome, time.time(), call_id)
-            )
+            settle(db, call_id, outcome)
 
     # -- server to client
 

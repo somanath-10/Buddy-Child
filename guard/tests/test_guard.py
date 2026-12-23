@@ -479,6 +479,57 @@ class Gate(Case):
         self.assertEqual(sorted(c["arguments"]["n"] for c in self.ran()), list(range(-1, 30)))
 
 
+class Decisions(Case):
+    """The decision itself, run in this process."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.server = guard.Server(self.store, "files", ["x"], [])
+        self.server.learn([{"name": "act", "description": "does a thing"}])
+
+    def call(self, server: guard.Server | None = None, **arguments: object) -> guard.Call:
+        params = {"name": "act", "arguments": arguments}
+        return guard.Call(self.store, server or self.server, params)
+
+    def decide(self, call: guard.Call, session: str = "s1") -> tuple[str, str, str]:
+        call_id = guard.secrets.token_hex(8)
+        verdict, text = guard.decide(self.store, session, call, call_id)
+        return verdict, text, call_id
+
+    def choose(self, choice: str) -> None:
+        with self.store.tx() as db:
+            row = db.execute("SELECT id FROM requests WHERE status='pending'").fetchone()
+        self.assertTrue(guard.answer(self.store, row[0], choice))
+
+    def digests(self) -> dict[str, str]:
+        with self.store.tx() as db:
+            return {r[1]: r[0] for r in db.execute("SELECT digest, outcome FROM calls")}
+
+    def test_the_history_keeps_no_digest_once_the_outcome_is_known(self) -> None:
+        call = self.call(pin="4831")
+        self.assertEqual(self.decide(call)[0], guard.WAIT)
+        self.choose("always")
+        verdict, _, first = self.decide(call)
+        self.assertEqual(verdict, guard.RUN)
+        with self.store.tx() as db:
+            guard.settle(db, first, "unknown")  # the server died: keep it, to warn later
+        self.assertEqual(self.digests(), {"unknown": call.digest})
+        self.assertEqual(self.decide(call)[0], guard.WAIT)
+        self.choose("once")
+        verdict, _, second = self.decide(call)
+        self.assertEqual(verdict, guard.RUN)
+        with self.store.tx() as db:
+            guard.settle(db, second, "done")  # an answer ends the doubt
+        self.assertEqual(set(self.digests().values()), {""})
+        verdict, _, third = self.decide(call)
+        self.assertEqual(verdict, guard.RUN)  # always allowed again, no question
+        with self.store.tx() as db:
+            guard.settle(db, third, "reported an error")
+        self.assertEqual(set(self.digests().values()), {""})
+        guard.state(self.store)  # tidies up
+        self.assertNotIn(call.digest.encode(), self.store.path.read_bytes())
+
+
 class PageAccess(Case):
     def test_page_needs_its_key_and_its_own_address(self) -> None:
         app = App(self, wait=1)

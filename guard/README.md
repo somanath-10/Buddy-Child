@@ -85,8 +85,10 @@ Keep backups, and give agents accounts that can do as little as possible.
 
 Everything stays in `~/.buddy-guard`, readable only by you. What a call contains is stored only
 while it waits for you, then erased. The history keeps the tool, the names of the fields, your
-answer and the result for 90 days. `setup` keeps copies of the settings it changed in
-`backups`; those can contain keys that were in your settings.
+answer and the result for 90 days. Only for an action whose result never came back does it also
+keep a fingerprint of the call, so that it can warn you before that action runs again. `setup`
+keeps copies of the settings it changed in `backups`; those can contain keys that were in your
+settings.
 
 ## Help with problems
 
