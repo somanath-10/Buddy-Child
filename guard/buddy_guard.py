@@ -326,6 +326,27 @@ class Server:
 RUN, REFUSE, WAIT = "run", "refuse", "wait"
 
 
+def record_call(
+    db: sqlite3.Connection, session: str, call: Call, call_id: str, decision: str, outcome: str
+) -> None:
+    now = time.time()
+    db.execute(
+        "INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (
+            call_id,
+            session,
+            call.digest if outcome == "running" else "",
+            call.server.name,
+            call.tool,
+            call.arg_names,
+            decision,
+            outcome,
+            now,
+            None if outcome == "running" else now,
+        ),
+    )
+
+
 def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, str]:
     """One atomic step. RUN is returned only after the attempt is on record."""
     now = time.time()
@@ -333,21 +354,7 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
         tidy(db, now)
 
         def record(decision: str, outcome: str) -> None:
-            db.execute(
-                "INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (
-                    call_id,
-                    session,
-                    call.digest if outcome == "running" else "",
-                    call.server.name,
-                    call.tool,
-                    call.arg_names,
-                    decision,
-                    outcome,
-                    now,
-                    None if outcome == "running" else now,
-                ),
-            )
+            record_call(db, session, call, call_id, decision, outcome)
 
         def refuse(decision: str, text: str) -> tuple[str, str]:
             record(decision, "not run")
@@ -906,6 +913,8 @@ class Proxy:
                     "their Buddy Guard page, then stop. When they say they have answered, repeat "
                     "exactly the same call; a changed call needs a new answer.",
                 )
+                with self.store.tx() as db:
+                    record_call(db, self.session, call, call_id, "not answered", "not run")
                 break
             cancelled.wait(0.25)
         with self.lock:

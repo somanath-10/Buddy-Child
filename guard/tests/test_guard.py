@@ -195,6 +195,16 @@ class Gate(Case):
         self.assertIn("Nothing has been done", app.text())
         self.assertEqual(len(self.ran()), 1)
 
+    def test_a_call_nobody_answered_is_in_the_history(self) -> None:
+        app = App(self, wait=0.5)
+        app.call(path="a")
+        self.assertIn("Nothing has been done", app.text())
+        history = self.web("/api/state")[1]["calls"]
+        self.assertEqual(
+            [(c["tool"], c["decision"], c["outcome"]) for c in history],
+            [("act", "not answered", "not run")],
+        )
+
     def test_two_identical_calls_need_two_answers(self) -> None:
         app = App(self, wait=3)
         app.call(path="a")
