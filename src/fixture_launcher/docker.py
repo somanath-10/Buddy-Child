@@ -22,6 +22,8 @@ _SOURCE = "64d528addb0bcf4de03bbe19d7f6da48b932413c3e53c1a6749beb6b07754919"
 _PROFILE = "org.buddy.p06.calc"
 _HASH = re.compile("[a-f0-9]{64}")
 SANDBOX_SLOTS = 4
+# Engine metadata, not sandbox output: room for several thousand labelled rows.
+_LIST_MAX_BYTES = 1_048_576
 # _create refusals raised before it calls the engine: no container can exist.
 _BEFORE_ENGINE = frozenset({"FIXTURE_BAD_PIN", "FIXTURE_UNKNOWN_OPERATION"})
 
@@ -55,7 +57,11 @@ def _context() -> bytes:
 
 
 async def _engine(
-    *args: str, payload: bytes | None = None, timeout: float = 5, attached: bool = False
+    *args: str,
+    payload: bytes | None = None,
+    timeout: float = 5,
+    attached: bool = False,
+    max_bytes: int = OUTPUT_MAX_BYTES,
 ) -> bytes:
     # Only a local Unix socket. Empty CLI configuration also prevents Docker from
     # implicitly injecting host environment variables such as authenticated proxies.
@@ -71,7 +77,7 @@ async def _engine(
             stdin=asyncio.subprocess.PIPE if payload else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT if attached else asyncio.subprocess.DEVNULL,
-            limit=OUTPUT_MAX_BYTES,
+            limit=max_bytes,
         )
         try:
             async with asyncio.timeout(timeout):
@@ -80,7 +86,7 @@ async def _engine(
                 else:
                     assert proc.stdout is not None
                     try:
-                        await proc.stdout.readexactly(OUTPUT_MAX_BYTES + 1)
+                        await proc.stdout.readexactly(max_bytes + 1)
                     except asyncio.IncompleteReadError as short:
                         output = short.partial
                     else:
@@ -192,7 +198,11 @@ class DockerSandbox:
         spec.validate()
 
     async def reap(self, spec: RunTaskSpec | None = None) -> int:
-        """Recover expired orphans, or an older fence of just this logical task."""
+        """Recover expired orphans, and an older fence of just this logical task.
+
+        Every launcher version labels its containers with the profile key, so a
+        rebuilt image or a changed fixture source no longer hides older orphans.
+        """
         if spec is not None:
             self._validate(spec)
         rows = await _engine(
@@ -200,13 +210,13 @@ class DockerSandbox:
             "--all",
             "--no-trunc",
             "--filter",
-            f"label={_PROFILE}={_SOURCE}",
-            "--filter",
-            f"ancestor=sha256:{self.image_digest}",
+            f"label={_PROFILE}",
             "--format",
             '{{.ID}} {{.Names}} {{.Label "org.buddy.fence"}} {{.Label "org.buddy.until"}}',
+            max_bytes=_LIST_MAX_BYTES,
         )
         removed = 0
+        now = time.time_ns() // 1_000_000
         for row in rows.decode("ascii").splitlines():
             match = re.fullmatch(
                 r"([a-f0-9]{64}) (buddy-p06-[a-f0-9]{32}-[a-f0-9]{32}) (\d{1,16}) (\d{1,13})", row
@@ -214,10 +224,18 @@ class DockerSandbox:
             if not match:
                 raise SandboxError("FIXTURE_UNKNOWN_INSTANCE")
             cid, name, fence, until = match.groups()
-            if spec and name != _name(spec):
-                continue
-            if int(until) <= time.time_ns() // 1_000_000 or (spec and int(fence) < spec.fence):
-                await _engine("rm", "--force", cid)
+            expired = int(until) <= now
+            if spec is None or name == _name(spec):
+                if expired or (spec is not None and int(fence) < spec.fence):
+                    await _engine("rm", "--force", cid)
+                    removed += 1
+            elif expired:
+                # Another task's expired orphan. Its own launcher may be removing it at
+                # the same moment, so a failed removal must not block this launch.
+                try:
+                    await _engine("rm", "--force", cid)
+                except SandboxError:
+                    continue
                 removed += 1
         return removed
 

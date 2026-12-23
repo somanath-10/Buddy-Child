@@ -12,7 +12,12 @@ import pytest
 from temporalio.exceptions import ApplicationError
 
 import buddy.workflows.runtime as rt
-from common.runtime_fixture import DEFINITE_SANDBOX_FAILURES, SandboxError, fixture_spec
+from common.runtime_fixture import (
+    DEFINITE_SANDBOX_FAILURES,
+    OUTPUT_MAX_BYTES,
+    SandboxError,
+    fixture_spec,
+)
 from fixture_launcher import docker as launcher
 
 pytestmark = [pytest.mark.unit, pytest.mark.security]
@@ -130,3 +135,39 @@ def test_launch_after_a_failed_reap_is_unconfirmed(fake_engine):
     with pytest.raises(SandboxError, match="^FIXTURE_CLEANUP_UNCONFIRMED$"):
         asyncio.run(sandbox.run(pinned))
     assert "create" not in (folder / "calls").read_text()
+
+
+def row(index: int, name: str, fence: int, until_ms: int) -> str:
+    return f"{index:064x} {name} {fence} {until_ms}\n"
+
+
+def other(index: int) -> str:
+    return f"buddy-p06-{index:032x}-{index:032x}"
+
+
+@pytest.mark.gate("P06-T05")
+def test_reap_lists_every_build_and_recovers_many_orphans(fake_engine):
+    sandbox, folder = fake_engine
+    current = fixture_spec("Builder", sandbox.image_digest, fence=2)
+    now = time.time_ns() // 1_000_000
+    future = now + 600_000
+    rows = [row(i, other(i), 1, now - 1) for i in range(1, 301)]  # expired orphans
+    rows.append(row(900, other(900), 1, future))  # another task, still live
+    rows.append(row(901, launcher._name(current), 1, future))  # older fence of this task
+    rows.append(row(902, launcher._name(current), 2, future))  # this very fence
+    (folder / "rows").write_text("".join(rows))
+    assert len("".join(rows)) > OUTPUT_MAX_BYTES  # the old cap failed every launch
+    (folder / "fail").write_text(f"{7:064x}")  # that orphan's own launcher removed it first
+
+    assert asyncio.run(sandbox.reap(current)) == 300  # 299 orphans plus the older fence
+    calls = (folder / "calls").read_text().splitlines()
+    listing = calls[0].split()
+    # Older images and fixture sources carry the same profile key.
+    assert f"label={launcher._PROFILE}" in listing and not any("ancestor" in a for a in listing)
+    assert f"rm --force {900:064x}" not in calls and f"rm --force {902:064x}" not in calls
+
+    # This task's own older fence must still be removed strictly.
+    (folder / "rows").write_text(row(901, launcher._name(current), 1, future))
+    (folder / "fail").write_text(f"{901:064x}")
+    with pytest.raises(SandboxError, match="^FIXTURE_ENGINE_FAILED$"):
+        asyncio.run(sandbox.reap(current))
