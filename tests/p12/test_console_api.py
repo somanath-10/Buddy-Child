@@ -120,3 +120,25 @@ def test_notification_read_ack_is_scoped_stable_and_cannot_authorize(
         )
     assert authoritative_bits() == before
     record_property("notification_read_changes_to_operational_state", 0)
+
+
+@pytest.mark.gate("P12-T12")
+def test_first_notification_read_is_audited_once_on_the_current_schema(github_database):
+    db = console_database(github_database)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    goal = create_workflow_goal(db)
+    asyncio.run(run_goal(db, goal, finish=True))
+    feed = "/api/v1/notifications"
+    with TestClient(create_app(db.settings, db.gateway)) as api:
+        items = api.get(feed, **scoped(db)).json()["items"]
+        [complete] = [row for row in items if row["subject_kind"] == "completion"]
+        endpoint = f"{feed}/{complete['notification_id']}/read"
+        assert api.post(endpoint, **scoped(db, "b")).status_code == 404
+        responses = [api.post(endpoint, **scoped(db)) for _ in range(2)]
+        assert [r.status_code for r in responses] == [200, 200]
+        assert responses[0].json() == responses[1].json()
+    with connect(db.admin) as conn:
+        assert conn.execute(
+            "SELECT actor_id IS NOT NULL, project_id::text, target_id::text, result "
+            "FROM audit.audit_events WHERE event='notification_read'"
+        ).fetchall() == [(True, complete["project_id"], complete["notification_id"], "allowed")]

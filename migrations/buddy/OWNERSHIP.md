@@ -328,3 +328,11 @@ preserve release decisions and erasure records. Erased text can only come from a
 `conversation.mark_new_text` is a trigger owned by `buddy_conversation_owner`. It clears
 `text_erased_at` when new text is written to an erased draft, so the next erasure includes it.
 No role gains a grant. **Rollback:** restore the previous binaries; the trigger is harmless to them.
+
+## Notification read audit (0028)
+
+`notifier.owner_read` keeps its signature, owner (`buddy_notifier_owner`) and Gateway EXECUTE
+grant. The call that first sets `read_at` also writes one `notification_read` audit event; a
+repeated read writes nothing. `buddy_notifier_owner` gains schema USAGE and column-limited
+INSERT on `audit.audit_events`, no SELECT. **Rollback:** restore the previous binaries; the
+gateway code is unchanged. The downgrade is refused, to preserve the audit records.
