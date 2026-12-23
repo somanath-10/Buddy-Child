@@ -28,6 +28,7 @@ _SERVICE = "buddy_notifier_service"
 _FAKE = "buddy_notifier_fake"
 _TOKEN = re.compile(r"[0-9a-f]{64}")
 _TEMPLATES = {"owner_question", "action_approval", "goal_completed", "goal_failed"}
+_IDLE_POLL_MAX = 0.4
 
 
 class Adapter(Protocol):
@@ -108,9 +109,15 @@ class NotifierWorker:
                 outcome = "SENT"
             elif result == "STALE_RECIPIENT":
                 outcome = "STALE_RECIPIENT"
-            else:
-                # A stale subject/fence is not a reason to retry a protected reply.
+            elif result == "STALE_SUBJECT":
+                # A stale subject is not a reason to retry a protected reply.
                 outcome = "STALE_SUBJECT"
+            else:
+                # REFUSED: this worker no longer holds a usable lease (lost fence or
+                # channel mismatch). Recording a reason would be false; the database
+                # lease and attempt limit settle the delivery instead.
+                _LOG.warning("synthetic_notifier_dispatch_refused lane_attempt=%s", item.attempt)
+                return DeliveryResult(item.delivery_id, item.attempt, "REFUSED")
         except (SQLAlchemyError, OSError, TimeoutError):
             # Retries are restricted to these exact fixture adapters, which
             # deduplicate both a definite outage and a lost response via delivery_id.
@@ -118,28 +125,43 @@ class NotifierWorker:
         return await self.finish(item, outcome)
 
     async def _lane(self, priority: Priority, stop: asyncio.Event) -> None:
-        failures = 0
+        failures = idle = 0
         while not stop.is_set():
             try:
                 if await self.once(priority) is not None:
-                    failures = 0
+                    failures = idle = 0
                     continue
+                idle += 1
             except (SQLAlchemyError, OSError, TimeoutError):
                 failures += 1
                 if failures & (failures - 1) == 0:
                     _LOG.warning("synthetic_notifier_lane_delayed lane=%s", priority)
             # No scheduling or waits are shared with the goal workflow. P0 and
             # P1 each get one reserved slot; P2 never enters a fake provider.
+            # An idle lane backs off to _IDLE_POLL_MAX instead of polling at 20/s.
+            delay = (
+                min(1.0, 0.05 * (2 ** min(failures, 5)))
+                if failures
+                else min(_IDLE_POLL_MAX, 0.05 * (2 ** min(idle - 1, 3)))
+            )
             try:
-                async with asyncio.timeout(min(1.0, 0.05 * (2 ** min(failures, 5)))):
+                async with asyncio.timeout(delay):
                     await stop.wait()
             except TimeoutError:
                 pass
 
     async def run(self, stop: asyncio.Event) -> None:
-        async with asyncio.TaskGroup() as lanes:
-            lanes.create_task(self._lane("P0", stop))
-            lanes.create_task(self._lane("P1", stop))
+        try:
+            async with asyncio.TaskGroup() as lanes:
+                lanes.create_task(self._lane("P0", stop))
+                lanes.create_task(self._lane("P1", stop))
+        except ExceptionGroup as group:
+            # An unexpected lane failure (for example a claim invariant) cancels the
+            # other lane; surface the cause itself so callers and main() see the
+            # documented exception types instead of an ExceptionGroup.
+            first = group.exceptions[0]
+            _LOG.error("synthetic_notifier_lane_failed error=%s", type(first).__name__)
+            raise first from None
 
 
 def _configured_engines() -> tuple[AsyncEngine, AsyncEngine]:
