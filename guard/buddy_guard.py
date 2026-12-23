@@ -45,7 +45,7 @@ DENIAL_SECONDS = 300  # an identical retry is refused without asking again
 STALE_SECONDS = 30  # a proxy silent for this long is treated as gone
 KEEP_SECONDS = 90 * 86400
 MAX_REVIEW_CHARS = 200_000  # more than a person can review is refused
-MAX_PENDING = 50
+MAX_PENDING = 50  # for each app's connection to a server, so one agent cannot block the rest
 WAIT_SECONDS = 45.0  # how long a call waits for the owner before the agent is told to wait
 TICKET_SECONDS = 300  # a one-time address to the page works this long
 
@@ -401,7 +401,8 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
 
         if len(call.args) > MAX_REVIEW_CHARS:
             return refuse("too large", "This call is too large for a person to review. Split it.")
-        waiting = db.execute("SELECT count(*) FROM requests WHERE status='pending'").fetchone()[0]
+        query = "SELECT count(*) FROM requests WHERE status='pending' AND session=?"
+        waiting = db.execute(query, (session,)).fetchone()[0]
         if waiting >= MAX_PENDING:
             return refuse("too many", "Too many actions are already waiting for the owner.")
         note = ""

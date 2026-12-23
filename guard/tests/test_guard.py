@@ -560,6 +560,15 @@ class Decisions(Case):
         self.decide(self.call(path="c"))
         self.assertIn("has changed", self.notes()[0])
 
+    def test_one_busy_agent_does_not_block_the_others(self) -> None:
+        for n in range(guard.MAX_PENDING):
+            self.assertEqual(self.decide(self.call(n=n))[0], guard.WAIT)
+        verdict, text, _ = self.decide(self.call(n=-1))
+        self.assertEqual(verdict, guard.REFUSE)
+        self.assertIn("Too many", text)
+        other = guard.Server(self.store, "mail", ["y"], [])
+        self.assertEqual(self.decide(self.call(other, n=-1), "s2")[0], guard.WAIT)
+
     def test_the_waiting_time_is_a_finite_number(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
             for text, seconds in (
