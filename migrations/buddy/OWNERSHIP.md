@@ -346,3 +346,19 @@ gateway code is unchanged. The downgrade is refused, to preserve the audit recor
 
 **Rollback:** restore the previous binaries. The downgrade restores the 0023 function; quarantined
 goals and recorded reasons stay as review evidence.
+
+## Row security on claim tables (0032)
+
+`conversation.draft_request_keys` (0019) and `plans.generation_claims` (0021) now enable
+row-level security with the same role policies as their siblings: the gateway (the only
+grantee of draft request keys) keeps `gateway_access`, and the workflow worker (the only
+grantee of generation claims) sees only claims for goals it manages. The SECURITY DEFINER
+claim functions run as the table owner and are unaffected. No role gains a grant.
+
+These policies, like the 0005 gateway policies, are role-level, not owner-level: the
+gateway's single connection identity still relies on the application's project-scope
+checks. Owner-level isolation in the database would need a per-request actor setting (for
+example a transaction-local `SET LOCAL buddy.actor_id`) and policies on every gateway
+table; that is a design change for a later phase.
+**Rollback:** the downgrade drops only these two policies and disables row security; no
+records are touched.

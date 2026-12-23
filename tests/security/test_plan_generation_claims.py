@@ -274,3 +274,31 @@ def test_passing_model_faults_are_bounded(recoverable, monkeypatch, code, tries,
                 assert calls == tries
 
     asyncio.run(scenario())
+
+
+def test_claims_and_draft_keys_enforce_row_security(current):
+    """0019 and 0021 tables carry role policies like their siblings (review finding I-M6)."""
+    db, goal = current
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+
+    async def scenario():
+        async with worker(db) as (_, service):
+            assert (await service.load_plan(str(goal))).revision == 1
+
+    asyncio.run(scenario())
+    with connect(db.admin) as conn:
+        assert conn.execute(
+            """
+            SELECT relname, relrowsecurity FROM pg_class
+            WHERE oid IN ('conversation.draft_request_keys'::regclass,
+                          'plans.generation_claims'::regclass) ORDER BY relname
+            """
+        ).fetchall() == [("draft_request_keys", True), ("generation_claims", True)]
+        visible = "SELECT count(*) FROM plans.generation_claims WHERE goal_id=%s"
+        conn.execute("SET ROLE buddy_workflow_worker")
+        assert conn.execute(visible, (goal,)).fetchone() == (1,)
+        conn.execute("RESET ROLE")
+        # A goal the worker no longer manages hides its claim from the worker.
+        conn.execute("DELETE FROM workflow_bridge.deliveries WHERE goal_id=%s", (goal,))
+        conn.execute("SET ROLE buddy_workflow_worker")
+        assert conn.execute(visible, (goal,)).fetchone() == (0,)
