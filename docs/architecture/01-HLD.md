@@ -127,7 +127,7 @@ See 10-Owner-Interaction-and-Workflow-State-Machines.md for inbox accept, durabl
 - Reliability: workflow resumes after API/worker restart; durable approvals survive; graceful shutdown; outbox continues independently of child-ai.
 - Initial recovery objectives: RPO <= 5 min, RTO <= 60 min for supported pilot environment, conditioned on configured backup/PITR and measured restore; no promise until P13 demonstrated.
 - Cost: per-goal/tenant hard budget reservations and per-call token ceilings; local deterministic fake CI; no unbounded loops.
-- Data protection: encryption in transit/at rest, owner/project segregation, retention policy (proposed: inbox raw 30d, artifacts 30d, learning scrubbed 180d, audit 365d; review before production), deletion/correction workflow.
+- Data protection: encryption in transit/at rest, owner/project segregation, retention policy (proposed: inbox raw 30d, artifacts 30d or while held or linked as evidence, learning scrubbed 180d, audit 365d; review before production), deletion/correction workflow.
 ## 6. Scaling strategy
 Keep core monolith unless measured reasons justify splitting. Stateful database and Temporal are not caches. Redis is optional for ephemeral rate limiting/cache, no authoritative approvals. Limit active workflows per owner and global, queues per worker role; apply backpressure. Horizontal scale API and workers independently; sandbox CPU/memory/disk/network quotas; model provider concurrency limits; DB connection pool budget based on measured DB capacity; use pagination/indexes, not unbounded scans. Scale learner separately; its downtime cannot delay task completion. See operations/Scaling-Deployment.md for release stages.
 ## 7. Explicit exclusions

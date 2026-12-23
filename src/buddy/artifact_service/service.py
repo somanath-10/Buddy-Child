@@ -325,12 +325,13 @@ class ArtifactService:
                     params,
                 ):
                     raise ArtifactDenied()
+                # Linked evidence stays listed while the link lasts (E-M7).
                 rows = await conn.scalars(
                     text("""
                     SELECT l.artifact_id FROM artifacts.links l
                     JOIN artifacts.artifacts a ON a.id=l.artifact_id
                     WHERE l.goal_id=:goal AND l.actor_id=:actor AND l.project_id=:project
-                      AND l.link_type='GOAL' AND a.state='ready' AND a.retain_until>clock_timestamp()
+                      AND l.link_type='GOAL' AND a.state='ready'
                     ORDER BY l.revision,l.task_id,l.artifact_id LIMIT 100
                 """),
                     params,

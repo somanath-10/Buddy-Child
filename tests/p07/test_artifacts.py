@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from alembic import command as migrate
+from alembic.config import Config
 from conftest import ROOT, connect, create_workflow_goal, workflow_auth
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
@@ -230,6 +232,89 @@ def test_retention_preview_is_bounded_scoped_repeatable_and_read_only(artifact_d
     asyncio.run(run())
 
 
+def expire_after_30_days(db, *ids):
+    # Only the disposable migrator can simulate elapsed time: created 31 days ago,
+    # so the 30-day retention deadline passed a day ago. All triggers stay active.
+    with connect(db.admin) as conn:
+        conn.execute(
+            """
+            UPDATE artifacts.artifacts SET created_at=now()-interval '31 days',
+              retain_until=now()-interval '1 day' WHERE id=ANY(%s)
+        """,
+            (list(ids),),
+        )
+
+
+@pytest.mark.gate("P07-T06")
+def test_kept_artifacts_stay_readable_after_30_days_and_unkept_ones_expire(
+    artifact_database,
+):
+    """E-M7: a hold or an evidence link keeps an artifact readable past retain_until."""
+    db = artifact_database
+    # The gateway row policy that keeps them readable is migration 0034.
+    migrate.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    owner = scope_of(db)
+    store = FixtureBlobStore()
+    query, payload = catalog(owner)
+
+    async def seed():
+        async with worker(db, store) as service:
+            acts = GoalActivities(service.engine, artifacts=service)
+            goal = create_workflow_goal(db)
+            await acts.load_plan(str(goal))
+            assert (await acts.run_task(TaskRequest(str(goal), 1, "inspect"))).verified
+            [linked] = await service.goal_refs(owner, goal)
+            held = await service.register_catalog(owner, query)
+            unheld = await service.register_catalog(owner, query)
+            await service.hold(owner, held, "audit")
+            return goal, linked, held, unheld, await service.download(owner, linked)
+
+    goal, linked, held, unheld, evidence = asyncio.run(seed())
+    expire_after_30_days(db, linked, held, unheld)
+
+    async def worker_reads():
+        async with worker(db, store) as service:
+            assert (await service.metadata(owner, held)).artifact_id == held
+            assert await service.download(owner, held) == payload
+            assert await service.read_catalog(owner, held, query) == payload
+            assert await service.download(owner, linked) == evidence
+            assert await service.goal_refs(owner, goal) == [linked]
+            for read in (service.metadata, service.download):
+                with pytest.raises(ArtifactDenied):
+                    await read(owner, unheld)
+            # Kept artifacts are still excluded from cleanup; the unkept one goes.
+            assert await service.cleanup(owner) == 1
+            assert (await service.metadata(owner, held)).artifact_id == held
+
+    asyncio.run(worker_reads())
+    # The gateway's row policy itself, not only the service query, shows kept rows.
+    with connect(db.gateway) as conn:
+        visible = conn.execute(
+            "SELECT id FROM artifacts.artifacts WHERE id=ANY(%s) ORDER BY id",
+            ([linked, held, unheld],),
+        ).fetchall()
+    assert visible == sorted([(linked,), (held,)])
+    options = {"headers": workflow_auth(db), "params": {"project_id": str(db.project_a)}}
+    with TestClient(create_app(db.settings, db.gateway, artifact_store=store)) as client:
+        for key, content in ((held, payload), (linked, evidence)):
+            meta = client.get(f"/api/v1/artifacts/{key}", **options)
+            assert meta.status_code == 200 and meta.json()["artifact_id"] == str(key)
+            ok = client.get(f"/api/v1/artifacts/{key}/download", **options)
+            assert ok.status_code == 200 and ok.content == content
+            # Another owner still cannot read a kept artifact.
+            for who, project in [("b", db.project_a), ("b", db.project_b)]:
+                denied = client.get(
+                    f"/api/v1/artifacts/{key}",
+                    headers=workflow_auth(db, who),
+                    params={"project_id": str(project)},
+                )
+                assert denied.status_code == 404
+        listed = client.get(f"/api/v1/goals/{goal}/artifacts", **options)
+        assert listed.status_code == 200 and listed.json() == [str(linked)]
+        for url in (f"/api/v1/artifacts/{unheld}", f"/api/v1/artifacts/{unheld}/download"):
+            assert client.get(url, **options).status_code == 404
+
+
 @pytest.mark.gate("P07-T06")
 @pytest.mark.gate("P07-T11")
 @pytest.mark.chaos
@@ -268,8 +353,6 @@ def test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume(
             assert await service.cleanup(owner) == 0
             age(db, orphan, held, expiring)
             assert await service.cleanup(scope_of(db, "b")) == 0
-            with pytest.raises(ArtifactDenied):
-                await service.metadata(owner, held)
             assert len(store.objects) == 3
             with monkeypatch.context() as patch:
 
@@ -497,6 +580,9 @@ def test_p07_t08_verified_action_exact_immutable_lineage_and_unknown_hold(
             assert await service.download(owner, key) == content
             age(db, prior, key)
             assert await service.cleanup(owner) == 0
+            # E-M7: linked evidence past its retention deadline stays readable and listed.
+            assert await service.download(owner, key) == content
+            assert set(await service.goal_refs(owner, goal)) == {key, prior}
             with connect(db.admin) as conn:
                 assert conn.execute(
                     "SELECT state FROM executor.action_ledger WHERE action_id=%s", (action,)

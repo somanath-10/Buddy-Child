@@ -22,7 +22,7 @@ P00 reviewed A01–A23 against the source diagram and the V2 closure matrix. The
 | A18 | Fixed-owner operational notifications only; priority before progress | no arbitrary messaging exception; owner-registered recipient, fixed templates, otherwise Policy/Executor required |
 | A19 | Purpose+agent+data-policy model routing; two fake profiles and optional real providers | deterministic testing and scope-bound failover; no unreviewed data egress |
 | A20 | External issue and package/tool catalog reads; issue mutation/dynamic activation deferred | source fidelity without uncontrolled writes/tools; new schema and owner approval needed for future expansion |
-| A21 | Private encrypted artifact store + explicit action/outcome links; key and digest attestation | integrity, scope and retention for evidence/approval; pilot fails closed if missing encryption |
+| A21 | Private encrypted artifact store + explicit action/outcome links; key and digest attestation | integrity, scope and retention for evidence/approval; pilot fails closed if missing encryption. Artifacts are readable for 30 days; a hold or evidence link keeps one readable for as long as it lasts (owner choice, migration 0034), and an unkept artifact still expires. Downside: with no hold or link release yet, kept evidence stays readable indefinitely |
 | A22 | Distinct synchronous, volatile and durable communication | volatile progress may drop, no authority; critical signals persistent; reconnect reloads owned state |
 | A23 | Learner feed ACK is delivery metadata; cursor owned by learner; nonblocking observer | pull fidelity, replay after ACK loss, no operational write grants or planner dependency |
 

@@ -26,8 +26,8 @@ in its docstring and in its section below:
   forward with a new migration. 0001–0016, 0019, 0021, 0023–0027 and 0033 are this kind.
 - **Objects only, reversible.** A migration that only adds or replaces indexes, functions,
   triggers or row policies, and never rewrites a record, has a `downgrade()` that removes
-  exactly those objects or restores the previous definitions. 0017, 0018, 0020, 0022 and
-  0032 are this kind.
+  exactly those objects or restores the previous definitions. 0017, 0018, 0020, 0022,
+  0032 and 0034 are this kind.
 
 A downgrade never drops a table, a column holding records, or an audit row.
 
@@ -196,7 +196,7 @@ from another active owner by RLS alone.
 | `memory.facts` / Memory | `buddy_memory_owner` | Gateway reads scoped versions, inserts named fields and updates only supersession and one-way erasure (NULL content plus deletion timestamp). Corrections append consecutive versions in the same topic, kind, trust and FK-bound membership. Worker reads only current, unexpired, non-erased facts. |
 | `goals.context_requirements` / Goals | `buddy_goals_owner` | Worker reads and inserts a durable storage-backend pin for an enrolled, COMMITTED goal before first plan publication. Goal FK. |
 | `plans.context_bindings` / Plans | `buddy_plans_owner` | Worker reads and inserts the exact context digest and bounded fact-version references, not content. Composite FKs bind the enrolled requirement, goal/actor/project and plan revision/hash. Only current, unexpired same-owner/project references are admissible at insert. |
-| `artifacts.artifacts` / Artifact service | `buddy_artifacts_owner` | Worker reads metadata and inserts staged intent under an actor/project membership FK. The only update grant covers state, attested mode/key reference and deletion timestamp. SQL stamps transitions and enforces the digest + artifact UUID object key, pinned backend, 15-minute staging lease and retention deadline. Gateway reads ready, unexpired metadata only. |
+| `artifacts.artifacts` / Artifact service | `buddy_artifacts_owner` | Worker reads metadata and inserts staged intent under an actor/project membership FK. The only update grant covers state, attested mode/key reference and deletion timestamp. SQL stamps transitions and enforces the digest + artifact UUID object key, pinned backend, 15-minute staging lease and retention deadline. Gateway reads ready metadata only: unexpired, or still held or linked (0034). |
 | `artifacts.links` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts immutable GOAL, TASK, ATTEMPT, OUTCOME and ACTION references. Each FK chain includes the same artifact/digest/scope, goal, producing attempt and verified Tasks result. Only one artifact per attempt and role, and one per action. Gateway reads scoped metadata only. |
 | `artifacts.holds` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts irreversible audit or verification holds against the same ready artifact and membership. No runtime release or deletion. |
 | `artifacts.catalog_entries` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts immutable package or tool coordinates after the trusted catalog broker checks bytes and digest. FK to artifact, scope and SHA. Gateway reads scoped provenance. A catalog record alone is not an evidence hold. |
@@ -212,8 +212,9 @@ new ledger, policy, raw runtime evidence or provider grants are issued.
 
 Links and holds have a foreign key to the **ready** lifecycle state. This
 blocks a concurrent retirement even after expiry and conservatively preserves
-all linked evidence, including open approvals and unresolved actions. Access
-still expires. Retention can purge unreferenced stale stages and expired,
+all linked evidence, including open approvals and unresolved actions. Since
+0034, a held or linked artifact also stays readable for as long as the hold or
+link exists; an unkept artifact still becomes unreadable at `retain_until`. Retention can purge unreferenced stale stages and expired,
 unheld catalog bytes; it records the deletion rather than deleting rows.
 There is intentionally no automated release of verified evidence in P07.
 No artifact or fact access is granted to relay, Executor, provider, runtime,
@@ -390,3 +391,19 @@ records are touched.
 **Rollback:** restore the previous binaries; they ignore the new columns, and a claim they
 write has no lease, so it stays pending as before. The downgrade is refused, to preserve the
 claims and their leases.
+
+## Readable kept evidence (0034)
+
+| Port or relation | Logical writer / PostgreSQL owner | Runtime grants and constraints |
+|---|---|---|
+| `artifacts.retained_evidence(artifact, actor, project)` | Artifact service / `buddy_artifacts_owner` | SECURITY DEFINER, `search_path=pg_catalog`, no PUBLIC EXECUTE. EXECUTE for the gateway and the workflow worker only. Returns one boolean: whether that exact artifact, actor and project has a hold or an evidence link. It returns no row, and gives no role a grant on `artifacts.holds`. |
+| `artifacts.artifacts` policy `readable_artifacts` | Artifact service / `buddy_artifacts_owner` | The gateway's restrictive read policy now shows a ready artifact before `retain_until`, or after it while `retained_evidence` is true. Grants unchanged. The service query applies the same rule to the worker. |
+
+The owner chose to keep held or linked evidence readable for as long as it is kept (E-M7,
+option A), instead of a fixed 30-day readable life. Holds and links have no runtime release,
+so such evidence stays readable until a later, reviewed release exists. An artifact with no
+hold and no link, such as an unheld catalog record, still becomes unreadable at
+`retain_until` and remains eligible for the manual cleanup. Cleanup of facts and artifacts
+stays manual until production retention windows are set. **Rollback:** restore the previous
+binaries; the downgrade restores the 0008 policy and drops only the function. No records are
+touched.

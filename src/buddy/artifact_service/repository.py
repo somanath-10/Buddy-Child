@@ -131,15 +131,18 @@ class Stored:
 
 
 async def ready(conn: AsyncConnection, scope: ProjectScope, artifact_id: UUID) -> Stored:
+    """A ready artifact is readable inside its retention window, and after it for as
+    long as a hold or an evidence link keeps it (E-M7). Unkept artifacts still expire."""
     await authorize(conn, scope)
     row = (
         (
             await conn.execute(
                 text("""
-        SELECT object_ref,mode,key_ref,sha256,media_type,byte_size,retain_until
+        SELECT object_ref,mode,key_ref,sha256,media_type,byte_size,retain_until,
+               retain_until > clock_timestamp()
+                 OR EXISTS (SELECT FROM artifacts.links k WHERE k.artifact_id=a.id) AS kept
           FROM artifacts.artifacts a
-         WHERE id=:id AND actor_id=:actor AND project_id=:project
-           AND state='ready' AND retain_until > clock_timestamp()
+         WHERE id=:id AND actor_id=:actor AND project_id=:project AND state='ready'
            AND (EXISTS (SELECT FROM artifacts.links l
                          WHERE l.artifact_id=a.id AND l.link_type='OUTCOME')
              OR EXISTS (SELECT FROM artifacts.catalog_entries c WHERE c.artifact_id=a.id))
@@ -152,7 +155,15 @@ async def ready(conn: AsyncConnection, scope: ProjectScope, artifact_id: UUID) -
     )
     if row is None:
         raise ArtifactDenied()
-    return Stored(**row)
+    stored = dict(row)
+    # Past its deadline and unlinked: readable only while held. The gateway cannot
+    # read holds, so ask the 0034 owner function. Only this path needs migration 0034.
+    if not stored.pop("kept") and not await conn.scalar(
+        text("SELECT artifacts.retained_evidence(:id,:actor,:project)"),
+        binding(scope, artifact_id),
+    ):
+        raise ArtifactDenied()
+    return Stored(**stored)
 
 
 async def describe(
@@ -227,6 +238,8 @@ async def verified_id(
     digest: str,
 ) -> UUID:
     await authorize(conn, scope)
+    # No retention deadline here: an artifact with an OUTCOME link is kept, so it stays
+    # readable while the link lasts (E-M7). The result itself must still be current.
     row = (
         (
             await conn.execute(
@@ -237,7 +250,7 @@ async def verified_id(
            AND l.actor_id=:actor AND l.project_id=:project AND l.sha256=:sha
            AND l.goal_id=:goal_id AND l.revision=:revision AND l.task_id=:task_id
            AND l.attempt_id=:attempt_id AND l.outcome_id=:outcome_id
-           AND l.link_type='OUTCOME' AND a.state='ready' AND a.retain_until > clock_timestamp()
+           AND l.link_type='OUTCOME' AND a.state='ready'
          LIMIT 2
     """),
                 {**binding(scope), **asdict(chain), "sha": digest},

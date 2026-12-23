@@ -53,6 +53,7 @@ _SCOPED_FUNCTIONS = {
     "notifier.owner_page(uuid,uuid,uuid,integer)": {"buddy_gateway"},
     "notifier.owner_read(uuid,uuid,uuid)": {"buddy_gateway"},
     "verification.owner_outcomes(uuid,uuid,uuid)": {"buddy_gateway"},
+    "artifacts.retained_evidence(uuid,uuid,uuid)": {"buddy_gateway", "buddy_workflow_worker"},
 }
 _PROTECTED_RELATIONS = [
     "goals.goals",
