@@ -45,6 +45,7 @@ def test_fresh_migration_owners_and_audit_union(baseline, record_property):
         kinds = set(get_args(AuditEvent.__value__)) - {
             "target_release_authorized",
             "target_released",
+            "goal_limit_reached",  # migration 0035
         }
         for event in kinds:
             db.execute(

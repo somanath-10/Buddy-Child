@@ -63,6 +63,7 @@ def test_fresh_owners_migration_and_audit_types(baseline, record_property):
             "github_receipt",
             "target_release_authorized",
             "target_released",
+            "goal_limit_reached",  # migration 0035
         }
         for name in p07_events:
             db.execute(
