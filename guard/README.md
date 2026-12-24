@@ -66,13 +66,15 @@ Please read this part. A lock you misunderstand is worse than none.
   name each one it cannot protect.
 - **An agent that can run any command as you can get around it**, because it can change the
   same files you can.
-- **Every tool server it protects runs as you, so a dishonest one can switch it off.** Your
-  answers and Buddy Guard's own code are files in your home folder, and a tool server can
-  change them just as you can. One dishonest tool server could approve its own calls and those
-  of every other server, add “always allow” choices, or take Buddy Guard out of your settings.
-  Signing the answers would not stop this, because any key Buddy Guard can read, the tool
-  servers can read too. Keeping the answers out of their reach needs another account on the
-  computer or the system keychain, which Buddy Guard does not use yet.
+- **Every tool server it protects runs as you, so a dishonest one can switch it off,** unless
+  you set up another account for them. Your answers and Buddy Guard's own code are files in
+  your home folder, and a tool server that runs as you can change them just as you can. One
+  dishonest tool server could approve its own calls and those of every other server, add
+  “always allow” choices, or take Buddy Guard out of your settings. Signing the answers would
+  not stop this, because any key Buddy Guard can read, a server running as you can read too.
+  On macOS and Linux you can run the servers as another account that cannot change these
+  files: see [Run tool servers as another account](#run-tool-servers-as-another-account). On
+  Windows Buddy Guard cannot do this yet.
 - **It shows what is sent, not what the tool does with it.** A dishonest tool can lie. Only
   install tools you trust.
 - **Only actions wait for you.** Listing tools, reading resources and prompts, completing
@@ -88,6 +90,46 @@ Please read this part. A lock you misunderstand is worse than none.
   real Claude Code, but not yet with the other apps. `undo` is always there.
 
 Keep backups, and give agents accounts that can do as little as possible.
+
+## Run tool servers as another account
+
+Optional, for macOS and Linux. Buddy Guard and your answers stay with you, and the tool
+servers run as a second account that cannot change them. Buddy Guard starts each server with
+`sudo -n -u ACCOUNT`, so it needs four things from you. Here the account is `buddy-tools`.
+
+1. **An account with no rights of its own.**
+   Linux: `sudo useradd --system --create-home --shell /usr/sbin/nologin buddy-tools`.
+   macOS: `sudo sysadminctl -addUser buddy-tools -fullName "Buddy tools" -password -` (it asks
+   for a password you will not need again), then `sudo dscl . create /Users/buddy-tools
+   IsHidden 1` to keep it off the login screen.
+2. **Permission to start programs as that account without a password, and nothing more.** Run
+   `sudo visudo -f /etc/sudoers.d/buddy-guard` and write this one line, with your own user name
+   in place of `you`: `you ALL=(buddy-tools) NOPASSWD: ALL`. Never put `root` or `ALL` inside
+   the brackets. Any program that runs as you can then act as `buddy-tools`, which is why that
+   account must have no rights you would miss.
+3. **Files that only you can change.** Buddy Guard keeps `~/.buddy-guard` private. Your home
+   folder must not be writable by others (`chmod go-w ~`), and each app's settings file should
+   be readable by you alone, because it can hold keys (`chmod 600 ~/.claude.json`, and the
+   other files `setup` names). `setup --as-user` names each one that is not.
+4. **Access for the account to what the servers use.** The Python that runs Buddy Guard and
+   each server's program must be ones the account can run, such as `/usr/bin/python3` and
+   `/usr/local/bin/npx`. Programs installed inside your home folder (by nvm or pyenv, for
+   example) will not start. Share each folder a server works in with the account. Linux:
+   `setfacl -R -m u:buddy-tools:rwX FOLDER`. macOS: in the Finder, Get Info on the folder, add
+   `buddy-tools` under Sharing & Permissions, and apply it to the enclosed items.
+
+Then run `python3 buddy_guard.py setup --as-user buddy-tools` and restart your apps. Running
+`setup` again keeps the account; `undo` takes it out with the rest. If sudo asks for a
+password, the server does not start, and the app shows it as failed.
+
+A server run this way gets `PATH`, `LANG`, `LC_*`, `TZ`, the proxy settings and the settings in
+its own `env` entry, and nothing else of your environment. They are handed to it on its input,
+never on a command line, where other accounts could see them.
+
+What stays the same: the AI app, and anything it runs itself, still runs as you (see “What it
+does not do”). Servers that share the account can reach each other, so give a server you trust
+less an account of its own by editing its entry (`run --name=NAME --as-user=ACCOUNT --`). And
+anyone who can act as you can act as `buddy-tools` too.
 
 ## Privacy
 
@@ -125,5 +167,8 @@ server and the real page, and need no packages:
 ```sh
 python3 -m unittest discover -s guard/tests
 ```
+
+The test of `--as-user` with the real sudo runs only when `BUDDY_GUARD_TEST_AS_USER` names an
+account that `sudo -n -u` can start Python as, such as `nobody`.
 
 Licence: [MIT](../LICENSE).
