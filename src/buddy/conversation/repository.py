@@ -68,6 +68,8 @@ class ConversationRepository:
         # Separate READ COMMITTED statements observe the winning insert, even after a race.
         # A settled claim (draft committed or failure recorded) has no lease and is never
         # taken over. Of two racing takeovers, the second re-checks the renewed lease and fails.
+        # A binary from before 0033 commits a draft without clearing the lease that the
+        # upgrade gave its claim, so a committed draft also rules out a takeover.
         takeover = uuid4()
         taken = await self._connection.execute(
             text("""
@@ -77,6 +79,10 @@ class ConversationRepository:
                 WHERE project_id=:p AND actor_id=:a AND key_digest=:key
                   AND request_digest=:digest AND failure_code IS NULL
                   AND lease_until IS NOT NULL AND lease_until <= statement_timestamp()
+                  AND NOT EXISTS (
+                      SELECT FROM conversation.intent_drafts d
+                      WHERE d.id = draft_request_keys.draft_id
+                  )
                 RETURNING draft_id
             """),
             {**params, "attempt": takeover},

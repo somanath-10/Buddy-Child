@@ -188,6 +188,36 @@ def test_settled_claims_are_never_taken_over_and_grants_stay_narrow(phase, monke
     """) == [(False, False, True, True, False)]
 
 
+def test_draft_committed_by_a_pre_lease_binary_is_replayed_not_taken_over(phase, monkeypatch):
+    # A binary from before 0033 commits a draft without clearing the lease that the upgrade
+    # gave its in-flight claim. After that lease ends, a retry must replay the draft, not
+    # call the model again and collide with the committed draft ID.
+    generate = ModelGateway.generate
+    calls = 0
+
+    async def counted(self, **kwargs):
+        nonlocal calls
+        calls += 1
+        return await generate(self, **kwargs)
+
+    monkeypatch.setattr(ModelGateway, "generate", counted)
+    key = str(uuid4())
+    with TestClient(create_app(phase.settings, phase.gateway)) as client:
+        created = post(client, phase, key)
+        assert created.status_code == 201 and calls == 1
+        with connect(phase.database) as admin:
+            admin.execute(
+                "UPDATE conversation.draft_request_keys "
+                "SET lease_until = statement_timestamp() - interval '1 second'"
+            )
+        replay = post(client, phase, key)
+        assert replay.status_code == 201, replay.text
+        assert replay.json() == created.json() and calls == 1
+    [(draft_id, attempt, leased, failure)] = claim(phase)
+    assert attempt == draft_id and leased and failure is None
+    assert phase.query("SELECT count(*) FROM conversation.intent_drafts") == [(1,)]
+
+
 def test_upgrade_leases_only_claims_left_unsettled(upgraded):
     phase = make_phase(upgraded, "0032_claim_row_security")
     with connect(phase.database) as admin:

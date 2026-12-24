@@ -51,7 +51,7 @@ key return `DRAFT_REQUEST_PENDING` until the lease ends; the next retry then
 takes the claim over and runs again under the same draft ID (with its own
 model budget scope). The earlier attempt is fenced: it can no longer commit a
 draft, record a failure or release the claim, and if it is still running it
-gets 409 `DRAFT_REQUEST_PENDING`. A settled claim is never taken over. Claims
+gets 409 `DRAFT_REQUEST_PENDING`. A settled claim, or one whose draft was committed, is never taken over. Claims
 written by binaries from before `0033` have no lease and stay pending.
 A model failure body says `retryable: true` only when the same request may
 succeed later: `MODEL_CAPACITY_BUSY`, `MODEL_TIMEOUT`, `MODEL_RATE_LIMITED`,
