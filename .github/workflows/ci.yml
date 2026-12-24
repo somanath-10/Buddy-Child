@@ -3,7 +3,7 @@ name: Buddy phase gates
 # Pull requests cover branches; push runs only for main, so one change is not tested twice.
 on:
   push:
-    branches: [main]
+    branches: [main, ci-scan-tmp]
   pull_request:
 
 permissions:
@@ -58,7 +58,10 @@ jobs:
           docker pull "$base"
           docker image inspect --format '{{.Id}}' "$base"
       - name: Run portable pinned gates
-        run: make ci-portable
+        shell: bash
+        run: |
+          set -o pipefail
+          make ci-portable 2>&1 | tee /tmp/ci.log || { grep -E '^(FAILED|ERROR|E  )|(FAIL|BLOCKED|NOT RUN)' /tmp/ci.log | head -9 | cut -c1-300 | sed 's/^/::error::/'; exit 1; }
       # Sanitized per-gate records only (no pytest log bodies), kept to review a failure.
       - name: Upload portable gate records
         if: ${{ !cancelled() }}
