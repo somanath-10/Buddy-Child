@@ -598,6 +598,12 @@ class Tasks(Case):
             self.assertEqual(app.reply()["result"], {"method": method})  # these only read
         self.assertEqual(self.ran(), [])
 
+    def test_an_odd_task_list_is_ignored(self) -> None:
+        proxy = guard.Proxy.__new__(guard.Proxy)
+        proxy.lock, proxy.tasks = threading.Lock(), {}
+        for listed in (5, "x", None, [5, {"taskId": 1}]):
+            proxy.learn_from_reply({"method": "tasks/list"}, {"tasks": listed})
+
     def test_a_server_asks_the_app_only_what_apps_answer(self) -> None:
         app = App(self)
         app.send("resources/read", {"uri": "ask:"})
