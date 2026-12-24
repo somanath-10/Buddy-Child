@@ -492,6 +492,12 @@ class Gate(Case):
                 break
             time.sleep(0.05)
         app.call("deaf", text="x" * 150_000)
+        for _ in range(100):  # its own thread passes it on; closing sooner would mean "not run"
+            with self.store.tx() as db:
+                running = db.execute("SELECT count(*) FROM calls WHERE outcome='running'")
+                if running.fetchone()[0] == 2:
+                    break
+            time.sleep(0.05)
         app.send("resources/list", {"x": "y" * 300_000})
         app.call("act", text="waiting when the app closes")
         self.pending()
