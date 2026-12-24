@@ -251,5 +251,8 @@ def test_compose_source_hardens_every_service_without_docker():
             assert required in effective, (name, required)
         published = re.search(r"\n    networks: \[[^\]]*\bingress\b", block) is not None
         assert published == (name == "edge"), name
+    # Docker mounts a tmpfs as root unless told otherwise, and then nginx cannot start.
+    for folder in ("/run/nginx", "/var/lib/nginx/tmp", "/var/log/nginx"):
+        assert f'- "{folder}:uid=65532,gid=65532,mode=0700"' in services["edge"], folder
     assert "user nginx" not in (ROOT / "infrastructure/proxy/nginx.conf").read_text()
     assert "\nUSER 65532:65532\n" in (ROOT / "infrastructure/proxy/Dockerfile").read_text()

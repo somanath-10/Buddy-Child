@@ -469,7 +469,12 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    tmpfs: [/run/nginx, /var/lib/nginx/tmp, /var/log/nginx, /tmp]
+    # A tmpfs is owned by root unless told otherwise, and this image runs as 65532.
+    tmpfs:
+      - "/run/nginx:uid=65532,gid=65532,mode=0700"
+      - "/var/lib/nginx/tmp:uid=65532,gid=65532,mode=0700"
+      - "/var/log/nginx:uid=65532,gid=65532,mode=0700"
+      - /tmp
     pids_limit: 128
     mem_limit: 256m
     image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-edge
