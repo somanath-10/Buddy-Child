@@ -438,11 +438,22 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
 
 
 def stop_waiting(db: sqlite3.Connection, server_id: str, tool: str, status: str) -> None:
+    """Settles what still waits or may still run. A recent "no" stays as it is: lifting it would
+    let the agent ask again at once."""
     db.execute(
         """UPDATE requests SET status=?, decided=?, args='' WHERE server_id=? AND tool=?
-           AND status IN ('pending','approved','denied')""",
+           AND status IN ('pending','approved')""",
         (status, time.time(), server_id, tool),
     )
+
+
+def forget(store: Store, server_id: str, tool: str) -> bool:
+    """"Ask me again": the standing choice goes, and so does any yes not used yet."""
+    with store.tx() as db:
+        query = "DELETE FROM rules WHERE server_id=? AND tool=?"
+        done = db.execute(query, (server_id, tool)).rowcount == 1
+        stop_waiting(db, server_id, tool, "withdrawn")
+    return done
 
 
 def answer(store: Store, request_id: str, choice: str) -> bool:
@@ -614,11 +625,7 @@ class PageHandler(BaseHTTPRequestHandler):
         if self.path == "/api/answer":
             done = answer(self.store, str(data.get("id")), str(data.get("choice")))
         elif self.path == "/api/forget":
-            which = (str(data.get("server_id")), str(data.get("tool")))
-            with self.store.tx() as db:
-                query = "DELETE FROM rules WHERE server_id=? AND tool=?"
-                done = db.execute(query, which).rowcount == 1
-                stop_waiting(db, *which, "withdrawn")
+            done = forget(self.store, str(data.get("server_id")), str(data.get("tool")))
         elif self.path == "/api/pause" and isinstance(data.get("paused"), bool):
             pause(self.store, data["paused"])
             done = True

@@ -569,6 +569,21 @@ class Decisions(Case):
         other = guard.Server(self.store, "mail", ["y"], [])
         self.assertEqual(self.decide(self.call(other, n=-1), "s2")[0], guard.WAIT)
 
+    def test_ask_me_again_keeps_a_recent_no(self) -> None:
+        self.decide(self.call(path="a"))
+        self.choose("always")
+        self.decide(self.call(path="b"))  # always allowed
+        self.server.learn([{"name": "act", "description": "now does more"}])
+        self.decide(self.call(path="c"))
+        self.choose("deny")
+        self.decide(self.call(path="d"))
+        self.choose("once")
+        self.assertTrue(guard.forget(self.store, self.server.id, "act"))
+        verdict, text, _ = self.decide(self.call(path="c"))
+        self.assertEqual(verdict, guard.REFUSE)
+        self.assertIn("said no", text)
+        self.assertEqual(self.decide(self.call(path="d"))[0], guard.WAIT)  # the yes went
+
     def test_the_waiting_time_is_a_finite_number(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
             for text, seconds in (
