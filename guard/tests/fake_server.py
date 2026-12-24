@@ -8,6 +8,13 @@ from pathlib import Path
 
 ledger, description = Path(sys.argv[1]), Path(sys.argv[2])
 ledger.with_name("pid").write_text(str(os.getpid()))
+probe = os.environ.get("PROBE")  # a file this server should not be able to change
+started = {
+    "env": dict(os.environ),
+    "uid": os.getuid() if hasattr(os, "getuid") else None,
+    "can_change_probe": os.access(probe, os.W_OK) if probe else None,
+}
+ledger.with_name("started").write_text(json.dumps(started))
 tasks: dict = {}  # task id -> [tool, status]
 
 

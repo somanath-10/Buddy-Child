@@ -828,8 +828,58 @@ def created_task(result: object) -> dict[str, Any] | None:
     return None
 
 
+# Runs as the tools account, started by sudo. It reads the server's settings from the first line
+# of its input, so they never show on a command line, then becomes the server.
+LAUNCHER = """import json, os, sys
+line = b""
+while not line.endswith(b"\\n"):
+    part = os.read(0, 1)
+    if not part or len(line) > 1 << 20:
+        sys.exit("buddy-guard: the settings for the tool server did not arrive")
+    line += part
+os.environ.update(json.loads(line))
+os.execv(sys.argv[1], sys.argv[1:])
+"""
+# What a server in the tools account gets from this environment, besides the settings of its own
+# entry. HOME, TMPDIR, XDG_* and the like are yours, so it keeps its own.
+SHARED_ENV = frozenset(
+    "PATH LANG LANGUAGE TZ http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY".split()
+)
+
+
+def tools_account(user: str) -> str:
+    """Checks the account that tool servers run as. Returns why it cannot be used, or ""."""
+    if sys.platform == "win32":
+        return "running tool servers as another account is not available on Windows"
+    import pwd
+
+    try:
+        account = pwd.getpwnam(user)
+    except KeyError:
+        return f"there is no account named {visible(user)}"
+    if account.pw_uid in (0, os.getuid()):
+        return "tool servers must run as another account than yours, and never as root"
+    return ""
+
+
+def as_account(user: str, program: list[str]) -> list[str]:
+    """The server's command, run by sudo as the tools account. sudo must let you do that without
+    a password: -n makes it fail at once instead of asking where nobody can answer."""
+    problem = tools_account(user)
+    if problem:
+        raise ValueError(problem)
+    sudo = find_program("sudo")
+    return [sudo, "-n", "-H", "-u", user, "--", sys.executable, "-I", "-c", LAUNCHER, *program]
+
+
+def shared_env(names: list[str]) -> bytes:
+    given = SHARED_ENV.union(names)
+    env = {k: v for k, v in os.environ.items() if k in given or k.startswith("LC_")}
+    return json.dumps(env).encode() + b"\n"
+
+
 class Proxy:
-    def __init__(self, name: str, command: list[str], env: list[str]) -> None:
+    def __init__(self, name: str, command: list[str], env: list[str], as_user: str = "") -> None:
         self.store = Store(home())
         self.session = secrets.token_hex(8)
         self.server = Server(self.store, name, command, env)
@@ -842,9 +892,17 @@ class Proxy:
         self.sent: dict[str, Json] = {}  # request id -> what we forwarded
         self.tasks: dict[str, tuple[str, str]] = {}  # task id -> (call id, tool) of its call
         self.closing = False
+        program = [find_program(command[0]), *command[1:]]
+        if as_user:
+            program = as_account(as_user, program)
+            self.outbox.put(shared_env(env))  # before anything the app sends
         self.beat()
         self.child = subprocess.Popen(
-            [find_program(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            program,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            # Without a terminal, sudo cannot ask for a password and does not open its own.
+            start_new_session=bool(as_user),
         )
 
     # -- plumbing
@@ -1360,8 +1418,17 @@ def command_line(verb: str) -> str:
     return f'{python} "{here}" {verb}'
 
 
-def protect(entry: Json, name: str) -> Json:
+def as_user_of(entry: Json) -> str:
+    """The tools account a protected entry runs its server as, or ""."""
+    options = entry["args"][: entry["args"].index("--")]
+    found = [o.split("=", 1)[1] for o in options if str(o).startswith("--as-user=")]
+    return str(found[-1]) if found else ""
+
+
+def protect(entry: Json, name: str, as_user: str = "") -> Json:
     options = ["run", f"--name={name}"]
+    if as_user:
+        options.append(f"--as-user={as_user}")
     env = entry.get("env")
     if isinstance(env, dict) and env:
         options.append("--env=" + ",".join(sorted(env)))
@@ -1425,7 +1492,27 @@ def write_config(path: Path, before: bytes, config: Json) -> None:
         raise
 
 
-def change_configs(extra: list[str], *, undo: bool, yes: bool = False, look: bool = False) -> int:
+def open_to_others(path: Path, *, read: bool = False) -> str:
+    """How another account could misuse this file or folder, or "" (not checked on Windows)."""
+    if os.name == "nt":
+        return ""
+    try:
+        mode = path.stat().st_mode
+    except OSError:
+        return ""
+    if mode & 0o022:
+        return "can be changed by other accounts"
+    if read and mode & 0o004:
+        return "can be read by other accounts, so keys in it can too"
+    return ""
+
+
+def change_configs(
+    extra: list[str], *, undo: bool, yes: bool = False, look: bool = False, as_user: str = ""
+) -> int:
+    if as_user and tools_account(as_user):
+        print(f"  ! --as-user: {tools_account(as_user)}. Nothing was changed.")
+        return 1
     files = [(p, Path(p).expanduser()) for p in extra] or [
         (label, path) for label, path in config_files() if path.exists()
     ]
@@ -1458,9 +1545,10 @@ def change_configs(extra: list[str], *, undo: bool, yes: bool = False, look: boo
                         print(f"  - {shown} will run without Buddy Guard")
                         continue
                     protected += 1
-                    print(f"  ✓ {shown} is protected")
+                    account = as_user or as_user_of(entry)
+                    print(f"  ✓ {shown} is protected" + (f", run as {account}" if account else ""))
                     # Keeps up with settings edited since, and with newer versions of this file.
-                    fresh = protect(unprotect(entry), str(name))
+                    fresh = protect(unprotect(entry), str(name), account)
                     if not look and fresh != entry:
                         group[name] = fresh
                         changed = True
@@ -1473,13 +1561,21 @@ def change_configs(extra: list[str], *, undo: bool, yes: bool = False, look: boo
                     problems += 1
                     print(f"  ! {shown} has unusual settings and was left alone")
                 elif isinstance(entry.get("command"), str):
-                    group[name] = protect(entry, str(name))
+                    group[name] = protect(entry, str(name), as_user)
                     changed = True
                     print(f"  + {shown} {'is NOT protected' if look else 'will be protected'}")
                 else:
                     print(f"  ! {shown} is a remote server and CANNOT be protected yet")
         if changed:
             planned.append((label, path, raw, config))
+        if as_user and not undo and open_to_others(path, read=True):
+            print(f"  ! {path} {open_to_others(path, read=True)}: chmod 600 it")
+            problems += 1
+    if as_user and not undo:
+        for folder in (Path.home(), home()):
+            if open_to_others(folder):
+                print(f"  ! {folder} {open_to_others(folder)}: chmod go-w it")
+                problems += 1
     if not files:
         print("  No AI app settings found. Use --config FILE to name one.")
     if not extra and not undo:
@@ -1759,12 +1855,17 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--config", action="append", default=[], metavar="FILE")
         if verb != "status":
             sub.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+        if verb == "setup":
+            sub.add_argument(
+                "--as-user", default="", metavar="ACCOUNT", help="run tool servers as ACCOUNT"
+            )
     page = commands.add_parser("open", help="open the approval page")
     page.add_argument("--show-address", action="store_true", help="print its private address")
     run = commands.add_parser("run", help="protect one server: run --name NAME -- COMMAND ...")
     run.add_argument("--name", required=True)
     run.add_argument("--env", default="", help="settings that tell two servers apart: A,B")
     run.add_argument("--bare", action="store_true", help=argparse.SUPPRESS)
+    run.add_argument("--as-user", default="", help="run the server as this account, with sudo")
     commands.add_parser("demo-server").add_argument("folder")
     given = sys.argv[1:] if argv is None else argv
     split = given.index("--") if "--" in given else len(given)
@@ -1777,7 +1878,8 @@ def main(argv: list[str] | None = None) -> int:
         if not command:
             parser.error("name the server command after --")
         try:
-            Proxy(options.name, command, options.env.split(",") if options.env else []).run()
+            env = options.env.split(",") if options.env else []
+            Proxy(options.name, command, env, options.as_user).run()
         except (OSError, ValueError) as error:
             warn(f"could not start {command[0]}: {error}")
             return 1
@@ -1792,6 +1894,7 @@ def main(argv: list[str] | None = None) -> int:
         undo=options.verb == "undo",
         yes=getattr(options, "yes", False),
         look=options.verb == "status",
+        as_user=getattr(options, "as_user", ""),
     )
 
 

@@ -34,13 +34,22 @@ class App:
     """Stands in for the AI app."""
 
     def __init__(
-        self, case: Case, *, wait: float | str = 20, name: str = "files", db: str = ""
+        self,
+        case: Case,
+        *,
+        wait: float | str = 20,
+        name: str = "files",
+        db: str = "",
+        options: tuple[str, ...] = (),
+        fake: Path = FAKE,
+        **settings: str,
     ) -> None:
         env = {**os.environ, "BUDDY_GUARD_HOME": str(case.home), "BUDDY_GUARD_WAIT": str(wait)}
-        env.update(BUDDY_GUARD_NO_BROWSER="1", DB=db)
-        server = [sys.executable, str(FAKE), str(case.ledger), str(case.description)]
+        env.update(BUDDY_GUARD_NO_BROWSER="1", DB=db, **settings)
+        server = [sys.executable, str(fake), str(case.ledger), str(case.description)]
+        run = [sys.executable, str(GUARD), "run", f"--name={name}", "--env=DB,PROBE", *options]
         self.process = subprocess.Popen(
-            [sys.executable, str(GUARD), "run", f"--name={name}", "--env=DB", "--", *server],
+            [*run, "--", *server],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -962,6 +971,25 @@ class Setup(Case):
         self.guard("setup", "--yes")
         self.assertIn("--env=A,B", self.config.read_text())
 
+    @unittest.skipIf(os.name == "nt", "not available on Windows")
+    def test_setup_can_run_servers_as_another_account(self) -> None:
+        before = '{"mcpServers":{"x":{"command":"y"}}}'
+        self.config.write_text(before)
+        self.config.chmod(0o600)
+        self.assertEqual(self.guard("setup", "--yes", "--as-user", "root")[0], 1)
+        self.assertEqual(self.config.read_text(), before)
+        self.guard("setup", "--yes", "--as-user", "nobody")
+        entry = json.loads(self.config.read_text())["mcpServers"]["x"]
+        self.assertIn("--as-user=nobody", entry["args"])
+        self.assertEqual(guard.as_user_of(entry), "nobody")
+        self.guard("setup", "--yes")  # an update keeps the account
+        self.assertIn("--as-user=nobody", self.config.read_text())
+        self.assertIn("run as nobody", self.guard("status")[1])
+        self.config.chmod(0o644)
+        self.assertIn("can be read by other accounts", self.guard("setup", "--as-user=nobody")[1])
+        self.guard("undo", "--yes")
+        self.assertEqual(json.loads(self.config.read_text()), json.loads(before))
+
     def test_no_answer_changes_nothing(self) -> None:
         self.config.write_text('{"mcpServers":{"x":{"command":"y"}}}')
         with mock.patch("builtins.input", side_effect=EOFError):
@@ -989,6 +1017,96 @@ class Setup(Case):
         with self.assertRaises(OSError):
             guard.write_config(self.config, b"older", {})
         self.assertEqual(self.config.read_text(), "{}")
+
+
+@unittest.skipIf(os.name == "nt", "tool servers run as another account on macOS and Linux only")
+class ToolsAccount(Case):
+    """--as-user: tool servers run as another account, which cannot change the owner's answers."""
+
+    def own_account(self) -> str:
+        import pwd
+
+        return pwd.getpwuid(os.getuid()).pw_name
+
+    def test_the_command_hides_the_settings_and_never_asks(self) -> None:
+        with mock.patch.object(guard, "find_program", return_value="/usr/bin/sudo"):
+            command = guard.as_account("nobody", ["/opt/server", "--flag"])
+        split = command.index("--")
+        self.assertEqual(command[:split], ["/usr/bin/sudo", "-n", "-H", "-u", "nobody"])
+        self.assertEqual(command[split + 1 : split + 4], [sys.executable, "-I", "-c"])
+        self.assertEqual(command[-2:], ["/opt/server", "--flag"])
+        mine = {"PATH": "/bin", "LC_ALL": "C", "DB": "s3cret", "HOME": "/home/me", "OTHER": "x"}
+        with mock.patch.dict(os.environ, mine, clear=True):
+            line = guard.shared_env(["DB"])
+        self.assertEqual(json.loads(line), {"PATH": "/bin", "LC_ALL": "C", "DB": "s3cret"})
+        self.assertNotIn("s3cret", " ".join(command))
+
+    def test_only_another_ordinary_account(self) -> None:
+        for user in (self.own_account(), "root", "no-such-account-here"):
+            self.assertTrue(guard.tools_account(user), user)
+            with self.assertRaises(ValueError):
+                guard.as_account(user, ["/opt/server"])
+        self.assertEqual(guard.tools_account("nobody"), "")
+
+    def stand_in_for_sudo(self) -> dict[str, str]:
+        """A sudo that records its arguments, then runs the command with an empty environment,
+        so the server gets only what the guard handed over on its input."""
+        folder = self.home.parent / "bin"
+        folder.mkdir()
+        sudo = folder / "sudo"
+        log = self.home.parent / "sudo-args"
+        sudo.write_text(
+            f'#!/bin/sh\nprintf "%s\\n" "$@" > "{log}"\n'
+            'while [ "$1" != "--" ]; do shift; done\nshift\nexec env -i "$@"\n'
+        )
+        sudo.chmod(0o755)
+        return {"PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+    def test_a_server_run_as_another_account_gets_only_its_settings(self) -> None:
+        path = self.stand_in_for_sudo()
+        app = App(self, db="s3cret-value", options=("--as-user=nobody",), **path)
+        app.list()
+        app.call(path="a")
+        self.answer("once")
+        self.assertEqual(app.text(), "acted")
+        env = json.loads(self.ledger.with_name("started").read_text())["env"]
+        self.assertEqual(env["DB"], "s3cret-value")
+        self.assertEqual(env["PATH"], path["PATH"])
+        for name in ("BUDDY_GUARD_HOME", "BUDDY_GUARD_WAIT", "HOME"):
+            self.assertNotIn(name, env)
+        args = self.home.parent.joinpath("sudo-args").read_text().splitlines()
+        self.assertEqual(args[:5], ["-n", "-H", "-u", "nobody", "--"])
+        self.assertNotIn("s3cret-value", " ".join(args))
+
+    def test_with_the_real_sudo(self) -> None:
+        """Opt in: BUDDY_GUARD_TEST_AS_USER=nobody, where sudo -n -u nobody works for you."""
+        user = os.environ.get("BUDDY_GUARD_TEST_AS_USER")
+        if not user:
+            self.skipTest("set BUDDY_GUARD_TEST_AS_USER to an account sudo -n can run as")
+        import pwd
+
+        folder = self.home.parent
+        folder.chmod(0o1777)  # the tools account writes its ledger here, and nothing else
+        fake = folder / "fake_server.py"
+        shutil.copy(FAKE, fake)
+        fake.chmod(0o644)
+        test = [sys.executable, "-I", "-c", f"open({str(fake)!r}).read()"]
+        tried = subprocess.run(["sudo", "-n", "-u", user, "--", *test], capture_output=True)
+        if tried.returncode:
+            self.skipTest(f"{user} cannot run {sys.executable} or read {folder}")
+        app = App(self, options=(f"--as-user={user}",), fake=fake)
+        app.list()
+        app.call(path="a")
+        self.answer("once")
+        self.assertEqual(app.text(), "acted")
+        started = json.loads(self.ledger.with_name("started").read_text())
+        account = pwd.getpwnam(user)
+        self.assertEqual(started["uid"], account.pw_uid)
+        self.assertEqual(started["env"]["HOME"], account.pw_dir)
+        probe = App(self, options=(f"--as-user={user}",), fake=fake, PROBE=str(self.store.path))
+        probe.list()
+        started = json.loads(self.ledger.with_name("started").read_text())
+        self.assertIs(started["can_change_probe"], False)  # the answers are out of its reach
 
 
 class ProgramSearch(unittest.TestCase):
