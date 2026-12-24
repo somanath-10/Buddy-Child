@@ -19,6 +19,7 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,12 @@ GUARD = Path(__file__).resolve().parents[1] / "buddy_guard.py"
 FAKE = Path(__file__).with_name("fake_server.py")
 sys.path.insert(0, str(GUARD.parent))
 import buddy_guard as guard  # noqa: E402
+
+
+def opened_file(browser: mock.Mock) -> Path:
+    """The file the browser was told to open. On Windows its address is file:///C:/..."""
+    address = urllib.parse.urlsplit(browser.call_args[0][0][-1])
+    return Path(urllib.request.url2pathname(address.path))
 
 
 class App:
@@ -801,7 +808,7 @@ class PageKey(Case):
         App(self)
         with mock.patch.object(guard.subprocess, "Popen") as browser:
             self.assertTrue(guard.show_page(self.store, force=True))
-        opened = Path(browser.call_args[0][0][-1].replace("file://", ""))
+        opened = opened_file(browser)
         if os.name != "nt":
             self.assertEqual(stat.S_IMODE(opened.stat().st_mode), 0o600)
         address = opened.read_text().split("url=")[1].split('"')[0]
@@ -821,7 +828,7 @@ class PageKey(Case):
         # An unused one ends, file and all.
         with mock.patch.object(guard.subprocess, "Popen") as browser:
             guard.show_page(self.store, force=True)
-        opened = Path(browser.call_args[0][0][-1].replace("file://", ""))
+        opened = opened_file(browser)
         with self.store.tx() as db:
             db.execute("UPDATE tickets SET expires=0")
         self.fetch(base + "api/hello", {"id": "x"})
@@ -1139,10 +1146,11 @@ class ProgramSearch(unittest.TestCase):
         return mock.patch.dict(os.environ, {"PATH": os.pathsep.join(folders)})
 
     def test_the_current_folder_is_not_searched(self) -> None:
-        self.put(self.project, "tool")
-        real = self.put(self.bin, "tool")
+        name = "tool.CMD" if os.name == "nt" else "tool"  # Windows runs no file without an ending
+        self.put(self.project, name)
+        real = self.put(self.bin, name)
         with self.path(".", "", str(self.bin)):
-            self.assertEqual(guard.find_program("tool"), str(real))
+            self.assertEqual(guard.find_program("tool").lower(), str(real).lower())
         with self.path(".", ""), self.assertRaises(FileNotFoundError):
             guard.find_program("tool")
         self.assertEqual(guard.find_program("./tool"), "./tool")  # written down by the owner
