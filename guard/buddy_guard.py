@@ -1206,7 +1206,8 @@ class Proxy:
                 outcome = "asked for more"
             self.finish(sent["call"], outcome)
         if method == "tasks/list" and isinstance(result, dict):
-            for info in result.get("tasks") or []:
+            listed = result.get("tasks")
+            for info in listed if isinstance(listed, list) else []:
                 self.task_status(info)
         elif method == "tasks/result":
             with self.lock:
