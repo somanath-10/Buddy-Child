@@ -7,7 +7,7 @@ list cannot be restored without deleting audit records, so the downgrade is refu
 from alembic import op
 
 revision = "0035_goal_limit_reason"
-down_revision = "0032_claim_row_security"
+down_revision = "0034_retained_evidence_reads"
 branch_labels = None
 depends_on = None
 

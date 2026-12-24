@@ -20,7 +20,7 @@ cannot revive an expired artifact.
 from alembic import op
 
 revision = "0034_retained_evidence_reads"
-down_revision = "0032_claim_row_security"
+down_revision = "0033_draft_claim_lease"
 branch_labels = None
 depends_on = None
 

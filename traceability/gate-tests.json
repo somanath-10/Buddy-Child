@@ -68,7 +68,9 @@
    "tests/security/test_gateway_failures.py::test_api_logs_class_and_state_but_never_text",
    "tests/security/test_gateway_failures.py::test_clients_behind_the_trusted_proxy_have_separate_buckets",
    "tests/security/test_gateway_failures.py::test_only_dependency_states_are_retryable",
-   "tests/security/test_gateway_failures.py::test_real_ip_needs_a_configured_peer_and_one_valid_value"
+   "tests/security/test_gateway_failures.py::test_real_ip_needs_a_configured_peer_and_one_valid_value",
+   "tests/security/test_rate_limit_defaults.py::test_default_limits_leave_headroom_for_two_polling_console_tabs",
+   "tests/security/test_rate_limit_defaults.py::test_limits_stay_settings_and_compose_defaults_match"
   ],
   "P01-T05": [
    "tests/security/test_access.py::test_p01_t05_current_stack_ingress_has_no_unintended_effects",
@@ -98,6 +100,15 @@
    "tests/security/test_busy_draft_key.py::test_failure_after_the_claim_that_is_not_a_model_outcome_releases_its_key",
    "tests/security/test_busy_draft_key.py::test_transient_model_outcome_is_retryable_only_without_a_key",
    "tests/security/test_conversation_gate.py::test_explicit_owner_request_persists_non_deploy_draft",
+   "tests/security/test_draft_claim_lease.py::test_attempt_that_was_taken_over_cannot_commit_or_settle[busy]",
+   "tests/security/test_draft_claim_lease.py::test_attempt_that_was_taken_over_cannot_commit_or_settle[commit]",
+   "tests/security/test_draft_claim_lease.py::test_attempt_that_was_taken_over_cannot_commit_or_settle[crash]",
+   "tests/security/test_draft_claim_lease.py::test_attempt_that_was_taken_over_cannot_commit_or_settle[model_failure]",
+   "tests/security/test_draft_claim_lease.py::test_claim_of_a_stopped_process_is_pending_then_taken_over",
+   "tests/security/test_draft_claim_lease.py::test_draft_committed_by_a_pre_lease_binary_is_replayed_not_taken_over",
+   "tests/security/test_draft_claim_lease.py::test_lease_outlasts_the_model_deadline",
+   "tests/security/test_draft_claim_lease.py::test_settled_claims_are_never_taken_over_and_grants_stay_narrow",
+   "tests/security/test_draft_claim_lease.py::test_upgrade_leases_only_claims_left_unsettled",
    "tests/security/test_draft_request_replay.py::test_concurrent_claim_loss_of_response_edit_and_scope",
    "tests/security/test_draft_request_replay.py::test_conversation_binding_key_validation_and_immutable_scope",
    "tests/security/test_draft_request_replay.py::test_unknown_post_model_interruption_and_terminal_failure_do_not_redispatch"
@@ -115,10 +126,13 @@
    "tests/p02/test_capacity_busy.py::test_capacity_is_distinct_and_budget_denial_wins",
    "tests/p02/test_capacity_busy.py::test_draft_text_rejects_nul",
    "tests/p02/test_model_gateway.py::test_reservation_serializes_competing_calls_and_rejects_zero_budget",
+   "tests/p02/test_project_budget.py::test_compose_passes_the_cap_and_window_unset_to_every_model_caller",
    "tests/p02/test_project_budget.py::test_cross_worker_race_unknown_charge_and_exact_project_boundary",
    "tests/p02/test_project_budget.py::test_distinct_owner_drafts_share_project_limit_but_other_projects_do_not",
+   "tests/p02/test_project_budget.py::test_inbox_summary_denial_says_the_project_cap_was_reached",
    "tests/p02/test_project_budget.py::test_project_budget_is_opt_in_and_rejects_invalid_values",
    "tests/p02/test_project_budget.py::test_project_budget_window_is_opt_in_positive_and_bounded",
+   "tests/p02/test_project_budget.py::test_project_cap_counts_one_day_unless_a_window_is_set",
    "tests/p02/test_project_budget.py::test_project_cap_keeps_smaller_scope_ceiling_and_counts_both_profiles",
    "tests/p02/test_project_budget.py::test_project_window_admits_once_old_spend_leaves_it"
   ],
@@ -151,7 +165,8 @@
   ],
   "P02-T11": [
    "tests/security/test_conversation_gate.py::test_authenticated_owner_edit_does_not_execute_model_proposal",
-   "tests/security/test_conversation_gate.py::test_current_surface_requires_separate_goal_commit"
+   "tests/security/test_conversation_gate.py::test_current_surface_requires_separate_goal_commit",
+   "tests/security/test_conversation_gate.py::test_owner_edit_refuses_confidence_instead_of_dropping_it"
   ],
   "P03-T01": [
    "tests/p03/test_plan_gate.py::test_validated_dag_deterministically_orders_parallel_siblings_and_copies_payload",
@@ -277,8 +292,13 @@
   "P04-T06": [
    "tests/p04/test_current_workflow_api.py::test_current_commit_atomically_creates_one_start_and_does_not_backfill",
    "tests/p04/test_current_workflow_api.py::test_current_commit_denies_unrunnable_drafts_without_freezing_or_starting",
+   "tests/p04/test_failure_classification.py::test_goal_limit_ends_with_its_own_reason_not_an_owner_cancel",
+   "tests/p04/test_failure_classification.py::test_goal_limit_reason_applies_only_to_patched_histories",
    "tests/p04/test_failure_classification.py::test_history_budget_applies_only_to_patched_histories",
    "tests/p04/test_failure_classification.py::test_history_budget_ends_for_review_before_any_further_work",
+   "tests/p04/test_failure_classification.py::test_owner_cancel_at_the_goal_limit_stays_a_cancel",
+   "tests/p04/test_goal_limit.py::test_goal_limit_closes_the_question_and_fails_with_its_own_event",
+   "tests/p04/test_goal_limit.py::test_owner_cancel_before_the_limit_still_ends_cancelled",
    "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[late-start-binding]",
    "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[plan-load]",
    "tests/p04/test_outage_recovery.py::test_goal_completes_after_an_outage_longer_than_three_tries[task-claim]",
@@ -301,6 +321,7 @@
    "tests/p04/test_workflow_history.py::test_foreign_start_rejected_before_any_activity[missing-memo]",
    "tests/p04/test_workflow_history.py::test_foreign_start_rejected_before_any_activity[wrong-memo]",
    "tests/p04/test_workflow_history.py::test_worker_killed_after_commit_before_ack",
+   "tests/p05/test_workflow_publication.py::test_goal_limit_keeps_verified_work_and_fences_an_unsent_approval",
    "tests/security/test_workflow_grants.py::test_upgrade_preserves_unenrolled_goals_and_limits_writers"
   ],
   "P04-T07": [
@@ -702,6 +723,7 @@
    "tests/p07/test_final_artifact_readback.py::test_p06_both_proofs_committed_but_corrupt_reviewer_patch_prevents_completion"
   ],
   "P07-T06": [
+   "tests/p07/test_artifacts.py::test_kept_artifacts_stay_readable_after_30_days_and_unkept_ones_expire",
    "tests/p07/test_artifacts.py::test_p07_t06_ambiguous_upload_orphan_grace_holds_cleanup_resume",
    "tests/p07/test_artifacts.py::test_retention_preview_is_bounded_scoped_repeatable_and_read_only",
    "tests/p07/test_cleanup_failures.py::test_cleanup_continues_past_failures_and_reports_them",
@@ -1099,6 +1121,7 @@
   "P12-T01": [
    "tests/p12/test_current_openapi.py::test_current_fixture_openapi_describes_draft_retry",
    "tests/p12/test_current_openapi.py::test_current_goal_options_contract_is_scoped_and_describes_errors",
+   "tests/p12/test_current_openapi.py::test_only_a_revoke_reply_reports_the_send_state",
    "tests/p12/test_owner_console_e2e.py::test_web_direct_draft_conflict_session_and_open_notification",
    "tests/p12/test_owner_console_e2e.py::test_web_inbox_draft_owner_question_and_mobile_accessibility"
   ],
