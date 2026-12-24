@@ -119,8 +119,9 @@ whole reservation, once. Reaching the exact limit is allowed; exceeding any
 spend limit returns `MODEL_BUDGET_DENIED` (`retryable: false`) before the
 provider is called. When the project cap caused it, the message says so:
 "This project's daily model spending cap was reached." (or names the configured
-window). A keyed draft that replays a recorded denial gives the generic message,
-and the web and mobile apps show their own text for every `MODEL_` code. A full in-flight cap with spend still available returns
+window). A keyed draft that replays a recorded denial gives the generic message.
+The web and mobile apps show their own fixed text for `MODEL_BUDGET_DENIED`:
+the project's spending cap was reached and the model was not called. A full in-flight cap with spend still available returns
 `MODEL_CAPACITY_BUSY` (`retryable: true`) instead. A fresh
 scope, worker restart or fallback does not reset project spend. Different
 projects have separate totals and still share the existing in-flight cap. No

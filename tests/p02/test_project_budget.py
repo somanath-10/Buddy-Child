@@ -10,7 +10,12 @@ from p02.test_model_gateway import Provider, arguments
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from buddy.gateway.app import create_app
-from buddy.model_gateway.budgets import project_budget_from_env, project_window_from_env
+from buddy.inbox.suggestions import model_failure
+from buddy.model_gateway.budgets import (
+    project_budget_from_env,
+    project_cap_message,
+    project_window_from_env,
+)
 from buddy.model_gateway.routing import Caller
 from buddy.model_gateway.service import MAX_OUTPUT, GatewayError, ModelGateway
 
@@ -67,6 +72,16 @@ def test_project_cap_counts_one_day_unless_a_window_is_set(monkeypatch):
         assert project_window_from_env() == 86400
         monkeypatch.setenv(name, "3600")
         assert project_window_from_env() == 3600
+
+
+@pytest.mark.unit
+def test_inbox_summary_denial_says_the_project_cap_was_reached():
+    capped = model_failure(GatewayError("MODEL_BUDGET_DENIED", project_cap_message(86400)))
+    assert (capped.status, capped.code, capped.retryable) == (503, "MODEL_BUDGET_DENIED", False)
+    assert capped.message == "This project's daily model spending cap was reached."
+    assert model_failure(GatewayError("MODEL_BUDGET_DENIED")).message == (
+        "No valid summary was produced."
+    )
 
 
 @pytest.mark.unit

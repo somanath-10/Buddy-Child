@@ -54,6 +54,7 @@ const AUTHORING_MESSAGES: Record<string, string> = {
   DRAFT_REQUEST_PENDING: 'Draft preparation is pending. Retry these same words to check again.',
   MODEL_CAPACITY_BUSY: 'Buddy is busy with other requests, so nothing was started. Try these same words again shortly.',
   MODEL_INPUT_LIMIT: 'This text is too long for the model. Shorten it and try again.',
+  MODEL_BUDGET_DENIED: 'This project’s model spending cap was reached, so the model was not called. Preparing it again can work once earlier use falls outside the cap’s period.',
   GOAL_ADMISSION_FULL: 'This project has reached its limit of unfinished goals. An existing goal must finish or be cancelled before this one can start; waiting alone won’t help.',
   GOAL_INTENT_UNSUPPORTED: 'The local runner supports repository review only. Edit the draft before committing.',
   GOAL_TARGET_UNAVAILABLE: 'This repository target is not available to the local runner. Edit the draft to use a configured target.',

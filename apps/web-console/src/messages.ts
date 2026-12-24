@@ -28,6 +28,7 @@ export function errorText(error: unknown) {
     if (error.code === "ARTIFACT_PROOF_MISMATCH") return "The downloaded bytes do not match the verified artifact. No preview was shown.";
     if (error.code === "ARTIFACT_NOT_TEXT") return "These verified bytes are not plain UTF-8 text; no executable preview is offered.";
     if (error.code === "MODEL_CAPACITY_BUSY") return "Buddy is busy with other requests, so nothing was started. Try the same request again shortly.";
+    if (error.code === "MODEL_BUDGET_DENIED") return "This project’s model spending cap was reached, so the model was not called. A new attempt can work once earlier use falls outside the cap’s period.";
     if (error.code.startsWith("MODEL_")) return "The model could not complete this request, and that result is final. Trying again starts a new attempt.";
     if (error.status >= 500) return "This part of the local service is unavailable. Try refreshing.";
   }

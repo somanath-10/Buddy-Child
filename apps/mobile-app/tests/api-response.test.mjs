@@ -166,6 +166,12 @@ test('a definitive model failure starts a new draft key; capacity and dependency
   assert.deepEqual(keys, ['key-1', 'key-1', 'key-1', 'key-1', 'key-2', 'key-3', 'key-4']);
 });
 
+test('a reached project spending cap says so instead of the server text', async () => {
+  const api = client(async () => json({ code: 'MODEL_BUDGET_DENIED', message: 'untrusted server text' }, 503));
+  await assert.rejects(api.intent(p, 'fixture words', 'key-1'),
+    error => fail(503)(error) && /spending cap was reached/.test(error.message) && !error.message.includes('untrusted'));
+});
+
 test('a full project explains that waiting alone will not admit the goal', async () => {
   const api = client(async () => json({ code: 'GOAL_ADMISSION_FULL' }, 429));
   await assert.rejects(api.commit(p, draft),

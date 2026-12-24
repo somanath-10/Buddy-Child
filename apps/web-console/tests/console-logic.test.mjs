@@ -122,5 +122,6 @@ test("a full project explains that waiting alone will not admit the goal", () =>
   assert.match(errorText(new ApiError(429, "RATE_LIMITED")), /limiting requests/);
   assert.match(errorText(new ApiError(503, "MODEL_CAPACITY_BUSY")), /nothing was started/);
   assert.match(errorText(new ApiError(503, "MODEL_TIMEOUT")), /new attempt/);
+  assert.match(errorText(new ApiError(503, "MODEL_BUDGET_DENIED")), /spending cap was reached.*new attempt/);
   assert.match(errorText(new ApiError(422, "MODEL_INPUT_LIMIT")), /too long/);
 });
