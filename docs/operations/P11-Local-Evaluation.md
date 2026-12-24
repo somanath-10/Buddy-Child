@@ -84,6 +84,10 @@ approval or a quality claim. The frozen policy is recorded in
 [the evaluation policy](../../configs/learner.evaluation.json). `scripts/run_evaluation.py`
 refuses to run if that file differs from the thresholds compiled into the learner. The file
 records the policy; editing it cannot loosen a gate.
+Its release tolerances (upper confidence bound up to +0.02 Brier and +0.05 log loss against
+the baselines, with small minimum samples) are screening limits for this synthetic L0 stage
+only. The owner keeps them for L0; they must be tightened, which changes the policy digest,
+before any L1 or higher learner influences decisions.
 
 ## Release and stop controls
 

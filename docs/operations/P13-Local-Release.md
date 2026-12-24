@@ -69,6 +69,8 @@ the ASCII domain `buddy/p13/local-evidence/v1`, one zero byte, then those exact 
 It cannot sign or verify historical P12 evidence in this mode. Local regression tests use
 fresh throwaway keys and synthetic records only. No production signer, key custody, rotation,
 revocation or build identity is established here; those require separate approval.
+Who holds a release signing key is an open owner decision. Until it is made, signing stays
+this optional offline step and the seal is not required to carry a signature.
 
 ## Images and inventory
 
