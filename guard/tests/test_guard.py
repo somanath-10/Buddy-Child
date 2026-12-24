@@ -889,5 +889,50 @@ class Setup(Case):
         self.assertEqual(self.config.read_text(), "{}")
 
 
+class ProgramSearch(unittest.TestCase):
+    """A bare command name is found in PATH's own folders, never in the current folder."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.project = Path(folder.name) / "project"
+        self.bin = Path(folder.name) / "bin"
+        self.project.mkdir()
+        self.bin.mkdir()
+        here = os.getcwd()
+        os.chdir(self.project)
+        self.addCleanup(os.chdir, here)
+
+    def put(self, folder: Path, name: str) -> Path:
+        path = folder / name
+        path.write_text("")
+        path.chmod(0o755)
+        return path
+
+    def path(self, *folders: str) -> Any:
+        return mock.patch.dict(os.environ, {"PATH": os.pathsep.join(folders)})
+
+    def test_the_current_folder_is_not_searched(self) -> None:
+        self.put(self.project, "tool")
+        real = self.put(self.bin, "tool")
+        with self.path(".", "", str(self.bin)):
+            self.assertEqual(guard.find_program("tool"), str(real))
+        with self.path(".", ""), self.assertRaises(FileNotFoundError):
+            guard.find_program("tool")
+        self.assertEqual(guard.find_program("./tool"), "./tool")  # written down by the owner
+
+    def test_windows_looks_for_npx_cmd_in_path_only(self) -> None:
+        self.put(self.project, "npx.cmd")
+        real = self.put(self.bin, "npx.CMD")
+        env = {"PATHEXT": ".COM;.EXE;.BAT;.CMD"}
+        with self.path(".", str(self.bin)), mock.patch.dict(os.environ, env):
+            with mock.patch.object(guard.os, "name", "nt"):
+                self.assertEqual(guard.find_program("npx"), str(real))
+                self.assertEqual(guard.find_program("npx.CMD"), str(real))
+        with self.path("."), mock.patch.dict(os.environ, env):
+            with mock.patch.object(guard.os, "name", "nt"), self.assertRaises(FileNotFoundError):
+                guard.find_program("npx")
+
+
 if __name__ == "__main__":
     unittest.main()

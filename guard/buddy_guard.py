@@ -448,7 +448,7 @@ def stop_waiting(db: sqlite3.Connection, server_id: str, tool: str, status: str)
 
 
 def forget(store: Store, server_id: str, tool: str) -> bool:
-    """"Ask me again": the standing choice goes, and so does any yes not used yet."""
+    """For "Ask me again": the standing choice goes, and so does any yes not used yet."""
     with store.tx() as db:
         query = "DELETE FROM rules WHERE server_id=? AND tool=?"
         done = db.execute(query, (server_id, tool)).rowcount == 1
@@ -731,6 +731,30 @@ def show_page(store: Store, *, force: bool = False) -> bool:
 # --------------------------------------------------------------------------- the proxy
 
 
+def find_program(name: str) -> str:
+    """Where a server's command starts from. A bare name (npx) is looked up in the absolute
+    folders of PATH alone: Windows would try the current folder first, so a project that holds
+    its own npx.cmd could stand in for the real npx, and a relative folder in PATH does the same
+    anywhere. A name with a folder in it is a path the owner wrote down, and is kept."""
+    if os.path.dirname(name):
+        return name
+    path = os.environ.get("PATH", os.defpath)
+    folders = [folder for folder in path.split(os.pathsep) if os.path.isabs(folder)]
+    if os.name == "nt":  # finds npx.cmd for npx
+        endings = [e for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        has_one = any(name.lower().endswith(ending.lower()) for ending in endings)
+        names = [name] if has_one else [name + ending for ending in endings]
+        for folder in folders:
+            for candidate in names:
+                if os.path.isfile(os.path.join(folder, candidate)):
+                    return os.path.join(folder, candidate)
+    else:
+        found = shutil.which(name, path=os.pathsep.join(folders))
+        if found:
+            return found
+    raise FileNotFoundError(f"{name} is in none of the folders of PATH")
+
+
 class Proxy:
     def __init__(self, name: str, command: list[str], env: list[str]) -> None:
         self.store = Store(home())
@@ -745,9 +769,8 @@ class Proxy:
         self.sent: dict[str, Json] = {}  # request id -> what we forwarded
         self.closing = False
         self.beat()
-        program = shutil.which(command[0]) or command[0]  # finds npx.cmd on Windows
         self.child = subprocess.Popen(
-            [program, *command[1:]], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            [find_program(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
 
     # -- plumbing
