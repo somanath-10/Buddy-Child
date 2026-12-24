@@ -75,7 +75,15 @@ Please read this part. A lock you misunderstand is worse than none.
   computer or the system keychain, which Buddy Guard does not use yet.
 - **It shows what is sent, not what the tool does with it.** A dishonest tool can lie. Only
   install tools you trust.
-- Reading resources and prompts from a server is not held for approval.
+- **Only actions wait for you.** Listing tools, reading resources and prompts, completing
+  their arguments, setting a server's log level, and asking how a task stands or stopping it
+  are passed on without a question: they are meant to change nothing. A tool server that acts
+  when it is only asked to read is a dishonest one, see above. A tool call made as a task waits
+  for you like any other, and so does more input for a task that is already running.
+- **What a tool server asks your app is up to the app.** A server may ask to use the app's AI
+  model, to ask you a question, or to list your folders. Buddy Guard passes these on, and the
+  app shows its own prompts. A server that uses the app's AI model can act on the answer by
+  itself, and Buddy Guard does not see that. Any other request from a server is refused.
 - It has not had an outside security audit, and it is new: it has been tried with
   real Claude Code, but not yet with the other apps. `undo` is always there.
 
@@ -102,7 +110,14 @@ settings.
 ## For developers
 
 It works with both older session-based MCP versions and the 2026-07-28 revision, over stdio.
-Unknown methods and batches are refused. The rules it follows are those of the wider
+Unknown methods and batches are refused, in both directions: a server may ask the app only
+`ping`, `roots/list`, `sampling/createMessage`, `elicitation/create` and the `tasks/*`
+questions. A `tools/call` with a `task` waits for the owner like any call; its history entry
+says `running` until a task status (`tasks/get`, `tasks/result`, `tasks/cancel`, `tasks/list`
+or `notifications/tasks/status`) says how it ended, and a cancelled task counts as unknown.
+`tasks/update` gives a running task more input, so it waits for the owner too, as the tool
+whose call made the task; it is refused for a task that no call let through by this guard
+made. The other `tasks/*` requests may carry only `taskId` (or `cursor`) and `_meta`. The rules it follows are those of the wider
 [Buddy project](../README.md); the decision is recorded as A35 in the
 [ADR list](../docs/architecture/07-ADR.md). The tests start the real program, a real tool
 server and the real page, and need no packages:
