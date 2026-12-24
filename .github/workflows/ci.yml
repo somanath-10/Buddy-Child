@@ -66,6 +66,7 @@ jobs:
         with:
           name: portable-gate-records
           path: evidence/.run/*.json
+          include-hidden-files: true  # evidence/.run is a hidden folder
           if-no-files-found: warn
           retention-days: 14
       # GitHub-hosted results never stand in for the complete local release gate.
