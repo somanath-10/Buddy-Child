@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../api";
 import type { Question, QuestionReply } from "../api";
-import { ErrorNotice, Heading, Loading, Status, human, stamp, type Screen } from "./common";
+import { ErrorNotice, Heading, Loading, Status, TimeLeft, human, stamp, type Screen } from "./common";
 import { useDeadline, useMutation, useResource } from "./resource";
 
 const QUESTION_TITLES: Record<string, string> = {
@@ -31,26 +31,27 @@ export function QuestionScreen({ api, project, navigate, id }: Screen & { id: st
       if (error instanceof ApiError && ([409, 410].includes(error.status) || error.code === "QUESTION_ANSWER_UNCONFIRMED")) info.refresh();
     }, error => error.code === "QUESTION_ANSWER_UNCONFIRMED");
   }
-  return <div className="screen stack" data-testid="question-review">
-    <Heading eyebrow="Owner question · not approval" title={question ? questionTitle(question) : "Owner question"}
-      summary="A question can resolve intent only within the committed scope. It cannot authorize an external action." />
+  return <div className="screen" data-testid="question-review">
+    <Heading title={question ? questionTitle(question) : "Owner question"}
+      summary="Your answer stays within the goal you committed. It never approves a protected action." />
     <ErrorNotice error={info.error || mutation.error} refresh={info.refresh} />
     {info.loading && !question && <Loading />}
     {notice && <div className="notice" role="status">{notice}</div>}
-    {question && <section className="panel stack">
-      <div className="section-title"><h2>Question review</h2><Status value={expired && question.state === "OPEN" ? "EXPIRED" : question.state} /></div>
-      <dl className="meta-grid"><div><dt>Decision digest</dt><dd><code>{question.decision_digest}</code></dd></div>
-        <div><dt>Question reference</dt><dd><code>{question.question_text_ref}</code></dd></div>
-        <div><dt>Version</dt><dd>{question.version}</dd></div><div><dt>Deadline</dt><dd>{stamp(question.expires_at)}</dd></div></dl>
+    {question && <section className="panel">
+      <div className="section-title"><h2>Your answer</h2><div className="actions">{question.state === "OPEN" && !expired && <TimeLeft expires={question.expires_at} />}<Status value={expired && question.state === "OPEN" ? "EXPIRED" : question.state} /></div></div>
       {question.state === "OPEN" && !expired && <>
         {question.kind === "clarification" ? <p>Reaffirm the exact committed draft. No new instructions can be added here.</p> :
-          <><label htmlFor="question-choice">Your choice</label><select id="question-choice" value={choice} onChange={(event) => setChoice(event.target.value)}>
-            <option value="">Choose a response</option>{question.choice_ids.map((item) => <option key={item} value={item}>{human(item)}</option>)}</select></>}
+          <fieldset className="choices"><legend>Choose one</legend>{question.choice_ids.map((item) => <label key={item}>
+            <input type="radio" name="question-choice" value={item} checked={choice === item} onChange={() => setChoice(item)} />{human(item)}</label>)}</fieldset>}
         <div className="actions"><button className="btn btn-primary" disabled={mutation.busy || (question.kind !== "clarification" && !choice)}
           onClick={() => decide(false)}>Answer question</button><button className="btn" disabled={mutation.busy} onClick={() => decide(true)}>Decline question</button></div>
       </>}
       <div className="actions"><button className="btn" onClick={info.refresh}>Refresh from server</button>
         <button className="btn" onClick={() => navigate({ page: "goal", id: question.goal_id })}>Back to goal</button></div>
+      <h3>Reference</h3>
+      <dl className="facts"><div><dt>Decision digest</dt><dd><code>{question.decision_digest}</code></dd></div>
+        <div><dt>Question reference</dt><dd><code>{question.question_text_ref}</code></dd></div>
+        <div><dt>Version</dt><dd>{question.version}</dd></div><div><dt>Deadline</dt><dd>{stamp(question.expires_at)}</dd></div></dl>
     </section>}
   </div>;
 }

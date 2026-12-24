@@ -15,14 +15,18 @@ CONSOLE = ROOT / "apps/web-console/src"
 def console_polls_per_minute() -> float:
     """Upper bound for one tab: every polling read in the console, as if all were mounted."""
     periods = []
-    for source in CONSOLE.rglob("*.tsx"):
+    for source in CONSOLE.rglob("*.ts*"):
         if ".test." in source.name:
             continue
         text = source.read_text()
         periods += [int(value.replace("_", "")) for value in re.findall(r"poll: ([\d_]+)", text)]
-        periods += [int(value) for value in re.findall(r"setInterval\(.*?, (\d+)\);", text)]
+        if source.suffix == ".tsx":  # the timers in .ts files only move clocks
+            periods += [int(value) for value in re.findall(r"setInterval\(.*?, (\d+)\);", text)]
     assert len(periods) >= 4, periods
-    return sum(60_000 / period for period in periods)
+    # The console also re-reads a bounded number of waiting decisions each minute.
+    checks = re.findall(r"PROMPT_CHECKS = (\d+);", (CONSOLE / "logic.ts").read_text())
+    assert len(checks) == 1, checks
+    return sum(60_000 / period for period in periods) + int(checks[0])
 
 
 def test_default_limits_leave_headroom_for_two_polling_console_tabs():

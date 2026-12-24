@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import type { OwnerApi, Project } from "../api";
-import { viewState } from "../logic";
+import { relativeTime, timeLeft, viewState } from "../logic";
 import { errorText } from "../messages";
 import type { Navigate } from "../navigation";
-import type { Resource } from "./resource";
+import { useNow, type Resource } from "./resource";
 
 export type Screen = { api: OwnerApi; project: Project; navigate: Navigate };
 
@@ -22,6 +22,28 @@ export function stamp(value: string | null | undefined) {
   return Number.isFinite(date.valueOf()) ? date.toLocaleString() : "Unavailable";
 }
 
+// The exact time is always one hover or long press away.
+export function Time({ value }: { value: string | null | undefined }) {
+  const now = useNow();
+  if (!value) return <>–</>;
+  return <time dateTime={value} title={stamp(value)}>{relativeTime(value, now) || stamp(value)}</time>;
+}
+export function TimeLeft({ expires }: { expires: string }) {
+  const { text, urgent } = timeLeft(expires, useNow());
+  return <time className="time-left" data-urgent={urgent} dateTime={expires} title={stamp(expires)}>{text}</time>;
+}
+export function CopyButton({ value, name }: { value: string; name: string }) {
+  const [state, setState] = useState<"" | "Copied" | "Could not copy">("");
+  useEffect(() => {
+    if (!state) return;
+    const id = window.setTimeout(() => setState(""), 2000);
+    return () => window.clearTimeout(id);
+  }, [state]);
+  return <button type="button" className="btn btn-quiet copy" aria-label={"Copy " + name} onClick={() => {
+    navigator.clipboard.writeText(value).then(() => setState("Copied"), () => setState("Could not copy"));
+  }}><span role="status">{state || "Copy"}</span></button>;
+}
+
 export function ErrorNotice({ error, refresh }: { error: unknown; refresh?: () => void }) {
   if (!error) return null;
   return <div className="notice notice-risk" role="alert"><p>{errorText(error)}</p>
@@ -37,8 +59,8 @@ export function Status({ value }: { value: string }) {
       : ["COMPLETED", "SUCCEEDED", "APPROVED", "ANSWERED"].includes(value) ? "ok" : "neutral";
   return <span className={"status status-" + tone} data-state={value}>{human(value)}</span>;
 }
-export function Heading({ eyebrow, title, summary, children }: { eyebrow: string; title: string; summary: string; children?: ReactNode }) {
-  return <header className="screen-head"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{summary}</p></div>{children}</header>;
+export function Heading({ title, summary, children }: { title: string; summary: ReactNode; children?: ReactNode }) {
+  return <header className="screen-head"><div><h1>{title}</h1><p>{summary}</p></div>{children && <div className="actions">{children}</div>}</header>;
 }
 
 // One place decides between loading, unavailable, empty and loaded, so a failed read never claims there is nothing.

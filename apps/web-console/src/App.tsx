@@ -3,9 +3,11 @@ import { ApiError, OwnerApi, type Project } from "./api";
 import { parseRoute, routeHref, type Navigate, type OwnerRoute } from "./navigation";
 import { OwnerScreens } from "./screens";
 import Notifications from "./Notifications";
+import { useAttention } from "./screens/attention";
+import { CopyButton } from "./screens/common";
 
 type Session = { api: OwnerApi; projects: Project[]; cursor: string | null };
-type Glyph = "grid" | "plus" | "goals" | "inbox" | "bell" | "settings" | "log-out" | "arrow" | "lock";
+type Glyph = "grid" | "plus" | "goals" | "inbox" | "bell" | "settings" | "log-out";
 
 const paths: Record<Glyph, ReactNode> = {
   grid: <path d="M3.5 3.5h6.7v6.7H3.5zm10.3 0h6.7v6.7h-6.7zM3.5 13.8h6.7v6.7H3.5zm10.3 0h6.7v6.7h-6.7z" />,
@@ -15,8 +17,6 @@ const paths: Record<Glyph, ReactNode> = {
   bell: <path d="M5.5 10a6.5 6.5 0 0 1 13 0v4l1.5 3H4l1.5-3zM10 20h4" />,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4m0 13.6v2.4m9.2-9.2h-2.4m-13.6 0H2.8m15.7-6.5-1.7 1.7m-9.6 9.6-1.7 1.7m13 0-1.7-1.7m-9.6-9.6L5.5 5.5" /><circle cx="12" cy="12" r="6.8" /></>,
   "log-out": <path d="M10 4H4v16h6m5-12 4 4-4 4m-7-4h11" />,
-  arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
-  lock: <><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2" /></>,
 };
 
 function Icon({ kind }: { kind: Glyph }) {
@@ -33,24 +33,7 @@ function Brand() {
   </span>;
 }
 
-function Circuit() {
-  return <div className="signal-art" aria-hidden="true">
-    <svg viewBox="0 0 540 232" fill="none" className="signal-lines">
-      <defs>
-        <pattern id="signal-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#abd0ff" strokeOpacity=".12" /></pattern>
-      </defs>
-      <path fill="url(#signal-grid)" d="M0 0H540V232H0z" />
-      <path d="M22 70h97l35 47h224l43-54h97M22 163h98l33-46m363 47h-101l-36-47" stroke="#7395bc" strokeOpacity=".55" />
-      <path pathLength="1" className="signal-route" d="M22 70h97l35 47h224l43-54h97" stroke="#91ddff" strokeWidth="2" />
-      <path d="M162 117h54l15-25 21 49 21-56 20 45 12-13h52" stroke="#a5dcff" strokeWidth="1.8" />
-      <g fill="#162747" stroke="#9edfff" strokeWidth="1.7">
-        <circle cx="22" cy="70" r="4" /><circle cx="518" cy="63" r="4" /><circle cx="22" cy="163" r="4" /><circle cx="516" cy="164" r="4" />
-      </g>
-      <path d="M14 14h15m-15 0v15m512-15h-15m15 0v15M14 218h15m-15 0v-15m512 15h-15m15 0v-15" stroke="#90b7e0" />
-    </svg>
-    <div className="signal-labels mono"><span>01 / DRAFT</span><span>02 / DECIDE</span><span>03 / VERIFY</span></div>
-  </div>;
-}
+const TOKEN_COMMAND = "python3 scripts/signal_desk_local.py token";
 
 function SignIn({ onConnected, onIdentityDenied, expired }: {
   onConnected: (session: Session) => void; onIdentityDenied: (api: OwnerApi) => void; expired: boolean;
@@ -92,31 +75,23 @@ function SignIn({ onConnected, onIdentityDenied, expired }: {
   }
 
   return <main className="entry">
-    <div className="entry-console">
-      <div className="entry-intro">
-        <Brand />
-        <div className="entry-story">
-          <p className="eyebrow">THE OWNER CONSOLE</p>
-          <h1>Stay in control.</h1>
-          <p>Draft a goal, answer what blocks it, and see the evidence before Buddy takes a protected action.</p>
-          <Circuit />
-        </div>
-        <p className="entry-foot mono"><span className="status-dot" /> LOCAL FIXTURE <span>/</span> NO LIVE INTEGRATIONS</p>
-      </div>
-      <div className="entry-form">
-        <p className="eyebrow entry-lock"><Icon kind="lock" /> OWNER ACCESS</p>
-        <h2>Sign in to Buddy</h2>
-        <p>Enter a short-lived owner token from your local Buddy setup. It stays in this tab’s memory.</p>
-        <form onSubmit={connect} aria-busy={pending}>
-          <label htmlFor="owner-token">Owner access token</label>
-          <input id="owner-token" ref={input} type="password" autoComplete="off" spellCheck={false} required maxLength={4096}
-            value={token} onChange={event => setToken(event.target.value)} aria-describedby={error ? "signin-error" : "token-hint"} />
-          {error && <p className="notice notice-risk" id="signin-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary entrance-action" disabled={pending || !token.trim()}>
-            {pending ? "Checking token…" : "Sign in"} <Icon kind="arrow" />
-          </button>
-        </form>
-        <p className="entry-hint" id="token-hint">Use an owner access token, not a signing key or service credential.</p>
+    <div className="entry-card">
+      <Brand />
+      <div><h1>Sign in to Buddy</h1>
+        <p>Draft goals, answer what blocks them, and approve each protected action yourself.</p></div>
+      <form onSubmit={connect} aria-busy={pending}>
+        <label htmlFor="owner-token">Owner access token</label>
+        <input id="owner-token" ref={input} type="password" autoComplete="off" spellCheck={false} required maxLength={4096}
+          value={token} onChange={event => setToken(event.target.value)} aria-describedby={error ? "signin-error" : "token-hint"} />
+        {error && <p className="notice notice-risk" id="signin-error" role="alert">{error}</p>}
+        <button type="submit" className="btn btn-primary" disabled={pending || !token.trim()}>
+          {pending ? "Checking token…" : "Sign in"}
+        </button>
+      </form>
+      <div className="entry-help" id="token-hint">
+        <p>To get a short-lived token, run this in the Buddy folder:</p>
+        <p className="command"><code>{TOKEN_COMMAND}</code> <CopyButton value={TOKEN_COMMAND} name="command" /></p>
+        <p>The token stays in this tab’s memory. This is a local fixture with no live integrations.</p>
       </div>
     </div>
   </main>;
@@ -132,7 +107,7 @@ const links: { route: OwnerRoute; label: string; icon: Glyph }[] = [
 ];
 const title: Record<OwnerRoute["page"], string> = {
   desk: "Desk", draft: "Draft", goals: "Goals", goal: "Goal detail", inbox: "Inbox",
-  question: "Owner question", approval: "Protected approval", notifications: "Notifications", settings: "Settings",
+  question: "Question", approval: "Approval", notifications: "Notifications", settings: "Settings",
 };
 
 function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
@@ -145,6 +120,9 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
   const moveFocus = useRef(false);
   const project = projectPage.projects.find(item => item.id === projectId);
   const routeKey = routeHref(route);
+  const attention = useAttention(session.api, project?.id);
+  const waiting = attention.prompts.length;
+  const { recheck } = attention;
   // Choosing an inbox item stays on the inbox screen, so its loaded page and position survive.
   const viewKey = route.page === "inbox" ? "#inbox" : routeKey;
   const navigate: Navigate = next => {
@@ -188,13 +166,18 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
   }, [session.api]);
 
   useEffect(() => {
-    document.title = title[route.page] + " · Buddy Signal Desk";
+    document.title = (waiting ? "(" + waiting + ") " : "") + title[route.page] + " · Buddy Signal Desk";
+  }, [route.page, waiting]);
+  // A decision made on another screen should be gone when the owner comes back to the desk.
+  useEffect(() => { if (route.page === "desk") recheck(); }, [route.page, recheck]);
+
+  useEffect(() => {
     if (moveFocus.current) {
       moveFocus.current = false;
       main.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "instant" });
     }
-  }, [routeKey, route.page, projectId]);
+  }, [routeKey, projectId]);
 
   function follow(event: MouseEvent<HTMLAnchorElement>, next: OwnerRoute) {
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -230,23 +213,23 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
         <a className="brand-link" href="#desk" onClick={event => follow(event, { page: "desk" })} aria-label="Buddy Signal Desk, home"><Brand /></a>
         <button className="signout" type="button" aria-label="Sign out" onClick={onSignOut}><Icon kind="log-out" /><span>Sign out</span></button>
       </div>
-      <p className="rail-label mono">WORKSPACE</p>
       <nav aria-label="Workspace" className="workspace-nav">
         {links.map(({ route: link, label, icon }) => {
           const active = link.page === route.page || (link.page === "goals" && ["goal", "question", "approval"].includes(route.page));
           return <a key={link.page} href={routeHref(link)} aria-current={active ? "page" : undefined} onClick={event => follow(event, link)}>
-            <Icon kind={icon} /><span>{label}</span>{active && <span className="rail-indicator" aria-hidden="true" />}
+            <Icon kind={icon} /><span>{label}</span>
+            {link.page === "desk" && waiting > 0 && <span className="nav-count">{waiting}<span className="sr-only"> waiting for you</span></span>}
           </a>;
         })}
       </nav>
       <div className="rail-footer">
-        <span><span className="status-dot" /> Local fixture</span>
+        <span>Local fixture</span>
         <small>No live integrations</small>
       </div>
     </aside>
     <div className="work-area">
       <header className="work-header">
-        <p className="breadcrumb"><span>Owner workspace</span><span aria-hidden="true">/</span><strong>{title[route.page]}</strong></p>
+        <p className="breadcrumb">{title[route.page]}</p>
         <div className="scope-control">
           <label htmlFor="workspace-project">Project</label>
           <select id="workspace-project" title={project?.name} value={projectId} disabled={!projectPage.projects.length}
@@ -262,14 +245,9 @@ function Shell({ session, onSignOut }: { session: Session; onSignOut: () => void
       <main id="desk-main" tabIndex={-1} ref={main} className="desk-main">
         {more === "error" && <p className="notice notice-risk" role="alert">Could not load more projects. Try again from the project switcher.</p>}
         {project ? <div className="view-transition" data-page={route.page} key={project.id + ":" + viewKey}>
-          {route.page === "desk" && <svg className="desk-circuit" viewBox="0 0 450 220" fill="none" aria-hidden="true">
-            <path className="trace-faint" d="M53 211h96l48-55h107l49-53h95M92 70h109l46-52h90" />
-            <path pathLength="1" className="signal-route" d="M9 160h78l54-56h121l50-53h134" />
-            <circle cx="9" cy="160" r="4" /><circle cx="53" cy="211" r="4" /><circle cx="92" cy="70" r="4" />
-          </svg>}
           {route.page === "notifications"
             ? <Notifications api={session.api} project={project} navigate={navigate} />
-            : <OwnerScreens api={session.api} route={route} project={project} navigate={navigate} />}
+            : <OwnerScreens api={session.api} route={route} project={project} navigate={navigate} attention={attention} />}
         </div> : <section className="panel empty"><h1>No projects assigned</h1><p>This owner does not have access to a Buddy project. No goal or inbox data was loaded.</p></section>}
       </main>
     </div>

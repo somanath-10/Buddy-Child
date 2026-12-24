@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import type { Goal } from "../api";
-import { workflowSettled } from "../logic";
+import { goalGroup, goalSummary, planProgress, workflowSettled } from "../logic";
 import {
-  ConfirmPanel, ErrorNotice, Heading, Listing, Loading, Status, human, stamp, useConfirmFocus, type Screen,
+  ConfirmPanel, CopyButton, ErrorNotice, Heading, Listing, Loading, Status, Time, TimeLeft, human, useConfirmFocus, type Screen,
 } from "./common";
 import { ArtifactPanel, LearningPanel, VerificationPanel } from "./GoalPanels";
 import { questionTitle } from "./Question";
@@ -26,8 +26,8 @@ export function GoalScreen(props: GoalScreenProps) {
   const { api, project, navigate, id } = props;
   const goal = useResource(project.id + id, (signal) => api.goal(project.id, id, signal));
   if (goal.data) return <GoalDetails {...props} goal={goal.data} goalError={goal.error} refreshGoal={goal.refresh} />;
-  return <div className="screen stack">
-    <Heading eyebrow="Run detail" title="Goal details" summary="Open a goal in the selected project.">
+  return <div className="screen">
+    <Heading title="Goal details" summary="Open a goal in the selected project.">
       <button className="btn" onClick={() => navigate({ page: "goals" })}>All goals</button>
     </Heading>
     <ErrorNotice error={goal.error} refresh={goal.refresh} />
@@ -63,64 +63,81 @@ function GoalDetails({ api, project, navigate, id, goal, goalError, refreshGoal 
   const epoch = [stateKey, state, refreshes].join(":");
   const focus = useConfirmFocus(cancel ? "cancel" : undefined);
   function refresh() { setRefreshes((count) => count + 1); refreshGoal(); workflow.refresh(); plan.refresh(); timeline.refresh(); questions.refresh(); actions.refresh(); }
-  return <div className="screen stack">
-    <Heading eyebrow="Run detail" title={goal.target ?? "Goal details"} summary="Follow authorized work, separate owner decisions, verified evidence, and any unresolved effects.">
+  const progress = planProgress(plan.data, timeline.data);
+  const question = questions.data?.items.find((item) => item.state === "OPEN");
+  const action = actions.data?.items.find((item) => item.state === "NEEDS_APPROVAL");
+  const live = goalGroup(state) === "active";
+  const cancellable = version !== undefined && !CLOSED.has(state) && state !== "CANCEL_REQUESTED";
+  return <div className="screen">
+    <Heading title={goal.target ?? "Goal details"} summary={<>{human(goal.intent)} · started <Time value={goal.created_at} /></>}>
       <button className="btn" onClick={() => navigate({ page: "goals" })}>All goals</button>
     </Heading>
     <ErrorNotice error={goalError || workflow.error} refresh={refresh} />
-    <p className="goal-identifier provenance">Goal ID <code>{goal.id}</code></p>
-    <section className="panel status-strip" data-testid="goal-status">
-        <div><p className="eyebrow">Authoritative state</p><Status value={state} />
-          <p>Updated {stamp(workflow.data?.updated_at)} · version {version ?? "–"}</p>
-        </div>
+    <section className="panel hero" data-testid="goal-status" data-group={goalGroup(state)}>
+      <div className="section-title"><Status value={state} />
+        <p className="muted">Updated <Time value={workflow.data?.updated_at} /></p></div>
+      <p className="lead">{goalSummary(state)}</p>
+      {progress && <div className="progress"><progress max={progress.total} value={progress.done} aria-label="Steps finished" />
+        <span>{progress.done} of {progress.total} steps finished</span></div>}
+      <div className="actions">
+        {live && question && <button className="btn btn-primary" onClick={() => navigate({ page: "question", id: question.question_id })}>Answer now</button>}
+        {live && action && <button className="btn btn-primary" onClick={() => navigate({ page: "approval", id: action.action_id })}>Review the action</button>}
         <button className="btn" onClick={refresh}>Refresh from server</button>
-    </section>
-    {Boolean(workflow.error) && workflow.data && <div className="notice notice-risk">Last verified snapshot is shown. Live refresh did not succeed.</div>}
-    {state && <WorkflowWarning state={state} />}
-    {result && <div className="notice" role="status">{result}</div>}
-    {state && version !== undefined && !CLOSED.has(state) && state !== "CANCEL_REQUESTED" && <section className="panel stack">
-      {cancel ? <ConfirmPanel panel={focus.panel} prompt="Request cancellation? Previously verified effects are not rolled back."><div className="actions">
+        {cancellable && !cancel && <button className="btn btn-danger" ref={focus.trigger("cancel")} onClick={() => setCancel(true)}>Cancel goal</button>}
+      </div>
+      {cancellable && cancel && <ConfirmPanel panel={focus.panel} prompt="Request cancellation? Previously verified effects are not rolled back."><div className="actions">
         <button className="btn btn-danger" disabled={mutation.busy} onClick={() => void mutation.run(
           "cancel:" + id + ":" + version, () => api.cancel(project.id, id, version),
           () => { setCancel(false); setResult("Cancellation requested. Waiting for the server to confirm the final state."); refresh(); },
           () => { setCancel(false); refresh(); },
         )}>Confirm cancellation</button><button className="btn" disabled={mutation.busy} onClick={() => setCancel(false)}>Keep running</button>
-      </div></ConfirmPanel> : <div className="actions"><button className="btn" ref={focus.trigger("cancel")} onClick={() => setCancel(true)}>Cancel goal</button></div>}
+      </div></ConfirmPanel>}
       <ErrorNotice error={mutation.error} refresh={refresh} />
-    </section>}
-    <nav className="actions" aria-label="Goal detail sections">{TABS.map((name) => <button key={name} className={"btn" + (name === tab ? " btn-primary" : "")}
+    </section>
+    {Boolean(workflow.error) && workflow.data && <div className="notice notice-risk">Last verified snapshot is shown. Live refresh did not succeed.</div>}
+    <WorkflowWarning state={state} />
+    {result && <div className="notice" role="status">{result}</div>}
+    <nav className="tabs" aria-label="Goal detail sections">{TABS.map((name) => <button type="button" key={name} className="tab"
       aria-pressed={name === tab} onClick={() => setTab(name)}>{name}</button>)}</nav>
-      {tab === "Overview" && <>
-        <section className="panel decision-lane stack"><p className="eyebrow">Owner input before progress</p><h2>Questions</h2>
-          <ErrorNotice error={questions.error} refresh={questions.refresh} />
-          <Listing resource={questions} items={(data) => data.items} empty="No questions recorded for this goal.">
-            {(data) => <ul className="data-list">{data.items.map((question) => <li className="record" key={question.question_id}>
-              <div><strong>{questionTitle(question)}</strong><p>Deadline {stamp(question.expires_at)}</p></div><Status value={question.state} />
-              <button className="btn" onClick={() => navigate({ page: "question", id: question.question_id })}>Open question</button>
-            </li>)}</ul>}</Listing>
-        </section>
-        <section className="panel stack"><h2>Approvals</h2><p>Owner decision and executor outcome are separate.</p>
-          <ErrorNotice error={actions.error} refresh={actions.refresh} />
-          <Listing resource={actions} items={(data) => data.items} empty="No protected action proposed.">
-            {(data) => <ul className="data-list">{data.items.map((action) => <li className="record" key={action.action_id}>
-              <div><strong>Exact-action review</strong><p className="mono">{action.action_hash}</p></div><Status value={action.state} />
-              <button className="btn" onClick={() => navigate({ page: "approval", id: action.action_id })}>Review approval</button>
-            </li>)}</ul>}</Listing>
-        </section>
-        <section className="panel stack"><h2>Plan and task timeline</h2>
+      {tab === "Overview" && <div className="split split-wide">
+        <section className="panel"><h2>Steps</h2>
           <ErrorNotice error={plan.error || timeline.error} refresh={() => { plan.refresh(); timeline.refresh(); }} />
-          <p>Active plan revision {plan.data?.plan_revision ?? "–"}</p>
-          {plan.data?.plan_hash && <code>{plan.data.plan_hash}</code>}
-          <Listing resource={plan} items={(data) => data.items} empty="No validated plan yet.">{(data) => <ul className="data-list">{data.items.map((task) => {
+          <Listing resource={plan} items={(data) => data.items} empty="No validated plan yet.">{(data) => <ol className="steps">{data.items.map((task) => {
             const actual = timeline.data?.plan_revision === data.plan_revision
               ? timeline.data?.items.find((entry) => entry.task_id === task.task_id) : undefined;
-            return <li key={task.task_id} className="record"><div><strong>{human(task.task_id)}</strong>
-              <p>{human(task.task_type)} · {task.required ? "Required" : "Optional"}{actual ? " · " + actual.attempt_count + " attempt(s)" : ""}</p>
-              {task.depends_on.length > 0 && <p>After {task.depends_on.join(", ")}</p>}
-              {actual?.last_attempt_at && <p>Last attempt {stamp(actual.last_attempt_at)}</p>}</div>{actual && <Status value={actual.status} />}</li>;
-          })}</ul>}</Listing>
+            return <li key={task.task_id} data-step={actual?.status ?? "PENDING"}><div><strong>{human(task.task_id)}</strong>
+              <p>{task.required ? "Required" : "Optional"}
+                {actual && actual.attempt_count > 1 ? " · " + actual.attempt_count + " attempts" : ""}
+                {actual?.last_attempt_at ? <> · last run <Time value={actual.last_attempt_at} /></>
+                  : task.depends_on.length > 0 ? " · after " + task.depends_on.map((name) => human(name).toLowerCase()).join(", ") : ""}</p></div>
+              {actual && <Status value={actual.status} />}</li>;
+          })}</ol>}</Listing>
         </section>
-      </>}
+        <div className="screen">
+        <section className="panel"><h2>Questions</h2>
+          <ErrorNotice error={questions.error} refresh={questions.refresh} />
+          <Listing resource={questions} items={(data) => data.items} empty="No questions for this goal.">
+            {(data) => <ul className="rows">{data.items.map((item) => <li className="row" key={item.question_id}>
+              <div><strong>{questionTitle(item)}</strong>{item.state === "OPEN" && <p><TimeLeft expires={item.expires_at} /></p>}</div><Status value={item.state} />
+              <button className="btn" onClick={() => navigate({ page: "question", id: item.question_id })}>Open question</button>
+            </li>)}</ul>}</Listing>
+        </section>
+        <section className="panel"><h2>Approvals</h2>
+          <ErrorNotice error={actions.error} refresh={actions.refresh} />
+          <Listing resource={actions} items={(data) => data.items} empty="No protected action proposed.">
+            {(data) => <ul className="rows">{data.items.map((item) => <li className="row" key={item.action_id}>
+              <div><strong>Protected action</strong><p>Action hash <code title={item.action_hash}>{item.action_hash.slice(0, 12)}…</code></p></div><Status value={item.state} />
+              <button className="btn" onClick={() => navigate({ page: "approval", id: item.action_id })}>Review approval</button>
+            </li>)}</ul>}</Listing>
+        </section>
+        <section className="panel"><h2>Reference</h2><dl className="facts">
+          <div className="goal-identifier"><dt>Goal ID</dt><dd><code>{goal.id}</code> <CopyButton value={goal.id} name="goal ID" /></dd></div>
+          <div><dt>Must be true at the end</dt><dd>{goal.criteria.map(human).join(", ") || "–"}</dd></div>
+          <div><dt>Versions</dt><dd>Plan {plan.data?.plan_revision ?? "–"} · workflow {version ?? "–"}</dd></div>
+          {plan.data?.plan_hash && <div><dt>Plan hash</dt><dd><code>{plan.data.plan_hash}</code></dd></div>}
+        </dl></section>
+        </div>
+      </div>}
       {tab === "Artifacts" && <ArtifactPanel api={api} project={project} goal={id} epoch={epoch} />}
       {tab === "Verification" && <VerificationPanel api={api} project={project} navigate={navigate} goal={id} epoch={epoch} />}
       {tab === "Learning (L0)" && <LearningPanel api={api} project={project} goal={id} epoch={epoch} />}

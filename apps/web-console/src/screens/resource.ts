@@ -100,3 +100,19 @@ export function useDeadline(expires?: string) {
   const deadline = expires ? Date.parse(expires) : NaN;
   return !Number.isFinite(deadline) || deadline <= now;
 }
+
+// One shared clock, so every "5 minutes ago" on the page moves together.
+const clocks = new Set<(now: number) => void>();
+let clock: number | undefined;
+export function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    clocks.add(setNow);
+    clock ??= window.setInterval(() => { const time = Date.now(); for (const tell of clocks) tell(time); }, 10_000);
+    return () => {
+      clocks.delete(setNow);
+      if (!clocks.size) { window.clearInterval(clock); clock = undefined; }
+    };
+  }, []);
+  return now;
+}

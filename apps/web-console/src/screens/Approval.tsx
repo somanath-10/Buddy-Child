@@ -2,15 +2,18 @@ import { useState } from "react";
 import { ApiError } from "../api";
 import type { ActionDecision, ActionPayload, ActionPreview } from "../api";
 import { canRevoke, revokeNotice } from "../logic";
-import { ConfirmPanel, ErrorNotice, Heading, Loading, Status, human, stamp, useConfirmFocus, type Screen } from "./common";
+import { ConfirmPanel, CopyButton, ErrorNotice, Heading, Loading, Status, TimeLeft, human, stamp, useConfirmFocus, type Screen } from "./common";
 import { TargetReleasePanel } from "./TargetRelease";
 import { useDeadline, useMutation, useResource } from "./resource";
 
-const ACTION_TITLE: Record<ActionPayload["operation"], string> = {
-  "fake_publish": "Synthetic publication",
-  "github.publish_branch": "Synthetic Git branch",
-  "github.create_pull_request": "Synthetic pull request",
-};
+// Every action here is a fixture. The title says what is proposed; the exact fields below are what is approved.
+export function actionTitle(payload: ActionPayload): string {
+  switch (payload.operation) {
+    case "fake_publish": return "Publish to " + payload.target_id;
+    case "github.publish_branch": return "Create a branch in " + payload.repository_id;
+    case "github.create_pull_request": return "Open a pull request in " + payload.repository_id;
+  }
+}
 function PayloadFields({ payload }: { payload: ActionPayload }) {
   if (payload.operation === "fake_publish") return <>
     <div><dt>Exact target</dt><dd><code>{payload.target_id}</code></dd></div>
@@ -83,25 +86,25 @@ export function ApprovalScreen({ api, project, navigate, id }: Screen & { id: st
         || error.code === "ACTION_PREVIEW_UNVERIFIED" || error.code === "ACTION_DECISION_UNCONFIRMED")) { setAttempted(preview); refresh(); }
     }, (error) => error.code === "ACTION_DECISION_UNCONFIRMED");
   }
-  return <div className="screen stack" data-testid="action-review">
-    <Heading eyebrow="Protected action · exact authorization" title={preview ? ACTION_TITLE[preview.action.payload.operation] : "Approval review"}
-      summary="Authorize only this immutable action. Approval does not equal execution or verified success." />
+  return <div className="screen" data-testid="action-review">
+    <Heading title={preview ? actionTitle(preview.action.payload) : "Approval review"}
+      summary="You approve exactly what is shown here and nothing else. If it changes, Buddy must ask again." />
     <ErrorNotice error={info.error || mutation.error} refresh={refresh} />
     {info.loading && !preview && <Loading />}
     {notice && <div className="notice" role="status">{notice}</div>}
-    {preview && <section className="panel stack">
-      <div className="section-title"><h2>Exact action preview</h2><Status value={expired && preview.state === "NEEDS_APPROVAL" ? "EXPIRED" : preview.state} /></div>
-      <dl className="meta-grid">
+    {preview && <section className="panel">
+      <div className="section-title"><h2>Exact action</h2><div className="actions">{!expired && preview.state === "NEEDS_APPROVAL" && <TimeLeft expires={preview.expires_at} />}<Status value={expired && preview.state === "NEEDS_APPROVAL" ? "EXPIRED" : preview.state} /></div></div>
+      <dl className="facts facts-exact">
+        <PayloadFields payload={preview.action.payload} />
         <div><dt>Operation</dt><dd><code>{preview.action.payload.operation}</code></dd></div>
-        <div><dt>Action hash</dt><dd><code>{preview.action_hash}</code></dd></div>
+        <div><dt>Action hash</dt><dd><code>{preview.action_hash}</code> <CopyButton value={preview.action_hash} name="action hash" /></dd></div>
         <div><dt>Expires</dt><dd title={preview.expires_at}>{stamp(preview.expires_at)}</dd></div>
         <div><dt>Policy decision</dt><dd>{human(preview.outcome)} · {human(preview.reason)}</dd></div>
         <div><dt>Versions</dt><dd>Plan {preview.action.plan_revision} · policy {preview.policy_version ?? "–"} · action {preview.version}</dd></div>
         <div><dt>Scoped project</dt><dd>{project.name}</dd></div>
-        <PayloadFields payload={preview.action.payload} />
       </dl>
-      <div className="notice notice-risk">Only this synthetic action may proceed. Declining, revoking, or cancelling does not delete an effect already created. A branch and a pull request require separate approval.</div>
-      {!deciding && <div className="actions">{selectable && <>
+      <div className="notice notice-risk">This is a synthetic action in the local fixture. Declining, revoking or cancelling does not delete an effect already created. A branch and a pull request need separate approvals.</div>
+      {!deciding && <div className="actions decision-bar">{selectable && <>
         <button className="btn btn-primary" ref={focus.trigger("approve")} onClick={() => { mutation.clear(); setDeciding("approve"); }}>Approve exact action</button>
         <button className="btn" ref={focus.trigger("decline")} onClick={() => { mutation.clear(); setDeciding("decline"); }}>Decline exact action</button>
       </>}{revocable && <button className="btn btn-danger" ref={focus.trigger("revoke")} onClick={() => { mutation.clear(); setDeciding("revoke"); }}>Revoke approval</button>}
@@ -111,7 +114,8 @@ export function ApprovalScreen({ api, project, navigate, id }: Screen & { id: st
         <div className="actions"><button className="btn btn-primary" disabled={mutation.busy || !(deciding === "revoke" ? revocable : selectable)} onClick={commitDecision}>Confirm decision</button>
           <button className="btn" disabled={mutation.busy} onClick={() => setDeciding(undefined)}>Back to review</button></div></ConfirmPanel>}
     </section>}
-    <section className="panel stack"><h2>Execution receipt</h2>
+    <section className="panel"><h2>Execution receipt</h2>
+      <p className="muted">Your approval allows the action. This shows whether it actually ran.</p>
       <ErrorNotice error={receiptError} refresh={refresh} />
       {receipt.loading && !execution ? <Loading /> : !execution ? preview && <div className="notice notice-risk" data-testid="receipt-unavailable">
         Receipt unavailable. Whether this action ran is not known.{revocable && " You can still revoke the approval, but that does not undo an effect already created."}</div> : <>

@@ -134,3 +134,75 @@ test("a revoke notice says whether the send had already started", () => {
   assert.match(revokeNotice("FAILED"), /no effect, and no new send will start/);
   assert.equal(revokeNotice(undefined), undefined);
 });
+
+const NOW = Date.parse("2026-12-24T12:00:00Z");
+const ago = (ms) => new Date(NOW - ms).toISOString();
+const asked = (id, over = {}) => ({ subject_kind: "owner_question", subject_ref: id, goal_status: "WAITING_OWNER", read_at: null, ...over });
+
+test("relative times and deadlines round down and never hide an unreadable value", async () => {
+  const { relativeTime, timeLeft } = await load("logic");
+  assert.equal(relativeTime(ago(30_000), NOW), "just now");
+  assert.equal(relativeTime(ago(119_000), NOW), "1 minute ago");
+  assert.equal(relativeTime(ago(3 * 3_600_000), NOW), "3 hours ago");
+  assert.equal(relativeTime(ago(20 * 86_400_000), NOW), "");
+  assert.equal(relativeTime("nonsense", NOW), "");
+  assert.deepEqual(timeLeft(ago(-3_599_000), NOW), { text: "59 minutes left", urgent: false });
+  assert.deepEqual(timeLeft(ago(-30_000), NOW), { text: "Less than a minute left", urgent: true });
+  assert.deepEqual(timeLeft(ago(0), NOW), { text: "Time is up", urgent: true });
+  assert.deepEqual(timeLeft("nonsense", NOW), { text: "Deadline unavailable", urgent: true });
+});
+
+test("a decision leaves the desk only when the server's record settles it", async () => {
+  const { openPrompts, promptWaiting } = await load("logic");
+  const items = [asked("a", { read_at: ago(1) }), asked("a"), asked("b", { goal_status: "COMPLETED" }),
+    asked("c", { subject_kind: "action_approval" }), asked("d", { subject_kind: "workflow_outcome" })];
+  assert.deepEqual(openPrompts(items).map((item) => item.subject_ref), ["a", "c"]);
+  const item = asked("a"), later = ago(-60_000);
+  assert.equal(promptWaiting({ item }, NOW), true, "an unread record proves nothing");
+  assert.equal(promptWaiting({ item, question: { state: "OPEN", expires_at: later } }, NOW), true);
+  assert.equal(promptWaiting({ item, question: { state: "ANSWERED", expires_at: later } }, NOW), false);
+  assert.equal(promptWaiting({ item, question: { state: "OPEN", expires_at: ago(1) } }, NOW), false);
+  assert.equal(promptWaiting({ item, action: { state: "NEEDS_APPROVAL", expires_at: later } }, NOW), true);
+  assert.equal(promptWaiting({ item, action: { state: "APPROVED", expires_at: later } }, NOW), false);
+});
+
+test("decision checks stay inside one minute's allowance and reach every decision", async () => {
+  const { PROMPT_CHECKS, promptsToCheck } = await load("logic");
+  const prompts = Array.from({ length: 15 }, (_, index) => asked("p" + index));
+  const at = new Map();
+  let reads = [], perMinute = [];
+  for (let now = 0; now < 240_000; now += 10_000) {
+    const due = promptsToCheck(prompts, (id) => at.get(id), reads, now);
+    for (const item of due) { at.set(item.subject_ref, now); reads.push(now); }
+    perMinute.push(reads.filter((time) => now - time < 60_000).length);
+  }
+  assert.ok(Math.max(...perMinute) <= PROMPT_CHECKS, String(perMinute));
+  assert.equal(at.size, prompts.length);
+});
+
+test("progress counts finished steps of the same plan only", async () => {
+  const { planProgress } = await load("logic");
+  const plan = { plan_revision: 2, items: [{ task_id: "a" }, { task_id: "b" }] };
+  const timeline = { plan_revision: 2, items: [{ task_id: "a", status: "COMPLETED" }, { task_id: "b", status: "RUNNING" }, { task_id: "old", status: "COMPLETED" }] };
+  assert.deepEqual(planProgress(plan, timeline), { done: 1, total: 2 });
+  assert.equal(planProgress(plan, { ...timeline, plan_revision: 1 }), undefined);
+  assert.equal(planProgress(undefined, timeline), undefined);
+});
+
+test("unsettled goals are never grouped as finished and every state has a plain summary", async () => {
+  const { goalGroup, goalSummary } = await load("logic");
+  for (const state of ["UNCERTAIN", "REQUIRES_REVIEW", "PARTIAL"]) assert.equal(goalGroup(state), "check");
+  for (const state of ["COMPLETED", "FAILED", "CANCELLED"]) assert.equal(goalGroup(state), "done");
+  for (const state of ["COMMITTED", "PLANNING", "RUNNING", "WAITING_OWNER", "VERIFYING", "CANCEL_REQUESTED"]) {
+    assert.equal(goalGroup(state), "active");
+    assert.notEqual(goalSummary(state), goalSummary("NOT_A_STATE"));
+  }
+});
+
+test("the tests_pass criterion always stands alone", async () => {
+  const { toggleCriterion } = await load("logic");
+  assert.equal(toggleCriterion("manifest_present", "artifact_hash_verified"), "manifest_present\nartifact_hash_verified");
+  assert.equal(toggleCriterion("manifest_present\nartifact_hash_verified", "tests_pass"), "tests_pass");
+  assert.equal(toggleCriterion("tests_pass", "manifest_present"), "manifest_present");
+  assert.equal(toggleCriterion("manifest_present", "manifest_present"), "");
+});

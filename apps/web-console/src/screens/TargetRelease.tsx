@@ -20,7 +20,7 @@ export function TargetReleasePanel({ api, project, preview }: Pick<Screen, "api"
       () => { setConfirming(false); status.refresh(); },
       (error) => error.code === "TARGET_RELEASE_UNCONFIRMED");
   }
-  return <section className="panel stack" data-testid="target-release"><h2>Stuck target</h2>
+  return <section className="panel" data-testid="target-release"><h2>Stuck target</h2>
     <ErrorNotice error={mutation.error || status.error} refresh={status.refresh} />
     {shown?.state === "UNAVAILABLE" && <p>The target stays reserved. It can be released only after this goal ends.</p>}
     {shown?.state === "WAITING" && <p>The target stays reserved while a late result could still arrive. You can release it after {stamp(shown.available_at)}.</p>}

@@ -163,9 +163,11 @@ automatically replay any mutation. This reduces unnecessary local polling;
 it does not change or distribute the gateway's admission limits.
 
 The gateway's own defaults leave room for that polling. One console tab polls
-at most about 13 reads a minute on any one screen (all polling reads together
-add up to about 41), and a goal page rereads its timeline, questions and actions
-when the workflow state changes, about 60 a minute at worst. The owner limit
+at most about 24 reads a minute on any one screen (all polling reads together
+add up to about 48). On every screen that includes the notification list and at
+most 6 checks of whether a listed decision still waits. A goal page also rereads
+its timeline, questions and actions when the workflow state changes, about 75 a
+minute at worst. The owner limit
 `BUDDY_ACTOR_LIMIT_PER_MINUTE` defaults to 240 so that two busy tabs plus owner
 actions fit; the per-source limit `BUDDY_REQUEST_LIMIT_PER_MINUTE` defaults to
 320 so one owner's machine is not capped first. Without

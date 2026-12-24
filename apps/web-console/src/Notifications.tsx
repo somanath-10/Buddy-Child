@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { ApiError, type OwnerApi } from "./api";
 import { FEED_LIMIT, appendOlder, mergeLatest } from "./logic";
 import { routeHref, type Navigate, type OwnerRoute } from "./navigation";
+import { Time } from "./screens/common";
 
 type NotificationPage = Awaited<ReturnType<OwnerApi["notifications"]>>;
 type Item = NotificationPage["items"][number];
@@ -57,19 +58,19 @@ function NotificationRow({ item, busy, onRead, navigate }: {
     event.preventDefault();
     navigate(route);
   }
-  return <li className="record notification-record" data-priority={item.priority} data-open={!item.read_at}>
+  return <li className="row notification-record" data-priority={item.priority} data-open={!item.read_at}>
     <div>
       <div className="status-strip">
         <span className="status" data-tone={item.priority === "P0" ? "warning" : undefined}>
           {priority[item.priority] ?? "Notification"}
         </span>
-        <time className="action-time" dateTime={item.created_at}>{date(item.created_at)}</time>
+        <span className="muted"><Time value={item.created_at} /></span>
       </div>
       <h3>{templateLabels[item.template_id] ?? (priority[item.priority] || "Notification")}</h3>
       {item.goal_status && <p className="muted">Goal state: {formatStatus(item.goal_status)}.</p>}
-      <dl className="meta-grid">
+      <details><summary>Delivery</summary><dl className="facts">
         {item.deliveries.map(entry => <Delivery key={entry.channel} delivery={entry} />)}
-      </dl>
+      </dl></details>
     </div>
     <div className="actions">
       {route && <a className="btn" href={routeHref(route)} onClick={inspect}>
@@ -87,13 +88,13 @@ function NotificationRow({ item, busy, onRead, navigate }: {
 
 function Delivery({ delivery }: { delivery: Item["deliveries"][number] }) {
   const failed = delivery.state === "FAILED" && delivery.channel !== "in_app";
-  return <>
+  return <div>
     <dt>{channelLabels[delivery.channel] ?? "Notification channel"}</dt>
     <dd>{stateLabels[delivery.state] ?? "Status unavailable"}
       {failed ? " · Still available in app" : ""}
       {delivery.updated_at && <> · <time dateTime={delivery.updated_at}>{date(delivery.updated_at)}</time></>}
     </dd>
-  </>;
+  </div>;
 }
 
 function clearScope(error: unknown) {
@@ -209,15 +210,15 @@ export default function Notifications({ api, project, navigate }: {
   }
 
   const rows = feed?.items ?? [];
+  const unread = rows.filter(item => !item.read_at).length;
   return <section className="screen" aria-labelledby="notifications-title">
-    <header className="screen-head">
-      <p className="eyebrow">Project communications</p>
+    <header className="screen-head"><div>
       <h1 id="notifications-title">Notifications</h1>
-      <p>Delivery records for {project.name}. Opening or marking a notification read never answers a question or approves an action.</p>
-    </header>
+      <p>{unread > 0 && unread + " unread shown. "}Marking one as read never answers a question or approves an action.</p>
+    </div></header>
     <div className="activity-pager">
       <div>
-        {fetchedAt && <p className="muted">Last checked <time dateTime={fetchedAt}>{date(fetchedAt)}</time></p>}
+        {fetchedAt && <p className="muted">Checked <Time value={fetchedAt} /></p>}
         {problem && <p className="notice notice-risk" role="alert">{problem}</p>}
       </div>
       <button type="button" className="btn" onClick={() => void refresh(true)} disabled={pending || reading !== null}>
@@ -226,11 +227,11 @@ export default function Notifications({ api, project, navigate }: {
     </div>
     {!feed && !problem ? <div className="panel empty" aria-busy="true" role="status"><p>Loading notifications from the server…</p></div>
       : feed && !rows.length ? <div className="panel empty"><h2>No notifications yet</h2><p>Owner decisions, workflow outcomes, and progress updates appear here when recorded.</p></div>
-      : rows.length > 0 ? <ul className="data-list" aria-label="Notifications by priority">
+      : rows.length > 0 ? <ul className="rows panel" aria-label="Notifications by priority">
         {rows.map(item => <NotificationRow key={item.notification_id} item={item}
           busy={reading === item.notification_id} onRead={confirmed => void read(item.notification_id, confirmed)} navigate={navigate} />)}
       </ul> : null}
-    {cursor && full && <p className="provenance">Showing the first {FEED_LIMIT} notifications. Older entries are not listed here.</p>}
+    {cursor && full && <p className="muted">Showing the first {FEED_LIMIT} notifications. Older entries are not listed here.</p>}
     {cursor && !full && <button type="button" className="btn" onClick={() => void loadMore()} disabled={paging}>
       {paging ? "Loading older notifications…" : "Load older notifications"}
     </button>}
