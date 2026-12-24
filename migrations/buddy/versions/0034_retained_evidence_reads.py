@@ -11,6 +11,10 @@ still becomes unreadable at `retain_until`, as before.
 on `artifacts.holds`, and the gateway policy on `artifacts.artifacts` does not recurse
 through the gateway policy on `artifacts.links`. It answers one boolean for one exact
 artifact, actor and project, never a row.
+
+Because a hold now keeps an artifact readable, the `guard_hold` trigger refuses a new hold on
+an artifact whose deadline has passed unless a hold or link already keeps it, so a hold
+cannot revive an expired artifact.
 """
 
 from alembic import op
@@ -45,12 +49,37 @@ def upgrade() -> None:
                 OR artifacts.retained_evidence(id,actor_id,project_id)
             )
         );
+
+        -- A hold now keeps an artifact readable, so it must not revive one that has
+        -- already expired unkept. A hold is accepted before the deadline, or later only
+        -- on an artifact that a hold or link already keeps.
+        CREATE FUNCTION artifacts.guard_hold() RETURNS trigger LANGUAGE plpgsql
+        SECURITY DEFINER SET search_path = pg_catalog AS $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT FROM artifacts.artifacts a
+                 WHERE a.id=NEW.artifact_id AND a.actor_id=NEW.actor_id
+                   AND a.project_id=NEW.project_id AND a.state='ready'
+                   AND (a.retain_until>statement_timestamp()
+                        OR artifacts.retained_evidence(a.id,a.actor_id,a.project_id))
+            ) THEN
+                RAISE check_violation USING MESSAGE='expired artifact cannot be held';
+            END IF;
+            RETURN NEW;
+        END $$;
+        ALTER FUNCTION artifacts.guard_hold() OWNER TO buddy_artifacts_owner;
+        REVOKE ALL ON FUNCTION artifacts.guard_hold() FROM PUBLIC;
+        CREATE TRIGGER guard_hold BEFORE INSERT ON artifacts.holds
+            FOR EACH ROW EXECUTE FUNCTION artifacts.guard_hold();
     """)
 
 
 def downgrade() -> None:
-    # Restores the 0008 policy and drops only the new function; no records are touched.
+    # Drops the hold guard, restores the 0008 policy and drops the new function.
+    # No records are touched.
     op.execute("""
+        DROP TRIGGER guard_hold ON artifacts.holds;
+        DROP FUNCTION artifacts.guard_hold();
         ALTER POLICY readable_artifacts ON artifacts.artifacts
             USING (state='ready' AND retain_until>statement_timestamp());
         DROP FUNCTION artifacts.retained_evidence(uuid,uuid,uuid);

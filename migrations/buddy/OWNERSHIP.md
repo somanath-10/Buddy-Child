@@ -198,7 +198,7 @@ from another active owner by RLS alone.
 | `plans.context_bindings` / Plans | `buddy_plans_owner` | Worker reads and inserts the exact context digest and bounded fact-version references, not content. Composite FKs bind the enrolled requirement, goal/actor/project and plan revision/hash. Only current, unexpired same-owner/project references are admissible at insert. |
 | `artifacts.artifacts` / Artifact service | `buddy_artifacts_owner` | Worker reads metadata and inserts staged intent under an actor/project membership FK. The only update grant covers state, attested mode/key reference and deletion timestamp. SQL stamps transitions and enforces the digest + artifact UUID object key, pinned backend, 15-minute staging lease and retention deadline. Gateway reads ready metadata only: unexpired, or still held or linked (0034). |
 | `artifacts.links` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts immutable GOAL, TASK, ATTEMPT, OUTCOME and ACTION references. Each FK chain includes the same artifact/digest/scope, goal, producing attempt and verified Tasks result. Only one artifact per attempt and role, and one per action. Gateway reads scoped metadata only. |
-| `artifacts.holds` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts irreversible audit or verification holds against the same ready artifact and membership. No runtime release or deletion. |
+| `artifacts.holds` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts irreversible audit or verification holds against the same ready artifact and membership. No runtime release or deletion. Since 0034 a new hold needs an unexpired artifact, or one a hold or link already keeps. |
 | `artifacts.catalog_entries` / Artifact service | `buddy_artifacts_owner` | Worker reads/inserts immutable package or tool coordinates after the trusted catalog broker checks bytes and digest. FK to artifact, scope and SHA. Gateway reads scoped provenance. A catalog record alone is not an evidence hold. |
 | `inbox.inbound_events` / Inbox; `audit.audit_events` / Audit | `buddy_inbox_owner`; `buddy_audit_owner` | Existing grants unchanged. Adds only attachment-free local issue polling with project-bound source identity; no direct public issue delivery. The typed append port adds classified memory, artifact and denied-source-write events, not content. |
 
@@ -399,6 +399,7 @@ claims and their leases.
 |---|---|---|
 | `artifacts.retained_evidence(artifact, actor, project)` | Artifact service / `buddy_artifacts_owner` | SECURITY DEFINER, `search_path=pg_catalog`, no PUBLIC EXECUTE. EXECUTE for the gateway and the workflow worker only. Returns one boolean: whether that exact artifact, actor and project has a hold or an evidence link. It returns no row, and gives no role a grant on `artifacts.holds`. |
 | `artifacts.artifacts` policy `readable_artifacts` | Artifact service / `buddy_artifacts_owner` | The gateway's restrictive read policy now shows a ready artifact before `retain_until`, or after it while `retained_evidence` is true. Grants unchanged. The service query applies the same rule to the worker. |
+| `artifacts.guard_hold()` trigger on `artifacts.holds` | Artifact service / `buddy_artifacts_owner` | SECURITY DEFINER, `search_path=pg_catalog`, no EXECUTE grant. Refuses a new hold once `retain_until` has passed unless a hold or link already keeps the artifact, so a late hold cannot make an expired artifact readable again. |
 
 The owner chose to keep held or linked evidence readable for as long as it is kept (E-M7,
 option A), instead of a fixed 30-day readable life. Holds and links have no runtime release,
@@ -406,5 +407,5 @@ so such evidence stays readable until a later, reviewed release exists. An artif
 hold and no link, such as an unheld catalog record, still becomes unreadable at
 `retain_until` and remains eligible for the manual cleanup. Cleanup of facts and artifacts
 stays manual until production retention windows are set. **Rollback:** restore the previous
-binaries; the downgrade restores the 0008 policy and drops only the function. No records are
-touched.
+binaries; the downgrade drops the hold trigger and its function, restores the 0008 policy and
+drops `retained_evidence`. No records are touched.

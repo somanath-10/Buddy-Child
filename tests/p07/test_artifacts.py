@@ -282,6 +282,18 @@ def test_kept_artifacts_stay_readable_after_30_days_and_unkept_ones_expire(
             for read in (service.metadata, service.download):
                 with pytest.raises(ArtifactDenied):
                     await read(owner, unheld)
+            # A late hold cannot revive an expired, unkept artifact; a kept one may gain one.
+            with pytest.raises(ArtifactDenied):
+                await service.hold(owner, unheld, "audit")
+            await service.hold(owner, held, "verification")
+            # The database itself refuses a direct late hold from the worker role.
+            with connect(db.worker) as conn, pytest.raises(psycopg.errors.CheckViolation):
+                conn.execute(
+                    "INSERT INTO artifacts.holds (artifact_id,project_id,actor_id,reason)"
+                    " SELECT id,project_id,actor_id,'audit' FROM artifacts.artifacts"
+                    " WHERE id=%s",
+                    (unheld,),
+                )
             # Kept artifacts are still excluded from cleanup; the unkept one goes.
             assert await service.cleanup(owner) == 1
             assert (await service.metadata(owner, held)).artifact_id == held
