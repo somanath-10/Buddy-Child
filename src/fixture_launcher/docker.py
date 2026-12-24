@@ -15,10 +15,10 @@ from typing import Self
 from common.runtime_fixture import OUTPUT_MAX_BYTES, RunTaskSpec, SandboxError, SandboxReport
 from common.strict_json import decode_json
 
-_BASE = "python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2"
+_BASE = "python:3.12.16-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc"
 _CONTEXT = Path(__file__).resolve().parents[2] / "infrastructure" / "sandbox-images"
 _FILES = ("Dockerfile", "fixture-readme.txt", "calc.py", "checks.py", "fixture.py", "solved.py")
-_SOURCE = "64d528addb0bcf4de03bbe19d7f6da48b932413c3e53c1a6749beb6b07754919"
+_SOURCE = "1e528358f1281474fb622295b1590773f9843635206ae2e30533944487d3e36e"
 _PROFILE = "org.buddy.p06.calc"
 _HASH = re.compile("[a-f0-9]{64}")
 SANDBOX_SLOTS = 4

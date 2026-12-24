@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from conftest import POSTGRES_IMAGE, ROOT, TEMPORAL_IMAGE
+from conftest import ROOT
 
 _LOCKS = {
     "python": "uv.lock",
@@ -73,20 +73,34 @@ def _reviewed(row, label):
     )
 
 
-def _supporting_pins(compose):
+def _pinned_base(dockerfile):
+    bases = re.findall(r"(?m)^FROM (\S+)", dockerfile)
+    assert len(bases) == 1 and re.search(r"@sha256:[0-9a-f]{64}$", bases[0])
+    return bases[0]
+
+
+def _supporting_pins(compose, dockerfiles):
+    """The pinned official image behind each supporting service, as Compose really builds it."""
     sections = re.split(r"(?m)^  ([a-z][a-z-]+):[ \t]*$", compose)
     blocks = dict(zip(sections[1::2], sections[2::2], strict=True))
 
-    def extract(service):
-        line = re.search(r"(?m)^    image: (\S+)[ \t]*$", blocks[service])
-        assert line is not None
-        pinned_ref = line[1]
-        assert re.search(r"@sha256:[0-9a-f]{64}$", pinned_ref)
-        return pinned_ref
+    def built(service):
+        image = re.search(
+            r"(?m)^    image: \$\{COMPOSE_PROJECT_NAME:-buddy-p00\}-(\S+)$", blocks[service]
+        )
+        context = re.search(r"(?m)^    build:\n      context: \.\./(\S+)$", blocks[service])
+        assert image and context and image[1] == context[1], f"{service}: not built from its files"
+        return context[1]
 
-    database = extract("db")
-    assert database == extract("child-db"), "separate databases must both be scanned"
-    return {"database": database, "temporal": extract("temporal")}
+    assert built("db") == built("child-db") == "database", "separate databases must both be scanned"
+    assert built("temporal") == "temporal"
+    return {family: _pinned_base(dockerfiles[family]) for family in _SUPPORT}
+
+
+def _dockerfiles():
+    return {
+        family: (ROOT / "infrastructure" / family / "Dockerfile").read_text() for family in _SUPPORT
+    }
 
 
 @pytest.mark.gate("P13-T01")
@@ -94,17 +108,23 @@ def _supporting_pins(compose):
 def test_distinct_install_pins_bind_to_named_services():
     database = "postgres:sample@sha256:" + "a" * 64
     temporal = "temporal:sample@sha256:" + "b" * 64
-    compose = (
-        f"services:\n  db:\n    image: {database}\n  temporal:\n    image: {temporal}\n"
-        f"  child-db:\n    image: {database}\nvolumes:\n  test:\n"
-    )
-    assert _supporting_pins(compose) == {"database": database, "temporal": temporal}
-    with pytest.raises(AssertionError, match="both be scanned"):
-        _supporting_pins(
-            compose.replace(
-                f"child-db:\n    image: {database}", f"child-db:\n    image: {temporal}"
-            )
+    files = {"database": f"FROM {database}\n", "temporal": f"FROM {temporal}\n"}
+
+    def service(name, family):
+        return (
+            f"  {name}:\n    image: ${{COMPOSE_PROJECT_NAME:-buddy-p00}}-{family}\n"
+            f"    build:\n      context: ../{family}\n"
         )
+
+    head = "services:\n" + service("db", "database") + service("temporal", "temporal")
+    compose = head + service("child-db", "database") + "volumes:\n  test:\n"
+    assert _supporting_pins(compose, files) == {"database": database, "temporal": temporal}
+    with pytest.raises(AssertionError, match="both be scanned"):
+        _supporting_pins(head + service("child-db", "temporal"), files)
+    with pytest.raises(AssertionError, match="not built from its files"):
+        _supporting_pins(head + "  child-db:\n    image: postgres:16\n", files)
+    with pytest.raises(AssertionError):
+        _supporting_pins(compose, {**files, "database": "FROM postgres:16\n"})
 
 
 @pytest.mark.gate("P13-T01")
@@ -115,7 +135,7 @@ def test_release_bound_to_fresh_complete_dependency_and_image_scan(record_proper
     inventory_path = os.environ.get("BUDDY_P13_SBOM_DIR")
     if not report_path or not inventory_path:
         pytest.fail(
-            "P13 requires a fresh scan of all four prepared images; see P13-Local-Release.md",
+            "P13 requires a fresh scan of all six prepared images; see P13-Local-Release.md",
             pytrace=False,
         )
     report, report_raw = _load(Path(report_path))
@@ -168,11 +188,13 @@ def test_release_bound_to_fresh_complete_dependency_and_image_scan(record_proper
     assert set(report["runtime"]) == set(_RUNTIME)
     runtime = {}
     platforms = set()
-    for target in _RUNTIME:
+    supporting = report["supporting_images"]
+    assert set(supporting) == set(_SUPPORT)
+    for target in (*_RUNTIME, *_SUPPORT):
         path = sbom_dir / f"{target}.cdx.json"
         sbom, sbom_raw = _load(path)
         props = {x["name"]: x["value"] for x in sbom["metadata"]["properties"]}
-        row = report["runtime"][target]
+        row = {**report["runtime"], **supporting}[target]
         assert row["sbom_sha256"] == _sha(sbom_raw), f"{target}: runtime inventory changed"
         assert row["oci_descriptor_digest"] == props["buddy:oci-descriptor-digest"]
         assert row["local_image_id"] == props["buddy:local-image-id"]
@@ -185,8 +207,13 @@ def test_release_bound_to_fresh_complete_dependency_and_image_scan(record_proper
             item["name"].lower() not in {"buddy-foundation", "buddy_foundation"}
             for item in sbom["components"]
         )
-        assert row["matched_components"] == public_count > 0, target
-        _reviewed(row, f"{target} runtime image")
+        # Supporting images also hold Go programs, which only the scanner lists.
+        matched = row["matched_components"]
+        assert type(matched) is int and public_count > 0, target
+        assert matched == public_count or (target in _SUPPORT and matched > public_count), target
+        _reviewed(row, f"{target} image")
+        if target in _SUPPORT:
+            continue
         runtime[target] = {
             "sbom_sha256": row["sbom_sha256"],
             "local_id": row["local_image_id"],
@@ -194,18 +221,20 @@ def test_release_bound_to_fresh_complete_dependency_and_image_scan(record_proper
         }
 
     compose = (ROOT / "infrastructure/compose/compose.yml").read_text()
-    assert set(report["supporting_images"]) == set(_SUPPORT)
-    pins = _supporting_pins(compose)
-    assert pins == {"database": POSTGRES_IMAGE, "temporal": TEMPORAL_IMAGE}, (
-        "all standalone and Compose integration fixtures must use the scanned support pins"
-    )
-    assert len(platforms) == 1
+    pins = _supporting_pins(compose, _dockerfiles())
     for service in _SUPPORT:
-        row = report["supporting_images"][service]
-        assert row["pinned_ref"] == pins[service], f"{service}: supporting image scan was swapped"
-        assert row["platform"] in platforms
-        assert type(row["matched_components"]) is int and row["matched_components"] > 0
-        _reviewed(row, f"{service} supporting image")
+        # The inventory joins the FROM lines of the image it was made from.
+        assert supporting[service]["pinned_base"] == pins[service], (
+            f"{service}: supporting image scan was swapped"
+        )
+    if frozen:
+        claimed = {**candidate["runtime"], **candidate["supporting"]}
+        for target, claim in claimed.items():
+            row = {**report["runtime"], **supporting}[target]
+            assert row["local_image_id"] == claim["local_id"], (
+                f"{target}: another image was scanned"
+            )
+    assert len(platforms) == 1
     assert report.get("status") == "PASS", "security review not complete"
 
     record_property("locked_dependency_sets_scanned", len(_LOCKS))
@@ -233,7 +262,6 @@ def test_version_two_scan_requires_exact_sources_and_all_four_images(tmp_path, m
         "counts": {level: 0 for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")},
     }
     candidate = tmp_path / "candidate.json"
-    candidate.write_text(json.dumps({"release_source_sha256": source}))
     compose = (ROOT / "infrastructure/compose/compose.yml").read_bytes()
     report = {
         "schema_version": 2,
@@ -266,23 +294,17 @@ def test_version_two_scan_requires_exact_sources_and_all_four_images(tmp_path, m
             for raw in [(ROOT / path).read_bytes()]
         },
         "runtime": {},
-        "supporting_images": {
-            service: {
-                **reviewed,
-                "pinned_ref": pin,
-                "matched_components": 1,
-                "platform": "linux/arm64",
-            }
-            for service, pin in _supporting_pins(compose.decode()).items()
-        },
+        "supporting_images": {},
     }
-    for family in _RUNTIME:
+    bases = _supporting_pins(compose.decode(), _dockerfiles())
+    claims = {}
+    for family in (*_RUNTIME, *_SUPPORT):
         digest = "sha256:" + _sha(family.encode())
         pins = {
             "local_image_id": digest,
             "oci_descriptor_digest": digest,
             "platform": "linux/arm64",
-            "pinned_base": "synthetic:base@" + digest,
+            "pinned_base": bases.get(family, "synthetic:base@" + digest),
         }
         raw = json.dumps(
             {
@@ -296,13 +318,23 @@ def test_version_two_scan_requires_exact_sources_and_all_four_images(tmp_path, m
             }
         ).encode()
         (tmp_path / f"{family}.cdx.json").write_bytes(raw)
-        report["runtime"][family] = {
+        claims[family] = {"local_id": digest}
+        report["runtime" if family in _RUNTIME else "supporting_images"][family] = {
             **reviewed,
             **pins,
             "sbom_sha256": _sha(raw),
             "os_inventory_matches_scanned_image": True,
             "matched_components": 1,
         }
+    candidate.write_text(
+        json.dumps(
+            {
+                "release_source_sha256": source,
+                "runtime": {family: claims[family] for family in _RUNTIME},
+                "supporting": {family: claims[family] for family in _SUPPORT},
+            }
+        )
+    )
     monkeypatch.setenv("BUDDY_P13_CANDIDATE_JSON", str(candidate))
     monkeypatch.setenv("BUDDY_P13_SBOM_DIR", str(tmp_path))
     path = tmp_path / "synthetic-security-report.json"
@@ -317,7 +349,7 @@ def test_version_two_scan_requires_exact_sources_and_all_four_images(tmp_path, m
     sandbox = report["runtime"]["sandbox"]
     sandbox["counts"] = {**sandbox["counts"], "UNRECOGNIZED": 1}
     path.write_text(json.dumps(report))
-    with pytest.raises(AssertionError, match="sandbox runtime image"):
+    with pytest.raises(AssertionError, match="sandbox image"):
         test_release_bound_to_fresh_complete_dependency_and_image_scan(observed.__setitem__)
     sandbox["counts"].pop("UNRECOGNIZED")
     sandbox["counts"]["HIGH"] = 1
@@ -325,6 +357,16 @@ def test_version_two_scan_requires_exact_sources_and_all_four_images(tmp_path, m
     with pytest.raises(AssertionError, match="unresolved HIGH=1"):
         test_release_bound_to_fresh_complete_dependency_and_image_scan(observed.__setitem__)
     sandbox["counts"]["HIGH"] = 0
+    database = report["supporting_images"]["database"]
+    for change, message in (
+        ({"counts": {**reviewed["counts"], "CRITICAL": 1}}, "database image: unresolved"),
+        ({"pinned_base": "postgres:other@sha256:" + "0" * 64}, "AssertionError|assert"),
+        ({"matched_components": 0}, "database"),
+    ):
+        swapped = {**report["supporting_images"], "database": {**database, **change}}
+        path.write_text(json.dumps({**report, "supporting_images": swapped}))
+        with pytest.raises(AssertionError, match=message):
+            test_release_bound_to_fresh_complete_dependency_and_image_scan(observed.__setitem__)
     report["runtime"]["sandbox"]["sbom_sha256"] = "d" * 64
     path.write_text(json.dumps(report))
     with pytest.raises(AssertionError, match="sandbox: runtime inventory changed"):

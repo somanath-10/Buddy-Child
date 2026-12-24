@@ -10,7 +10,12 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from run_gates import RELEASE_FAMILIES, require_local_engine, source_sha256
+from run_gates import (
+    RELEASE_FAMILIES,
+    SUPPORT_FAMILIES,
+    require_local_engine,
+    source_sha256,
+)
 
 from fixture_launcher import DockerSandbox, SandboxError
 
@@ -20,8 +25,13 @@ _FAMILY = {
     "learner": "infrastructure/compose/Dockerfile.learner",
     "edge": "infrastructure/proxy/Dockerfile",
     "sandbox": "infrastructure/sandbox-images/Dockerfile",
+    "database": "infrastructure/database/Dockerfile",
+    "temporal": "infrastructure/temporal/Dockerfile",
 }
-_SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._~+@:-]{0,150}")
+# The database entrypoint prepares its data directory as root, then drops to postgres.
+_USER = {"database": "", "temporal": "temporal"}
+# apk names a group of packages with a leading dot, and the scanner lists it too.
+_SAFE = re.compile(r"\.?[A-Za-z0-9][A-Za-z0-9._~+@:-]{0,150}")
 _ROOT = Path(__file__).resolve().parents[1]
 _OS_PACKAGES = """
 if [ -x /usr/bin/dpkg-query ]; then
@@ -31,6 +41,14 @@ elif [ -r /lib/apk/db/installed ]; then
 else
   exit 89
 fi
+"""
+# The sandbox has no shell, so its own Python reads the same package database.
+_SANDBOX_PACKAGES = """name = None
+for line in open('/lib/apk/db/installed', encoding='utf-8'):
+    if line.startswith('P:'):
+        name = line[2:].strip()
+    elif line.startswith('V:'):
+        print(name, line[2:].strip(), sep='\\t')
 """
 _PY_PACKAGES = """from importlib.metadata import distributions
 for d in distributions():
@@ -126,10 +144,15 @@ def inventory(family: str, identifier: str) -> dict[str, Any]:
         or image.get("Architecture") not in ("arm64", "amd64")
         or not layers
         or not all(_ID.fullmatch(layer) for layer in layers)
-        or image["Config"]["User"] != "65532:65532"
+        or image["Config"].get("User", "") != _USER.get(family, "65532:65532")
     ):
         raise ValueError("unexpected built image metadata")
-    components = _packages(_inside(identifier, "/bin/sh", "-ec", _OS_PACKAGES), "operating-system")
+    listing = (
+        _inside(identifier, "/usr/local/bin/python", "-I", "-S", "-c", _SANDBOX_PACKAGES)
+        if family == "sandbox"
+        else _inside(identifier, "/bin/sh", "-ec", _OS_PACKAGES)
+    )
+    components = _packages(listing, "operating-system")
     if family in ("foundation", "learner"):
         components += _packages(
             _inside(identifier, "/app/.venv/bin/python", "-I", "-c", _PY_PACKAGES), "library"
@@ -188,14 +211,24 @@ def prepare(directory: Path) -> None:
     tagged = []
     claims = {}
     try:
-        for family in RELEASE_FAMILIES:
+        for family in (*RELEASE_FAMILIES, *SUPPORT_FAMILIES):
             tag = f"{prefix}-{family}:local"
             if family == "sandbox":
                 identifier = "sha256:" + asyncio.run(DockerSandbox.build()).image_digest
                 _docker(["image", "tag", identifier, tag])
             else:
+                context = str(Path(_FAMILY[family]).parent) if family in SUPPORT_FAMILIES else "."
                 result = subprocess.run(
-                    ["docker", "build", "--pull=false", "--file", _FAMILY[family], "-t", tag, "."],
+                    [
+                        "docker",
+                        "build",
+                        "--pull=false",
+                        "--file",
+                        _FAMILY[family],
+                        "-t",
+                        tag,
+                        context,
+                    ],
                     cwd=_ROOT,
                     check=False,
                     timeout=900,
@@ -210,7 +243,12 @@ def prepare(directory: Path) -> None:
             raise ValueError("release inputs changed during preparation")
         (directory / "candidate.json").write_text(
             json.dumps(
-                {"release_source_sha256": source, "runtime": claims, "local_tag_prefix": prefix},
+                {
+                    "release_source_sha256": source,
+                    "runtime": {name: claims[name] for name in RELEASE_FAMILIES},
+                    "supporting": {name: claims[name] for name in SUPPORT_FAMILIES},
+                    "local_tag_prefix": prefix,
+                },
                 indent=2,
                 sort_keys=True,
             )
@@ -226,7 +264,7 @@ def prepare(directory: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("family", choices=(*RELEASE_FAMILIES, "prepare"))
+    parser.add_argument("family", choices=(*RELEASE_FAMILIES, *SUPPORT_FAMILIES, "prepare"))
     parser.add_argument("local_digest", metavar="IMAGE_ID_OR_NEW_OUTPUT_DIR")
     args = parser.parse_args()
     try:

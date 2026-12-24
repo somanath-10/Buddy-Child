@@ -360,7 +360,7 @@ def test_release_prep_inputs_copy_exact_report_and_refuse_changed_or_reused_bund
     sboms = tmp_path / "inventories"
     sboms.mkdir()
     claims = {}
-    for family in module.RELEASE_FAMILIES:
+    for family in (*module.RELEASE_FAMILIES, *module.SUPPORT_FAMILIES):
         payload = family.encode()
         (sboms / f"{family}.cdx.json").write_bytes(payload)
         claims[family] = {
@@ -370,7 +370,13 @@ def test_release_prep_inputs_copy_exact_report_and_refuse_changed_or_reused_bund
         }
     source = "a" * 64
     (tmp_path / "candidate.json").write_text(
-        json.dumps({"release_source_sha256": source, "runtime": claims})
+        json.dumps(
+            {
+                "release_source_sha256": source,
+                "runtime": {name: claims[name] for name in module.RELEASE_FAMILIES},
+                "supporting": {name: claims[name] for name in module.SUPPORT_FAMILIES},
+            }
+        )
     )
     scan = tmp_path / "independent-scan.json"
     now = datetime.now(UTC).isoformat()
@@ -380,13 +386,19 @@ def test_release_prep_inputs_copy_exact_report_and_refuse_changed_or_reused_bund
         "release_source_sha256": source,
         "scanner": {"db_updated_at": now},
         "checked_at": now,
-        "runtime": {
-            family: {
-                "local_image_id": row["local_id"],
-                "oci_descriptor_digest": row["descriptor_digest"],
-                "sbom_sha256": row["sbom_sha256"],
+        **{
+            section: {
+                family: {
+                    "local_image_id": claims[family]["local_id"],
+                    "oci_descriptor_digest": claims[family]["descriptor_digest"],
+                    "sbom_sha256": claims[family]["sbom_sha256"],
+                }
+                for family in families
             }
-            for family, row in claims.items()
+            for section, families in (
+                ("runtime", module.RELEASE_FAMILIES),
+                ("supporting_images", module.SUPPORT_FAMILIES),
+            )
         },
     }
     frozen = tmp_path / "security-scan.json"
@@ -394,6 +406,19 @@ def test_release_prep_inputs_copy_exact_report_and_refuse_changed_or_reused_bund
         ({"schema_version": 1}, "archived scans"),
         ({"status": "BLOCKED"}, "has not passed"),
         ({"runtime": {"edge": report["runtime"]["edge"]}}, "every prepared image"),
+        ({"supporting_images": {}}, "every supporting image"),
+        (
+            {
+                "supporting_images": {
+                    **report["supporting_images"],
+                    "database": {
+                        **report["supporting_images"]["database"],
+                        "local_image_id": "sha256:" + "e" * 64,
+                    },
+                }
+            },
+            "different database image",
+        ),
         ({"release_source_sha256": "9" * 64}, "different source"),
         ({"scanner": {"db_updated_at": "2000-01-01T00:00:00+00:00"}}, "is stale"),
     ):

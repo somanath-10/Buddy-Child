@@ -13,7 +13,8 @@ In a checkout with the approved base image already present locally, run:
 ```
 
 Use the exact Python base digest in the Dockerfile. A missing base is a preparation
-failure, not permission to substitute another image. The launcher verifies a manifest
+failure, not permission to substitute another image. The build is offline and removes the
+shell, package manager and every library that the fixture does not use. The launcher verifies a manifest
 of six explicit build inputs before tarring only those bytes. The digest covers each
 filename followed by its raw SHA-256 digest, in the order in
 `src/fixture_launcher/docker.py`. Only reviewed source changes should update that pin.

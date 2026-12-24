@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -27,10 +28,22 @@ from buddy.identity.tokens import issue_fixture_token
 from common.database import DatabaseSettings
 
 ROOT = Path(__file__).resolve().parents[1]
-POSTGRES_IMAGE = (
-    "postgres:16.15-bookworm"
-    "@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9"
-)
+
+
+def support_image(family: str) -> str:
+    """The prepared release image, or a local tag named after the exact files it is built from."""
+    frozen = os.environ.get("BUDDY_P13_CANDIDATE_JSON")
+    if frozen:
+        return str(json.loads(Path(frozen).read_bytes())["supporting"][family]["local_id"])
+    digest = hashlib.sha256()
+    for path in sorted((ROOT / "infrastructure" / family).iterdir()):
+        digest.update(path.name.encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return f"buddy-fixture-{family}:{digest.hexdigest()[:16]}"
+
+
+# Always run with --pull=never: these names exist only on this machine.
+POSTGRES_IMAGE = support_image("database")
+TEMPORAL_IMAGE = support_image("temporal")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -54,6 +67,10 @@ def docker() -> None:
     result = subprocess.run(["docker", "info"], capture_output=True, timeout=15)
     if result.returncode:
         pytest.skip("Docker engine unavailable")
+    for family, image in (("database", POSTGRES_IMAGE), ("temporal", TEMPORAL_IMAGE)):
+        if subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode:
+            assert not image.startswith("sha256:"), f"prepared {family} image is missing"
+            run(["docker", "build", "--quiet", "--tag", image, f"infrastructure/{family}"])
 
 
 def run(args: list[str], *, env: dict[str, str] | None = None, cwd: Path = ROOT) -> str:
@@ -140,11 +157,12 @@ def stack(
         project,
     ]
     frozen = os.environ.get("BUDDY_P13_CANDIDATE_JSON")
-    images = json.loads(Path(frozen).read_bytes())["runtime"] if frozen else None
+    prepared = json.loads(Path(frozen).read_bytes()) if frozen else None
+    images = {**prepared["runtime"], **prepared["supporting"]} if prepared else None
     tagged = []
     try:
         if images:
-            for family in ("foundation", "edge", "learner"):
+            for family in ("foundation", "edge", "learner", "database", "temporal"):
                 identifier = images[family]["local_id"]
                 assert re.fullmatch(r"sha256:[0-9a-f]{64}", identifier)
                 tag = f"{project}-{family}:latest"
@@ -162,7 +180,13 @@ def stack(
                 "docker",
                 "image",
                 "rm",
-                *(tagged or [f"{project}-foundation:latest", f"{project}-edge:latest"]),
+                *(
+                    tagged
+                    or [
+                        f"{project}-{family}:latest"
+                        for family in ("foundation", "edge", "database", "temporal")
+                    ]
+                ),
             ],
             capture_output=True,
             timeout=20,
@@ -183,6 +207,7 @@ def postgres(docker: None) -> Iterator[DatabaseSettings]:
             name,
             "--publish",
             "127.0.0.1::5432",
+            "--pull=never",
             "--env",
             "POSTGRES_PASSWORD",
             POSTGRES_IMAGE,
@@ -255,12 +280,6 @@ def upgraded(baseline: DatabaseSettings) -> DatabaseSettings:
     return baseline
 
 
-TEMPORAL_IMAGE = (
-    "temporalio/temporal:1.10.2"
-    "@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00"
-)
-
-
 @pytest.fixture(scope="session")
 def temporal_address(docker: None) -> Iterator[str]:
     name = f"buddy-test-temporal-{uuid4().hex[:12]}"
@@ -273,6 +292,7 @@ def temporal_address(docker: None) -> Iterator[str]:
             name,
             "--publish",
             "127.0.0.1::7233",
+            "--pull=never",
             TEMPORAL_IMAGE,
             "server",
             "start-dev",
@@ -282,7 +302,7 @@ def temporal_address(docker: None) -> Iterator[str]:
             "--db-filename",
             "/tmp/buddy-test-workflows.sqlite",
             "--dynamic-config-value",
-            "frontend.WorkflowTimeSkippingEnabled=true",
+            "system.workflowTimeSkippingEnabled=true",
         ]
     )
     try:

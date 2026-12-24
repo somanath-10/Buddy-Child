@@ -19,8 +19,8 @@ package installs with `npm ci` according to their [local guide](P12-Local-Signal
 Use the exact previously approved AVD serial (not an existing emulator or phone), make its
 local Expo Go APK available, and preserve disk headroom for the DB, TLS object store and AVD.
 Set `BUDDY_NATIVE_ADB_SERIAL` to that emulator and `DOCKER_HOST` to the disposable engine's
-local Unix socket. Unset `DOCKER_CONTEXT`. Make the pinned PostgreSQL and Temporal images
-and sandbox base available locally in that engine. Optionally give `BUDDY_NATIVE_EVIDENCE`
+local Unix socket. Unset `DOCKER_CONTEXT`. Make the pinned sandbox base available locally in
+that engine; the PostgreSQL and Temporal images are built from their pinned official bases. Optionally give `BUDDY_NATIVE_EVIDENCE`
 a separate, already-created directory for synthetic output.
 
 ```sh
@@ -32,7 +32,7 @@ export BUDDY_P13_SECURITY_REPORT=/path/to/matching-independent-scan.json
 make release-local
 ```
 
-The release target checks the fresh version 2 report names the same source and four image
+The release target checks the fresh version 2 report names the same source and six image
 identities before consuming the existing prepared bundle. Only then does it snapshot the
 report, execute all 152 mandatory identifiers, and seal those same-run records. Raw
 `test-regression` diagnostics must use a different output directory and cannot be sealed.
@@ -74,8 +74,8 @@ this optional offline step and the seal is not required to carry a signature.
 
 ## Images and inventory
 
-Preparation builds and retains the exact foundation, learner, edge, and sealed calculator
-sandbox images in the disposable engine and writes their IDs, source SHA, and inventories to
+Preparation builds and retains the exact foundation, learner, edge, sealed calculator
+sandbox, database and Temporal images in the disposable engine and writes their IDs, source SHA, and inventories to
 `candidate.json` and `inventories/`. Scan the image IDs in that manifest, not a fresh rebuild or
 mutable tag. P13-T06 independently confirms live gateway and edge IDs, inspects the learner
 image, inventories all four images again without editing the prepared bundle, and recreates the
@@ -92,15 +92,28 @@ schema version 2 adds the prepared `release_source_sha256` and the `sandbox` run
 older report format. Each runtime row verifies `os_inventory_matches_scanned_image`: scan
 the complete prepared image, not just its pinned base, because image layers may install
 more packages. Verify the reviewed source, all three locks, all four exact runtime
-inventories, and the named Compose PostgreSQL (both services share the pin) and Temporal
-images for the same platform. Retain advisory database freshness; do not relabel an older
+inventories, and the locally patched PostgreSQL (both database services share it) and
+Temporal images for the same platform. Those two rows live under `supporting_images`,
+name the same exact image IDs as `candidate.json`, and must match the tested images. Retain advisory database freshness; do not relabel an older
 report for a new build or suppress findings. Stage tags use the unique `local_tag_prefix`
-in `candidate.json` plus `-foundation:local`, `-learner:local`, `-edge:local`, and
-`-sandbox:local`. Remove only those exact tags from the disposable engine after review.
+in `candidate.json` plus `-foundation:local`, `-learner:local`, `-edge:local`,
+`-sandbox:local`, `-database:local` and `-temporal:local`. Remove only those exact tags from the disposable engine after review.
 
 P13-T06 also includes the real Temporal worker restart and deterministic replay after a
 database commit with a lost activity acknowledgement. The gateway recreate does not roll
 back a database or replay an external effect. It is not a deployment drill on user data.
+
+## Alpine images and older database data
+
+Every image is built on Alpine and applies Alpine's security rebuilds during the build. The
+sandbox is built offline, so it removes unused packages instead, including its shell and
+package manager. Rebuild the images when a scan reports a new advisory; use
+`docker build --no-cache` if the engine still has an older update layer.
+
+PostgreSQL data made by the earlier Debian image must be exported and imported: the two
+systems sort text differently, which can silently break existing indexes. The database image
+refuses such a directory with exit code 78 and changes nothing. Export with the image that
+made the data (`postgres:16.15-bookworm`), then import into an empty volume.
 
 ## Planned rollback, not DB downgrade
 

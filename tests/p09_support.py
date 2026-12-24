@@ -77,6 +77,7 @@ def learner_cluster():
             container,
             "--publish",
             "127.0.0.1::5432",
+            "--pull=never",
             "--env",
             "POSTGRES_PASSWORD",
             POSTGRES_IMAGE,

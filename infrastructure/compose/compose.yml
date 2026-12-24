@@ -38,7 +38,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     pids_limit: 512
     mem_limit: 2g
-    image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-database
+    build:
+      context: ../database
     environment:
       POSTGRES_USER: buddy_bootstrap
       POSTGRES_DB: buddy_dev
@@ -140,7 +142,9 @@ services:
     pids_limit: 512
     mem_limit: 2g
     profiles: [workflow, fake-executor]
-    image: temporalio/temporal:1.10.2@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-temporal
+    build:
+      context: ../temporal
     command: [server, start-dev, --headless, --ip, "0.0.0.0", --db-filename, /home/temporal/history.sqlite]
     volumes:
       - temporal-data:/home/temporal
@@ -254,7 +258,9 @@ services:
     pids_limit: 512
     mem_limit: 2g
     profiles: [learning, shadow, shadow-admin]
-    image: postgres:16.15-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    image: ${COMPOSE_PROJECT_NAME:-buddy-p00}-database
+    build:
+      context: ../database
     environment:
       POSTGRES_USER: child_bootstrap
       POSTGRES_DB: child_ai

@@ -21,6 +21,7 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_FAMILIES = ("edge", "foundation", "learner", "sandbox")
+SUPPORT_FAMILIES = ("database", "temporal")  # patched locally from official pinned images
 PINNED_TESTS = ROOT / "traceability" / "gate-tests.json"
 MAX_SCAN_BYTES = 4 * 1024 * 1024
 
@@ -127,7 +128,12 @@ def require_local_engine() -> None:
         raise ValueError("set DOCKER_HOST to the isolated local fixture Unix socket only")
 
 
-def _scan_matches_candidate(raw: bytes, source: str, images: dict[str, dict[str, object]]) -> None:
+def _scan_matches_candidate(
+    raw: bytes,
+    source: str,
+    images: dict[str, dict[str, object]],
+    support: dict[str, dict[str, object]],
+) -> None:
     report = json.loads(raw)
     if (
         not isinstance(report, dict)
@@ -144,8 +150,11 @@ def _scan_matches_candidate(raw: bytes, source: str, images: dict[str, dict[str,
     runtime = report["runtime"]
     if not isinstance(runtime, dict) or set(runtime) != set(images):
         raise ValueError("security report does not scan every prepared image")
-    for family, image in images.items():
-        row = runtime[family]
+    supporting = report.get("supporting_images")
+    if not isinstance(supporting, dict) or set(supporting) != set(support):
+        raise ValueError("security report does not scan every supporting image")
+    for family, image in {**images, **support}.items():
+        row = {**runtime, **supporting}[family]
         if not isinstance(row, dict) or any(
             row.get(field) != image[claim]
             for field, claim in (
@@ -182,10 +191,13 @@ def release_inputs(output: Path, source_report: Path, source: str) -> tuple[str,
         raise ValueError("invalid local candidate preparation")
     candidate_raw = candidate.read_bytes()
     record = json.loads(candidate_raw)
-    if record["release_source_sha256"] != source or set(record["runtime"]) != set(RELEASE_FAMILIES):
+    if (
+        record["release_source_sha256"] != source
+        or set(record["runtime"]) != set(RELEASE_FAMILIES)
+        or set(record.get("supporting", {})) != set(SUPPORT_FAMILIES)
+    ):
         raise ValueError("candidate does not match current source and runtime families")
-    for family in RELEASE_FAMILIES:
-        image = record["runtime"][family]
+    for family, image in {**record["runtime"], **record["supporting"]}.items():
         path = output / "inventories" / f"{family}.cdx.json"
         if (
             path.is_symlink()
@@ -205,7 +217,7 @@ def release_inputs(output: Path, source_report: Path, source: str) -> tuple[str,
         raw = incoming.read(MAX_SCAN_BYTES + 1)
     if not raw or len(raw) > MAX_SCAN_BYTES:
         raise ValueError("missing or oversized security report")
-    _scan_matches_candidate(raw, source, record["runtime"])
+    _scan_matches_candidate(raw, source, record["runtime"], record["supporting"])
     with expected_report.open("xb") as frozen:
         frozen.write(raw)
     os.environ["BUDDY_P13_SECURITY_REPORT"] = str(expected_report.absolute())

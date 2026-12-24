@@ -3,6 +3,7 @@
 import json
 import os
 import shlex
+import subprocess
 import sys
 from itertools import product
 from pathlib import Path
@@ -256,3 +257,32 @@ def test_compose_source_hardens_every_service_without_docker():
         assert f'- "{folder}:uid=65532,gid=65532,mode=0700"' in services["edge"], folder
     assert "user nginx" not in (ROOT / "infrastructure/proxy/nginx.conf").read_text()
     assert "\nUSER 65532:65532\n" in (ROOT / "infrastructure/proxy/Dockerfile").read_text()
+
+
+@pytest.mark.gate("P13-T08")
+@pytest.mark.security
+@pytest.mark.unit
+def test_database_image_refuses_data_made_by_another_image(tmp_path):
+    guard = ROOT / "infrastructure/database/guard-data.sh"
+    data, bin_dir = tmp_path / "data", tmp_path / "bin"
+    data.mkdir()
+    bin_dir.mkdir()
+    entry = bin_dir / "docker-entrypoint.sh"
+    entry.write_text('#!/bin/sh\necho "started $*"\n')
+    entry.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "PGDATA": str(data)}
+
+    def start():
+        return subprocess.run(
+            ["sh", str(guard), "postgres"], env=env, capture_output=True, text=True, timeout=10
+        )
+
+    assert start().stdout == "started postgres\n"  # a new, empty directory
+    (data / "PG_VERSION").write_text("16\n")
+    refused = start()
+    assert refused.returncode == 78 and refused.stdout == ""
+    assert "Nothing was changed" in refused.stderr
+    assert [path.name for path in data.iterdir()] == ["PG_VERSION"]
+    marker = ROOT / "infrastructure/database/mark-data.sh"
+    subprocess.run(["sh", str(marker)], env=env, check=True, timeout=10)
+    assert start().stdout == "started postgres\n"
