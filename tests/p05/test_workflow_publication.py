@@ -6,7 +6,9 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 import pytest
-from conftest import connect, create_workflow_goal
+from alembic import command as alembic
+from alembic.config import Config
+from conftest import ROOT, connect, create_workflow_goal
 from fastapi.testclient import TestClient
 from p05_support import command, scoped
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -299,6 +301,48 @@ def test_replan_renews_approval_and_completion_requires_receipt(action_database)
             await engine.dispose()
 
     asyncio.run(run())
+
+
+@pytest.mark.integration
+@pytest.mark.security
+@pytest.mark.gate("P04-T06")
+def test_goal_limit_keeps_verified_work_and_fences_an_unsent_approval(action_database):
+    """W-W7: the time limit is not a cancel. Verified work ends PARTIAL; nothing is sent."""
+    db = action_database
+    alembic.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    goal = create_workflow_goal(db)
+
+    async def run():
+        engine = create_async_engine(db.worker.url(), hide_parameters=True)
+        try:
+            gid = str(goal)
+            acts = GoalActivities(engine, fixture=FixtureBehavior(fake_publish=True))
+            await acts.load_plan(gid)
+            await acts.run_task(TaskRequest(gid, 1, "inspect"))
+            await acts.run_task(TaskRequest(gid, 1, "verify"))
+            key = UUID((await acts.refresh_goal(gid)).action_id)
+            await asyncio.to_thread(decide_by_api, db, key)
+            assert (await acts.refresh_goal(gid)).action_state == "APPROVED"
+            # The goal ran out of time before the approved send was dispatched.
+            assert await acts.finish_goal(FinishRequest(gid, 1, "GOAL_LIMIT")) == "PARTIAL"
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+    assert query(db, "SELECT status FROM goals.goals WHERE id=%s", goal) == [("PARTIAL",)]
+    assert query(db, "SELECT state FROM policy.action_proposals") == [("INVALIDATED",)]
+    assert not query(db, "SELECT action_id FROM executor.action_ledger")
+    assert not query(db, "SELECT action_id FROM fake_provider.effects")
+    events = [
+        event
+        for (event,) in query(
+            db,
+            "SELECT event FROM audit.audit_events WHERE target_id=%s ORDER BY occurred_at",
+            goal,
+        )
+    ]
+    assert events.count("goal_limit_reached") == 1
+    assert "goal_cancel_requested" not in events
 
 
 @pytest.mark.integration
