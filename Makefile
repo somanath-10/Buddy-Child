@@ -83,7 +83,7 @@ check-package:
 pin-gate-tests:
 	$(RUN) python scripts/run_gates.py pin all
 
-check: lint typecheck check-package test-regression
+check: lint typecheck check-package test-guard test-regression
 
 ci:
 	$(MAKE) bootstrap

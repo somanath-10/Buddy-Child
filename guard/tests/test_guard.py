@@ -873,6 +873,15 @@ class Setup(Case):
         for line in hand_edit:  # apps start servers without a shell, so "~" stays "~"
             self.assertNotIn("-I ~", line)
 
+    def test_make_check_runs_these_tests(self) -> None:
+        makefile = GUARD.parent.parent / "Makefile"
+        if not makefile.exists():
+            self.skipTest("not inside the repository")
+        lines = makefile.read_text(encoding="utf-8").splitlines()
+        check = [line for line in lines if line.startswith("check:")]
+        self.assertEqual(len(check), 1)
+        self.assertIn("test-guard", check[0].split(":", 1)[1].split())
+
     def test_a_change_made_meanwhile_is_kept(self) -> None:
         self.config.write_text("{}")
         with self.assertRaises(OSError):

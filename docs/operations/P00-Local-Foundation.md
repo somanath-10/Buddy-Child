@@ -20,7 +20,7 @@ Generate the current gateway OpenAPI document with `uv run --locked python -c 'i
 | `make test-phase PHASE=P00` | `uv run --locked python scripts/run_gates.py phase P00` |
 | `make test-regression THROUGH=P00` | `uv run --locked python scripts/run_gates.py regression P00` |
 | `make check-package` | `uv run --locked python scripts/check_package.py` |
-| `make check THROUGH=P00` | Lint, typing, handbook validation, and all mandatory tests through P00; without `THROUGH=P00` the current default is P13 |
+| `make check THROUGH=P00` | Lint, typing, handbook validation, the Buddy Guard tests, and all mandatory tests through P00; without `THROUGH=P00` the current default is P13 |
 | `make ci-portable` | Locked bootstrap followed by `make check THROUGH=P11`; `make ci` instead uses the full default |
 
 For the direct Compose commands, set `BUDDY_P00_FILE="$HOME/.local/state/buddy-child-ai/p00/local.env"`. Run `make local-env` before the first direct Compose command. Use a separate project name and port if running two stacks. Keep each persistent volume with its original credential file.
