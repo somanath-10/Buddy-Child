@@ -515,6 +515,100 @@ class Gate(Case):
         self.assertEqual(sorted(c["arguments"]["n"] for c in self.ran()), list(range(-1, 30)))
 
 
+class Tasks(Case):
+    """Tool calls that run as tasks, and what else a client or a server may send."""
+
+    def outcomes(self) -> list[tuple[str, str]]:
+        calls = self.web("/api/state")[1]["calls"]
+        return [(c["tool"], c["outcome"]) for c in reversed(calls)]
+
+    def start(self, app: App, tool: str = "act", **arguments: object) -> str:
+        app.send("tools/call", {"name": tool, "arguments": arguments, "task": {"ttl": 60000}})
+        self.assertIn('"task"', self.answer("once")["args"])  # shown, so bound too
+        return str(app.reply()["result"]["task"]["taskId"])
+
+    def test_a_call_made_as_a_task_is_recorded_when_the_task_ends(self) -> None:
+        app = App(self)
+        app.list()
+        done = self.start(app, path="a")
+        self.assertEqual(self.outcomes(), [("act", "running")])  # not "done" yet
+        app.send("tasks/get", {"taskId": done})
+        self.assertEqual(app.reply()["result"]["status"], "completed")
+        failed = self.start(app, "fail")
+        app.send("tasks/result", {"taskId": failed})
+        self.assertTrue(app.reply()["result"]["isError"])
+        stopped = self.start(app, path="b")
+        app.send("tasks/cancel", {"taskId": stopped})
+        self.assertEqual(app.reply()["result"]["status"], "cancelled")
+        self.assertEqual(
+            self.outcomes(),
+            [("act", "done"), ("fail", "reported an error"), ("act", "unknown")],
+        )
+        self.assertEqual(len(self.ran()), 3)
+
+    def test_input_for_a_running_task_waits_for_the_owner(self) -> None:
+        app = App(self)
+        app.list()
+        task = self.start(app, path="a")
+        first = {"taskId": task, "inputResponses": {"q": {"action": "accept", "content": "rm"}}}
+        app.send("tasks/update", first)
+        request = self.pending()
+        self.assertEqual(request["tool"], "act")
+        self.assertIn("already running as a task", request["note"])
+        self.assertIn('"inputResponses"', request["args"])
+        self.answer("deny")
+        self.assertIn("said no", app.reply()["error"]["message"])
+        app.send("tasks/update", first)  # no nagging here either
+        self.assertIn("said no", app.reply()["error"]["message"])
+        self.assertEqual([c.get("name") for c in self.ran()], ["act"])
+        second = {"taskId": task, "inputResponses": {"q": {"action": "decline"}}}
+        app.send("tasks/update", second)
+        self.answer("once")
+        told = [app.reply(), app.reply()]
+        self.assertIn({"jsonrpc": "2.0", "id": app.number, "result": {}}, told)
+        self.assertEqual(self.ran()[-1], {"update": second})
+        self.assertEqual(self.outcomes()[0], ("act", "done"))  # the task said it completed
+        app.send("tasks/update", {"taskId": "task-9", "inputResponses": {}})
+        self.assertEqual(app.reply()["error"]["code"], -32602)  # no call of ours made it
+        self.assertEqual(len(self.ran()), 2)
+
+    def test_questions_about_tasks_carry_no_input(self) -> None:
+        app = App(self)
+        for method, params in (
+            ("tasks/get", {"taskId": "task-0", "inputResponses": {"q": "yes"}}),
+            ("tasks/result", {"taskId": "task-0", "TaskId": "task-1"}),
+            ("tasks/cancel", {"taskId": 7}),
+            ("tasks/list", {"cursor": "c", "requestState": "x"}),
+        ):
+            app.send(method, params)
+            self.assertEqual(app.reply()["error"]["code"], -32602, method)
+        app.send("tasks/run", {"taskId": "task-0"})
+        self.assertEqual(app.reply()["error"]["code"], -32601)
+        for method in ("completion/complete", "logging/setLevel", "tasks/list"):
+            app.send(method, {"level": "debug"} if method == "logging/setLevel" else {})
+            self.assertEqual(app.reply()["result"], {"method": method})  # these only read
+        self.assertEqual(self.ran(), [])
+
+    def test_a_server_asks_the_app_only_what_apps_answer(self) -> None:
+        app = App(self)
+        app.send("resources/read", {"uri": "ask:"})
+        got = [app.reply() for _ in range(3)]
+        self.assertEqual(
+            [m.get("method") for m in got],
+            ["sampling/createMessage", "notifications/message", None],
+        )
+        with self.assertRaises(queue.Empty):
+            app.reply(timeout=1)  # apps/run never reached the app
+        app.raw(json.dumps({"jsonrpc": "2.0", "id": "s1", "result": {"content": []}}))
+        for _ in range(100):
+            if len(self.ran()) == 2:
+                break
+            time.sleep(0.05)
+        answers = {a["answer"]["id"]: a["answer"] for a in self.ran()}
+        self.assertEqual(answers["s2"]["error"]["code"], -32601)
+        self.assertEqual(answers["s1"]["result"], {"content": []})
+
+
 class Decisions(Case):
     """The decision itself, run in this process."""
 
@@ -559,6 +653,14 @@ class Decisions(Case):
         self.server.learn([{"name": "act", "description": "now does more"}])
         self.decide(self.call(path="c"))
         self.assertIn("has changed", self.notes()[0])
+
+    def test_an_answer_about_task_input_is_not_one_about_a_call(self) -> None:
+        body = {"name": "act", "taskId": "t", "inputResponses": {}}
+        update = guard.Call(self.store, self.server, body, task="act")
+        self.assertNotEqual(update.digest, guard.Call(self.store, self.server, body).digest)
+        self.assertEqual(self.decide(update)[0], guard.WAIT)
+        self.choose("always")  # covers the tool, as for its calls
+        self.assertEqual(self.decide(self.call(path="a"))[0], guard.RUN)
 
     def test_one_busy_agent_does_not_block_the_others(self) -> None:
         for n in range(guard.MAX_PENDING):

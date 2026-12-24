@@ -49,12 +49,33 @@ MAX_PENDING = 50  # for each app's connection to a server, so one agent cannot b
 WAIT_SECONDS = 45.0  # how long a call waits for the owner before the agent is told to wait
 TICKET_SECONDS = 300  # a one-time address to the page works this long
 
+# These ask a server for information and are meant to change nothing, so they are passed on.
 # Everything else a client may send is refused, so a future method cannot slip past the gate.
 PASS_METHODS = frozenset(
     """initialize ping server/discover tools/list prompts/list prompts/get resources/list
     resources/read resources/templates/list resources/subscribe resources/unsubscribe
     subscriptions/listen completion/complete logging/setLevel tasks/get tasks/list
-    tasks/result tasks/cancel tasks/update""".split()
+    tasks/result tasks/cancel""".split()
+)
+# These make a server act: a tool call, and more input for a tool call already running as a
+# task. Both wait for the owner.
+GATED_METHODS = frozenset(("tools/call", "tasks/update"))
+# Asking about a task, or stopping it, carries only these fields. Anything more could be input
+# for the task, which must go through tasks/update and the owner.
+TASK_FIELDS = {
+    "tasks/get": frozenset(("taskId", "_meta")),
+    "tasks/result": frozenset(("taskId", "_meta")),
+    "tasks/cancel": frozenset(("taskId", "_meta")),
+    "tasks/list": frozenset(("cursor", "_meta")),
+}
+# How a task's status ends a call in the history. A cancelled task may have done part of its
+# work, so its outcome is unknown.
+TASK_OUTCOMES = {"completed": "done", "failed": "reported an error", "cancelled": "unknown"}
+# What a tool server may ask of the app. The app shows its own prompts for these. Anything else
+# a server asks is answered "not found" here and never reaches the app.
+SERVER_METHODS = frozenset(
+    """ping roots/list sampling/createMessage elicitation/create tasks/get tasks/list
+    tasks/result tasks/cancel""".split()
 )
 
 ENVELOPE = frozenset("jsonrpc id method params result error".split())
@@ -281,25 +302,38 @@ def tidy(db: sqlite3.Connection, now: float) -> None:
 
 
 class Call:
-    """One tool call, reduced to what the owner decides about."""
+    """One tool call, reduced to what the owner decides about. With task, the tool whose call
+    runs as a task: the params are then those of tasks/update, more input for that task."""
 
-    def __init__(self, store: Store, server: Server, params: Json) -> None:
-        self.tool = str(params["name"])
+    def __init__(self, store: Store, server: Server, params: Json, task: str = "") -> None:
+        self.tool = task or str(params["name"])
         body = {k: v for k, v in params.items() if k != "_meta"}
         meta = {k: v for k, v in (params.get("_meta") or {}).items() if k not in RETRY_META}
         if meta:  # a server may act on these too, so they are shown and bound like arguments
             body["_meta"] = meta
-        arguments = body.get("arguments", {})
-        extra = {k: v for k, v in body.items() if k not in ("name", "arguments")}
-        shown = {"arguments": arguments, **extra} if extra else arguments
-        self.args = visible(json.dumps(shown, indent=2, ensure_ascii=False), newlines=True)
-        names = arguments if isinstance(arguments, dict) else {}
-        self.arg_names = visible(", ".join(map(str, names)))[:200]
         known = server.tools.get(self.tool)
         self.definition = known[0] if known else ""
         self.description = known[1] if known else ""
         self.server = server
-        self.digest = store.digest([server.id, self.definition, body])
+        self.note = ""
+        if task:
+            shown: object = body
+            self.arg_names = "more input for its running task"
+            self.note = (
+                "This tool is already running as a task. The agent wants to give it more input, "
+                "and the task goes on with what is shown here."
+            )
+            # Never the same digest as a tool call, so one answer cannot stand for the other.
+            bound: list[object] = [server.id, self.definition, "tasks/update", body]
+        else:
+            arguments = body.get("arguments", {})
+            extra = {k: v for k, v in body.items() if k not in ("name", "arguments")}
+            shown = {"arguments": arguments, **extra} if extra else arguments
+            names = arguments if isinstance(arguments, dict) else {}
+            self.arg_names = visible(", ".join(map(str, names)))[:200]
+            bound = [server.id, self.definition, body]
+        self.args = visible(json.dumps(shown, indent=2, ensure_ascii=False), newlines=True)
+        self.digest = store.digest(bound)
 
 
 class Server:
@@ -405,19 +439,20 @@ def decide(store: Store, session: str, call: Call, call_id: str) -> tuple[str, s
         waiting = db.execute(query, (session,)).fetchone()[0]
         if waiting >= MAX_PENDING:
             return refuse("too many", "Too many actions are already waiting for the owner.")
-        note = ""
+        notes = [call.note] if call.note else []
         if uncertain:
-            note += (
+            notes.append(
                 "This exact action was sent before and no answer came back. It may already have "
                 "happened. Check before you allow it again."
             )
         elif allowed and not call.definition:
-            note += (
+            notes.append(
                 "You chose “always allow” for this tool, but Buddy Guard cannot check that it is "
                 "unchanged: this app has not listed its tools yet."
             )
         elif allowed:
-            note += "The description of this tool has changed since you chose “always allow”."
+            notes.append("The description of this tool has changed since you chose “always allow”.")
+        note = " ".join(notes)
         db.execute(
             "INSERT INTO requests VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,NULL)",
             (
@@ -755,6 +790,44 @@ def find_program(name: str) -> str:
     raise FileNotFoundError(f"{name} is in none of the folders of PATH")
 
 
+class Waiting(threading.Event):
+    """A request held for the owner. Set when it is cancelled or the server has gone."""
+
+    def __init__(self, method: str) -> None:
+        super().__init__()
+        self.method = method
+
+
+def task_problem(method: str, params: object) -> str:
+    """Why a question about a task is not passed on, or "" when it may be."""
+    if params is None and method == "tasks/list":
+        return ""
+    if not isinstance(params, dict) or collides(params):
+        return "Invalid task request."
+    if not TASK_FIELDS[method].issuperset(params):
+        return (
+            "Buddy Guard passes only these fields here: "
+            + ", ".join(sorted(TASK_FIELDS[method]))
+            + ". Input for a task goes through tasks/update, which the owner sees first."
+        )
+    if method != "tasks/list" and not isinstance(params.get("taskId"), str):
+        return "A task request needs a text taskId."
+    if not isinstance(params.get("_meta", {}), dict):
+        return "Invalid task request."
+    return ""
+
+
+def created_task(result: object) -> dict[str, Any] | None:
+    """The task that a tool call made, if the server ran the call as a task."""
+    if isinstance(result, dict):
+        task = result.get("task")
+        if isinstance(task, dict) and isinstance(task.get("taskId"), str):
+            return task
+        if result.get("resultType") == "task" and isinstance(result.get("taskId"), str):
+            return result
+    return None
+
+
 class Proxy:
     def __init__(self, name: str, command: list[str], env: list[str]) -> None:
         self.store = Store(home())
@@ -765,8 +838,9 @@ class Proxy:
         self.lock = threading.Lock()
         self.out_lock = threading.Lock()
         self.outbox: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()
-        self.waiting: dict[str, threading.Event] = {}
+        self.waiting: dict[str, Waiting] = {}
         self.sent: dict[str, Json] = {}  # request id -> what we forwarded
+        self.tasks: dict[str, tuple[str, str]] = {}  # task id -> (call id, tool) of its call
         self.closing = False
         self.beat()
         self.child = subprocess.Popen(
@@ -808,6 +882,13 @@ class Proxy:
         content = [{"type": "text", "text": "Buddy Guard: " + text}]
         result = {"resultType": "complete", "content": content, "isError": True}
         self.to_client({"jsonrpc": "2.0", "id": request_id, "result": result})
+
+    def say(self, request_id: object, method: str, text: str) -> None:
+        """Answers a held request that did not reach the server, in the form its method has."""
+        if method == "tools/call":
+            self.tell(request_id, text)
+        else:
+            self.fail(request_id, -32000, "Buddy Guard: " + text)
 
     def beat(self) -> None:
         with self.store.tx() as db:
@@ -862,16 +943,23 @@ class Proxy:
         if isinstance(request_id, bool) or not isinstance(request_id, (str, int)):
             self.fail(None, -32600, "Buddy Guard needs a text or whole-number id")
             return
+        params = message.get("params")
+        problem = task_problem(method, params) if method in TASK_FIELDS else ""
+        if problem:
+            self.fail(request_id, -32602, problem)
+            return
         key = json.dumps(request_id)
         with self.lock:
             busy = key in self.waiting or key in self.sent
-            if not busy and method == "tools/call":
-                self.waiting[key] = threading.Event()
+            if not busy and method in GATED_METHODS:
+                self.waiting[key] = Waiting(method)
             elif not busy and method in PASS_METHODS:
                 self.sent[key] = {"method": method}
+                if method in TASK_FIELDS and isinstance(params, dict) and "taskId" in params:
+                    self.sent[key]["task"] = params["taskId"]
         if busy:
             self.fail(request_id, -32600, "This request id is already in use")
-        elif method == "tools/call":
+        elif method in GATED_METHODS:
             threading.Thread(target=self.gate, args=(key, message), daemon=True).start()
         elif method in PASS_METHODS:
             self.to_server(message)
@@ -902,32 +990,27 @@ class Proxy:
             with self.lock:  # whoever takes a call out of self.waiting answers it
                 owned = self.waiting.pop(key, None) is not None
             if owned:
-                self.tell(request_id, "Something went wrong here, so nothing was done.")
+                text = "Something went wrong here, so nothing was done."
+                self.say(request_id, message["method"], text)
 
     def _gate(self, key: str, message: Json) -> None:
         with self.lock:
             cancelled = self.waiting.get(key)
         if cancelled is None:  # server_gone() has answered it already
             return
-        params = message.get("params")
-        arguments = params.get("arguments", {}) if isinstance(params, dict) else None
-        if (
-            not isinstance(params, dict)
-            or not isinstance(params.get("name"), str)
-            or not 0 < len(params["name"]) <= 256
-            or visible(params["name"]) != params["name"]
-            or not isinstance(arguments, (dict, type(None)))
-            or lookalike(params, CALL_KEYS)
-            or not isinstance(params.get("_meta", {}), dict)
-            or collides(params)
-        ):
+        method, params = message["method"], message.get("params")
+        if method == "tasks/update":
+            call, text = self.task_input(params)
+        else:
+            call, text = self.tool_call(params)
+        if call is None:
             with self.lock:
                 owned = self.waiting.pop(key, None) is not None
             if owned:
-                text = "Invalid tool call. Keys that differ only in letter case are refused."
                 self.fail(message["id"], -32602, text)
             return
-        call = Call(self.store, self.server, params)
+        updated = params.get("taskId") if isinstance(params, dict) else None
+        extra = {"task": updated} if method == "tasks/update" else {}
         call_id = secrets.token_hex(8)
         deadline = time.monotonic() + self.wait_seconds
         asked = False
@@ -957,13 +1040,48 @@ class Proxy:
             owned = self.waiting.pop(key, None) is not None
             send = owned and verdict == RUN and not cancelled.is_set() and not self.closing
             if send:
-                self.sent[key] = {"method": "tools/call", "call": call_id}
+                self.sent[key] = {"method": method, "call": call_id, "tool": call.tool, **extra}
         if send:
             self.to_server(message)
         elif verdict == RUN:
             self.finish(call_id, "not run")
         elif owned and not cancelled.is_set():
-            self.tell(message["id"], text)
+            self.say(message["id"], method, text)
+
+    def tool_call(self, params: object) -> tuple[Call | None, str]:
+        arguments = params.get("arguments", {}) if isinstance(params, dict) else None
+        if (
+            not isinstance(params, dict)
+            or not isinstance(params.get("name"), str)
+            or not 0 < len(params["name"]) <= 256
+            or visible(params["name"]) != params["name"]
+            or not isinstance(arguments, (dict, type(None)))
+            or lookalike(params, CALL_KEYS)
+            or not isinstance(params.get("_meta", {}), dict)
+            or collides(params)
+        ):
+            return None, "Invalid tool call. Keys that differ only in letter case are refused."
+        return Call(self.store, self.server, params), ""
+
+    def task_input(self, params: object) -> tuple[Call | None, str]:
+        """tasks/update gives a running task more input, so it is held like the call itself.
+        Only a task that an approved call of this server made can get input this way."""
+        if (
+            not isinstance(params, dict)
+            or not isinstance(params.get("taskId"), str)
+            or not isinstance(params.get("_meta", {}), dict)
+            or lookalike(params, frozenset(("taskId", "_meta", "inputResponses", "requestState")))
+            or collides(params)
+        ):
+            return None, "Invalid task update. Keys that differ only in letter case are refused."
+        with self.lock:
+            task = self.tasks.get(params["taskId"])
+        if task is None:
+            return None, (
+                "Buddy Guard knows of no task with this id that a call it let through made, so "
+                "it gives this task no input."
+            )
+        return Call(self.store, self.server, params, task=task[1]), ""
 
     def withdraw(self, call: Call) -> None:
         with self.store.tx() as db:
@@ -997,7 +1115,7 @@ class Proxy:
 
     def reply_from_server(self, message: Json) -> None:
         if "method" in message:
-            self.to_client(message)
+            self.request_from_server(message)
             return
         with self.lock:
             sent = self.sent.pop(json.dumps(message.get("id")), None)
@@ -1005,20 +1123,79 @@ class Proxy:
             warn("dropped a reply from the server that nobody asked for")
             return
         result = message.get("result")
-        if sent["method"] == "tools/list" and isinstance(result, dict):
+        try:
+            self.learn_from_reply(sent, result)
+        except sqlite3.Error as error:
+            warn(f"could not record a result: {error}")
+        if not sent.get("cancelled"):
+            self.to_client(message)
+
+    def learn_from_reply(self, sent: Json, result: object) -> None:
+        method = sent["method"]
+        if method == "tools/list" and isinstance(result, dict):
             self.server.learn(result.get("tools"))
-        if "call" in sent:
+        task = created_task(result) if method == "tools/call" else None
+        if task is not None and "call" in sent:
+            # The call goes on as a task: its outcome is what the task's status says later.
+            with self.lock:
+                self.tasks[task["taskId"]] = (sent["call"], sent["tool"])
+            self.task_status(task)
+        elif "call" in sent:
             outcome = "done"
             if not isinstance(result, dict) or result.get("isError") is True:
                 outcome = "reported an error"
-            elif result.get("resultType") == "input_required":
+            elif method == "tools/call" and result.get("resultType") == "input_required":
                 outcome = "asked for more"
-            try:
-                self.finish(sent["call"], outcome)
-            except sqlite3.Error as error:
-                warn(f"could not record a result: {error}")
-        if not sent.get("cancelled"):
+            self.finish(sent["call"], outcome)
+        if method == "tasks/list" and isinstance(result, dict):
+            for info in result.get("tasks") or []:
+                self.task_status(info)
+        elif method == "tasks/result":
+            with self.lock:
+                known = self.tasks.get(sent["task"])
+            if known is None:
+                return
+            if not isinstance(result, dict) or result.get("isError") is True:
+                self.finish(known[0], "reported an error")  # a failed task answers so
+            elif result.get("resultType") != "input_required":
+                self.finish(known[0], "done")
+        elif "task" in sent and isinstance(result, dict):
+            nested = result.get("task")
+            info = nested if isinstance(nested, dict) else result
+            self.task_status({"taskId": sent["task"], "status": info.get("status")})
+
+    def task_status(self, info: object) -> None:
+        """A task of an approved call says how it stands: record the end of its call."""
+        if not isinstance(info, dict):
+            return
+        task_id, status = info.get("taskId"), info.get("status")
+        with self.lock:
+            known = self.tasks.get(task_id) if isinstance(task_id, str) else None
+        outcome = TASK_OUTCOMES.get(status) if isinstance(status, str) else None
+        if known is not None and outcome is not None:
+            self.finish(known[0], outcome)
+
+    def request_from_server(self, message: Json) -> None:
+        """What a server asks of the app, or tells it. Only known questions reach the app."""
+        method, request_id = message.get("method"), message.get("id")
+        if not isinstance(method, str) or "result" in message or "error" in message:
+            warn("dropped a message from the server that is not a request")
+        elif "id" not in message:
+            if method == "notifications/tasks/status":
+                try:
+                    self.task_status(message.get("params"))
+                except sqlite3.Error as error:
+                    warn(f"could not record a result: {error}")
+            if method.startswith("notifications/"):
+                self.to_client(message)
+            else:
+                warn("dropped a message from the server that is not a request")
+        elif method in SERVER_METHODS:
             self.to_client(message)
+        else:
+            warn(f"refused a request from the server: {visible(method)[:80]}")
+            refusal = {"code": -32601, "message": "Buddy Guard does not pass this request on"}
+            self.to_server({"jsonrpc": "2.0", "id": request_id, "error": refusal})
 
     def server_gone(self) -> None:
         with self.lock:
@@ -1036,14 +1213,16 @@ class Proxy:
                     continue
                 with contextlib.suppress(sqlite3.Error):  # leave() or tidy() will settle it
                     self.finish(sent["call"], "unknown")
-                self.tell(
+                self.say(
                     json.loads(key),
+                    sent["method"],
                     "The tool stopped before answering. The action may or may not have happened. "
                     "Do not repeat it; ask the owner to check first.",
                 )
-            for key in stranded:
-                self.tell(
+            for key, waiting in stranded.items():
+                self.say(
                     json.loads(key),
+                    waiting.method,
                     "The tool server stopped before this action was sent to it, so nothing was "
                     "done.",
                 )
